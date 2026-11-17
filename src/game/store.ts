@@ -1,0 +1,110 @@
+// Tiny external stores (no dependency). Game loop code reads `.get()` directly; React uses `useStore`.
+
+import { useSyncExternalStore } from 'react'
+
+export type Store<T> = {
+  get: () => T
+  set: (patch: Partial<T>) => void
+  subscribe: (fn: () => void) => () => void
+}
+
+export function createStore<T extends object>(initial: T, onChange?: (v: T) => void): Store<T> {
+  let state = initial
+  const subs = new Set<() => void>()
+  return {
+    get: () => state,
+    set: (patch) => {
+      state = { ...state, ...patch }
+      onChange?.(state)
+      subs.forEach((f) => f())
+    },
+    subscribe: (fn) => {
+      subs.add(fn)
+      return () => subs.delete(fn)
+    },
+  }
+}
+
+export function useStore<T extends object>(store: Store<T>): T {
+  return useSyncExternalStore(store.subscribe, store.get, store.get)
+}
+
+// ---------- settings (persisted) ----------
+
+export type TextSize = 's' | 'm' | 'l'
+export type Settings = {
+  leftHanded: boolean
+  reduceMotion: boolean
+  textSize: TextSize
+  joystick: boolean
+  showPerf: boolean
+}
+
+const KEY = 'sq.settings.v1'
+
+function readSettings(): Settings {
+  const prefersReduced =
+    typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const base: Settings = {
+    leftHanded: false,
+    reduceMotion: prefersReduced,
+    textSize: 'm',
+    joystick: true,
+    showPerf: typeof location !== 'undefined' && /[?&]debug\b/.test(location.search),
+  }
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) return { ...base, ...JSON.parse(raw) }
+  } catch {
+    /* storage blocked: defaults are fine */
+  }
+  return base
+}
+
+export const settings = createStore<Settings>(readSettings(), (s) => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(s))
+  } catch {
+    /* ignore */
+  }
+})
+
+// ---------- one-time hints ----------
+
+export function hintSeen(id: string): boolean {
+  try {
+    return localStorage.getItem(`sq.hint.${id}`) === '1'
+  } catch {
+    return false
+  }
+}
+export function markHintSeen(id: string) {
+  try {
+    localStorage.setItem(`sq.hint.${id}`, '1')
+  } catch {
+    /* ignore */
+  }
+}
+
+// ---------- game UI state ----------
+
+export type GameUI = {
+  ready: boolean
+  openMarker: string | null
+  /** seconds from the tap that started the walk to arrival, for the open card */
+  arrivedIn: number | null
+  visited: string[]
+  settingsOpen: boolean
+  mapView: boolean
+  hint: 'walk' | null
+}
+
+export const ui = createStore<GameUI>({
+  ready: false,
+  openMarker: null,
+  arrivedIn: null,
+  visited: [],
+  settingsOpen: false,
+  mapView: false,
+  hint: null,
+})

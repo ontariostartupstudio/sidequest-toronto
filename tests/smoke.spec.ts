@@ -1,0 +1,140 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { appendFileSync } from 'node:fs'
+
+type State = {
+  ready: boolean
+  player: { x: number; z: number }
+  walking: boolean
+  openMarker: string | null
+  arrivedIn: number | null
+  fps: number
+  dpr: number
+  latencyMs: number[]
+}
+
+const state = (page: Page) => page.evaluate(() => window.__sq!.state() as unknown) as Promise<State>
+
+function watchErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(`console: ${m.text()}`)
+  })
+  return errors
+}
+
+async function load(page: Page) {
+  await page.goto('/')
+  await page.waitForFunction(() => {
+    const s = window.__sq?.state() as { ready?: boolean } | undefined
+    return !!s?.ready
+  }, undefined, { timeout: 60_000 })
+  // let physics take its first steps
+  await page.waitForTimeout(800)
+}
+
+async function tapAt(page: Page, x: number, y: number, touch: boolean) {
+  if (touch) await page.touchscreen.tap(x, y)
+  else await page.mouse.click(x, y)
+}
+
+function logPerf(info: TestInfo, label: string, s: State, extra: Record<string, unknown> = {}) {
+  const lat = s.latencyMs
+  const row = {
+    project: info.project.name,
+    test: label,
+    fps: s.fps,
+    dpr: s.dpr,
+    latencyAvgMs: lat.length ? Math.round(lat.reduce((a, b) => a + b, 0) / lat.length) : null,
+    latencyMaxMs: lat.length ? Math.round(Math.max(...lat)) : null,
+    ...extra,
+  }
+  console.log('PERF', JSON.stringify(row))
+  info.annotations.push({ type: 'perf', description: JSON.stringify(row) })
+  if (process.env.PERF_OUT) appendFileSync(process.env.PERF_OUT, JSON.stringify(row) + '\n')
+}
+
+async function walkToMarker(page: Page, info: TestInfo, id: string, budgetMs: number) {
+  const touch = info.project.name === 'android'
+  const p = await page.evaluate((m) => window.__sq!.markerScreen(m), id)
+  expect(p, `marker ${id} is on screen`).not.toBeNull()
+  const t0 = Date.now()
+  await tapAt(page, p!.x, p!.y, touch)
+  await expect.poll(async () => (await state(page)).walking || (await state(page)).openMarker === id, { timeout: 5_000 }).toBe(true)
+  await expect.poll(async () => (await state(page)).openMarker, { timeout: budgetMs }).toBe(id)
+  await expect(page.getByTestId('mission-card')).toBeVisible()
+  const s = await state(page)
+  logPerf(info, `walk-to-${id}`, s, { wallSeconds: (Date.now() - t0) / 1000, gameSeconds: s.arrivedIn })
+  return s
+}
+
+test('page loads, keeps page zoom, no errors', async ({ page }) => {
+  const errors = watchErrors(page)
+  await load(page)
+  const viewport = await page.locator('meta[name="viewport"]').getAttribute('content')
+  expect(viewport).not.toMatch(/user-scalable\s*=\s*(no|0)/i)
+  expect(viewport).not.toMatch(/maximum-scale/i)
+  const touchAction = await page.evaluate(() => ({
+    canvas: getComputedStyle(document.querySelector('#game canvas')!).touchAction,
+    body: getComputedStyle(document.body).touchAction,
+  }))
+  expect(touchAction.canvas).toBe('none')
+  expect(touchAction.body).not.toBe('none')
+  expect(errors).toEqual([])
+})
+
+test('tap a marker: the character walks there and the card opens', async ({ page }, info) => {
+  const errors = watchErrors(page)
+  await load(page)
+  await walkToMarker(page, info, 'near', 60_000)
+  await page.getByRole('button', { name: 'Got it' }).click()
+  await expect(page.getByTestId('mission-card')).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('50 m marker through the laneway', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one long walk is enough per run')
+  const errors = watchErrors(page)
+  await load(page)
+  const s = await walkToMarker(page, info, 'lane', 100_000)
+  // the 15 s playtest gate is measured in game time (CI renders in software and runs slower than real time)
+  expect(s.arrivedIn!).toBeLessThan(15)
+  expect(errors).toEqual([])
+})
+
+test('keyboard: W moves the character forward', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'desktop controls')
+  await load(page)
+  const a = (await state(page)).player
+  await page.locator('#game').focus().catch(() => {})
+  await page.keyboard.down('KeyW')
+  await expect.poll(async () => {
+    const b = (await state(page)).player
+    return Math.hypot(b.x - a.x, b.z - a.z)
+  }, { timeout: 20_000 }).toBeGreaterThan(1.5)
+  await page.keyboard.up('KeyW')
+  logPerf(info, 'keyboard', await state(page))
+})
+
+test('floating joystick: drag on the left half moves the character', async ({ page }, info) => {
+  test.skip(info.project.name !== 'android', 'touch controls')
+  await load(page)
+  const a = (await state(page)).player
+  const cdp = await page.context().newCDPSession(page)
+  const vp = page.viewportSize()!
+  const x = vp.width * 0.25
+  const y = vp.height * 0.7
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', px: number, py: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x: px, y: py, id: 1, radiusX: 4, radiusY: 4, force: 1 }],
+    })
+  await touch('touchStart', x, y)
+  for (let i = 1; i <= 8; i++) await touch('touchMove', x, y - i * 8)
+  await expect.poll(async () => {
+    const b = (await state(page)).player
+    return Math.hypot(b.x - a.x, b.z - a.z)
+  }, { timeout: 20_000 }).toBeGreaterThan(1.5)
+  await touch('touchEnd', x, y - 64)
+  logPerf(info, 'joystick', await state(page))
+})
