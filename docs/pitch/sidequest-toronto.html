@@ -1,0 +1,1230 @@
+<title>Sidequest Toronto</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: a live winter street as the opener, then a narrow reading column with wide bands for missions, screens and plan. */
+:root {
+  --snow: #F1F4F7;
+  --paper: #FFFFFF;
+  --ink: #16202F;
+  --muted: #586579;
+  --line: #D6DDE5;
+  --red: #C42539;      /* streetcar red: sponsored */
+  --amber: #D98E1F;    /* variety-store awning: neighbour */
+  --teal: #1A6F80;     /* lake: city */
+  --plum: #6A46A6;     /* crews */
+  --wf: #E6EBF0;
+  --wf-2: #D0D8E1;
+  --wf-3: #B4C0CD;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body: "Figtree", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --snow: #0D1420; --paper: #151F30; --ink: #E8EDF4; --muted: #9AA7B9; --line: #25324A;
+    --red: #F05468; --amber: #F2AE45; --teal: #4AB2C5; --plum: #A98BE0;
+    --wf: #1A2538; --wf-2: #24324A; --wf-3: #34455F;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --snow: #0D1420; --paper: #151F30; --ink: #E8EDF4; --muted: #9AA7B9; --line: #25324A;
+  --red: #F05468; --amber: #F2AE45; --teal: #4AB2C5; --plum: #A98BE0;
+  --wf: #1A2538; --wf-2: #24324A; --wf-3: #34455F;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--snow); color: var(--ink); font: 400 16px/1.6 var(--body); }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.08; }
+h2 { font-size: clamp(28px, 4vw, 42px); font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 19px; font-weight: 600; }
+p { margin: 0; }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: var(--gutter-l); padding-right: var(--gutter-r); }
+.read { max-width: 66ch; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+
+/* ---------- header ---------- */
+.masthead { padding-block: 28px 20px; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 32px; }
+.masthead h1 { font-size: clamp(40px, 7vw, 76px); font-weight: 800; letter-spacing: -0.025em; }
+.masthead h1 span { color: var(--red); }
+.masthead .sub { font-size: clamp(17px, 2vw, 20px); color: var(--muted); max-width: 34ch; }
+.masthead .meta { font: 500 12px/1.5 var(--mono); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+
+/* ---------- 3D stage ---------- */
+.stage { position: relative; height: clamp(440px, 60vw, 640px); overflow: hidden; background: linear-gradient(#2c3a5e, #b98a8a 62%, #efc6a0); }
+.stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.hud { position: absolute; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.hud-tl { top: 14px; left: var(--gutter-l); }
+.hud-tr { top: 14px; right: var(--gutter-r); justify-content: flex-end; }
+.chip { background: rgba(255,255,255,.88); color: #16202F; border-radius: 999px; padding: 7px 12px; font: 600 13px/1 var(--body); box-shadow: 0 1px 2px rgba(10,20,40,.18); display: inline-flex; gap: 6px; align-items: center; }
+.chip b { font-variant-numeric: tabular-nums; }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #1A6F80; }
+.seg { display: inline-flex; background: rgba(255,255,255,.88); border-radius: 999px; padding: 3px; box-shadow: 0 1px 2px rgba(10,20,40,.18); }
+.seg button { border: 0; background: transparent; color: #16202F; padding: 5px 11px; border-radius: 999px; font: 600 13px/1 var(--body); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: #16202F; color: #fff; }
+.strip { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px var(--gutter-r) calc(12px + env(safe-area-inset-bottom, 0px)) var(--gutter-l); display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; background: linear-gradient(transparent, rgba(8,14,26,.45)); }
+.strip button { flex: none; border: 0; cursor: pointer; border-radius: 999px; padding: 8px 13px 8px 9px; background: rgba(255,255,255,.9); color: #16202F; font: 600 13px/1 var(--body); display: inline-flex; gap: 7px; align-items: center; }
+.strip button[aria-pressed="true"] { background: #16202F; color: #fff; }
+.strip button.done::after { content: "✓"; color: #2E9E6A; font-weight: 800; }
+.kdot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.k-city { background: #1A6F80; } .k-nb { background: #D98E1F; } .k-sp { background: #C42539; } .k-crew { background: #6D4BA8; }
+.hint { position: absolute; right: var(--gutter-r); bottom: 64px; font: 500 11px/1.3 var(--mono); color: rgba(255,255,255,.8); text-align: right; letter-spacing: .04em; pointer-events: none; }
+
+.mcard { position: absolute; left: var(--gutter-l); bottom: 66px; width: min(360px, calc(100% - 32px)); background: var(--paper); color: var(--ink); border-radius: 16px; padding: 16px 18px 18px; box-shadow: 0 10px 30px rgba(8,14,26,.28); display: grid; gap: 8px; }
+.mcard .tag { display: inline-flex; align-items: center; gap: 6px; font: 500 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.mcard h3 { font-size: 22px; }
+.mcard .by { font-size: 13px; color: var(--muted); }
+.mcard .desc { font-size: 15px; line-height: 1.5; }
+.mcard .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; flex-wrap: wrap; }
+.mcard .reward { font: 600 13px/1.3 var(--body); color: var(--muted); }
+.mcard .reward b { color: var(--ink); }
+.play { border: 0; border-radius: 10px; padding: 10px 16px; background: var(--ink); color: var(--paper); font-weight: 700; cursor: pointer; }
+.play:disabled { opacity: .55; cursor: default; }
+.toast { position: absolute; left: 50%; top: 22%; transform: translate(-50%, 0); background: #16202F; color: #fff; font: 700 16px/1 var(--body); padding: 10px 16px; border-radius: 999px; opacity: 0; pointer-events: none; transition: opacity .3s, transform .6s; }
+.toast.show { opacity: 1; transform: translate(-50%, -14px); }
+
+@media (max-width: 720px) {
+  .stage { height: auto; background-size: 100% 440px; background-repeat: no-repeat; }
+  .stage canvas { height: 440px; }
+  .strip { bottom: auto; top: 384px; height: 56px; }
+  .mcard { position: static; width: auto; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--line); padding-left: var(--gutter-l); padding-right: var(--gutter-r); }
+  .hint { display: none; }
+  .hud-tr { top: 338px; right: var(--gutter-r); }
+  .toast { top: 110px; }
+}
+
+/* ---------- sections ---------- */
+section { padding-block: 72px 8px; }
+.sec-head { display: grid; gap: 12px; margin-bottom: 28px; }
+.lede { font-size: clamp(18px, 2.1vw, 21px); line-height: 1.55; }
+.lede + .lede { margin-top: 14px; }
+.muted { color: var(--muted); }
+
+.pillars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-top: 36px; }
+.pillar { border-top: 3px solid var(--ink); padding-top: 14px; display: grid; gap: 8px; align-content: start; }
+.pillar p { color: var(--muted); }
+
+/* loop */
+.loop { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; position: relative; margin-top: 8px; }
+.step { padding: 16px 14px 18px; border-left: 1px solid var(--line); display: grid; gap: 6px; align-content: start; }
+.step:first-child { border-left: 0; padding-left: 0; }
+.step .n { font: 500 12px/1 var(--mono); color: var(--teal); letter-spacing: .08em; }
+.step h3 { font-size: 18px; }
+.step p { font-size: 14.5px; color: var(--muted); line-height: 1.5; }
+.loopback { display: flex; align-items: center; gap: 10px; margin-top: 10px; font: 500 12px/1.4 var(--mono); color: var(--muted); letter-spacing: .04em; }
+.loopback svg { flex: none; }
+
+/* missions */
+.kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.kind { background: var(--paper); border-radius: 18px; padding: 22px 20px 10px; border: 1px solid var(--line); display: grid; gap: 4px; align-content: start; min-width: 0; }
+.kind-head { display: grid; gap: 6px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.kind-head .tag { display: inline-flex; align-items: center; gap: 8px; font: 500 12px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.kind-head p { font-size: 14.5px; color: var(--muted); }
+.mi { padding: 14px 0; border-bottom: 1px solid var(--line); display: grid; gap: 3px; }
+.mi:last-child { border-bottom: 0; }
+.mi h4 { margin: 0; font: 700 16px/1.3 var(--body); }
+.mi .poster { font: 500 11.5px/1.3 var(--mono); color: var(--muted); letter-spacing: .03em; }
+.mi p { font-size: 14.5px; line-height: 1.5; }
+.mi .plays { font-size: 13.5px; color: var(--muted); }
+.mi .plays b { color: var(--ink); font-weight: 600; }
+
+/* live city */
+.live { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.live > div { padding: 22px 22px 24px 0; display: grid; gap: 8px; align-content: start; }
+.live > div + div { border-left: 1px solid var(--line); padding-left: 22px; }
+.wx { display: grid; gap: 6px; margin-top: 4px; }
+.wx div { display: grid; grid-template-columns: 92px 1fr; gap: 10px; font-size: 14px; }
+.wx dt, .wx .w { font: 500 12px/1.6 var(--mono); color: var(--teal); letter-spacing: .04em; }
+.live p { font-size: 15px; color: var(--muted); }
+
+/* wireframes */
+.screens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 28px; }
+.screen { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.screen figcaption { display: grid; gap: 4px; }
+.screen figcaption b { font: 700 16px/1.3 var(--body); }
+.screen figcaption span { font-size: 14px; color: var(--muted); }
+figure { margin: 0; }
+.dev { background: var(--ink); border-radius: 22px; padding: 9px; max-width: 100%; }
+.dev.land .scr { aspect-ratio: 19.5 / 9; }
+.dev.port { width: 260px; justify-self: center; border-radius: 30px; }
+.dev.port .scr { aspect-ratio: 9 / 18; border-radius: 22px; }
+.dev.desk { border-radius: 12px; padding: 8px; }
+.dev.desk .scr { aspect-ratio: 16 / 10; border-radius: 6px; }
+.scr { position: relative; background: var(--wf); border-radius: 14px; overflow: hidden; font-family: var(--body); color: var(--ink); }
+.wb { position: absolute; background: var(--wf-2); border-radius: 8px; }
+.wl { height: 6px; border-radius: 3px; background: var(--wf-3); }
+.wt { position: absolute; font: 700 10px/1.25 var(--body); }
+.wsm { font: 500 8.5px/1.3 var(--mono); color: var(--muted); letter-spacing: .03em; }
+.pill { position: absolute; background: var(--paper); border-radius: 999px; padding: 3px 7px; font: 700 8.5px/1.2 var(--body); display: flex; gap: 4px; align-items: center; white-space: nowrap; }
+.pin { position: absolute; width: 14px; height: 14px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2px solid var(--paper); }
+.pin.c { background: var(--teal); } .pin.n { background: var(--amber); } .pin.s { background: var(--red); } .pin.w { background: var(--plum); }
+.qr { width: 58%; aspect-ratio: 1; justify-self: center; border-radius: 10px; background: var(--paper); position: relative; }
+.qr::before { content: ""; position: absolute; inset: 13%; background: repeating-linear-gradient(0deg, transparent 0 9%, var(--paper) 9% 16%), repeating-linear-gradient(90deg, var(--ink) 0 8%, transparent 8% 14%, var(--ink) 14% 19%, transparent 19% 27%); }
+.streak { display: flex; gap: 3px; }
+.streak i { flex: 1; height: 8px; border-radius: 2px; background: var(--wf-3); }
+.streak i.on { background: var(--plum); }
+.street { position: absolute; inset: 0; background:
+  linear-gradient(100deg, transparent 0 46%, var(--wf-3) 46% 47%, transparent 47% 53%, var(--wf-3) 53% 54%, transparent 54%),
+  linear-gradient(transparent 0 58%, var(--wf-2) 58% 78%, transparent 78%); }
+.bldg { position: absolute; bottom: 42%; background: var(--wf-2); border-radius: 3px 3px 0 0; }
+.mini { position: absolute; top: 8%; right: 3%; width: 20%; aspect-ratio: 1; border-radius: 8px; background: var(--wf-3); overflow: hidden; border: 2px solid var(--paper); }
+.mini::before { content: ""; position: absolute; inset: 0; background: var(--paper); clip-path: polygon(30% 20%, 70% 15%, 85% 45%, 65% 80%, 35% 85%, 15% 55%); opacity: .9; }
+.mini i { position: absolute; left: 48%; top: 48%; width: 6px; height: 6px; background: var(--red); border-radius: 50%; }
+.joy { position: absolute; left: 5%; bottom: 9%; width: 15%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--wf-3); }
+.joy::after { content: ""; position: absolute; inset: 30%; border-radius: 50%; background: var(--wf-3); }
+.btnc { position: absolute; border-radius: 50%; background: var(--paper); display: grid; place-items: center; font: 700 8.5px/1 var(--body); aspect-ratio: 1; }
+.wcard { position: absolute; background: var(--paper); border-radius: 10px; padding: 8px 10px; display: grid; gap: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.wcard .t { font: 800 11px/1.2 var(--display); }
+.wcard .b { font: 500 8px/1.35 var(--body); color: var(--muted); }
+.wbtn { background: var(--ink); color: var(--paper); border-radius: 6px; padding: 4px 8px; font: 700 8.5px/1 var(--body); justify-self: start; }
+.tagx { font: 500 7.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; display: flex; gap: 4px; align-items: center; }
+.tagx i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.snowp { position: absolute; border-radius: 40%; background: var(--paper); }
+.bar { position: absolute; height: 6px; border-radius: 3px; background: var(--wf-3); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--teal); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chips span { background: var(--wf-2); border-radius: 999px; padding: 3px 7px; font: 700 8px/1.2 var(--body); }
+.chips span.on { background: var(--ink); color: var(--paper); }
+.dash { position: absolute; inset: 0; display: grid; grid-template-columns: 17% 1fr; }
+.dash nav { background: var(--wf-2); padding: 10px 8px; display: grid; gap: 7px; align-content: start; }
+.dash main { padding: 10px 12px; display: grid; gap: 8px; grid-template-rows: auto auto 1fr; min-width: 0; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; }
+.kpi { background: var(--paper); border-radius: 6px; padding: 6px 7px; display: grid; gap: 2px; }
+.kpi b { font: 800 13px/1 var(--display); font-variant-numeric: tabular-nums; }
+.kpi span { font: 500 7px/1.2 var(--mono); color: var(--muted); letter-spacing: .03em; }
+.dgrid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; min-height: 0; }
+.panel { background: var(--paper); border-radius: 6px; padding: 7px 8px; display: grid; gap: 5px; align-content: start; min-height: 0; }
+.panel .h { font: 700 8.5px/1 var(--body); }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 58px; border-bottom: 1px solid var(--wf-3); }
+.bars i { flex: 1; background: var(--red); border-radius: 2px 2px 0 0; opacity: .85; }
+.bars i:last-child { opacity: .45; }
+.rows { display: grid; gap: 4px; }
+.rows div { display: grid; grid-template-columns: 1fr auto; font: 600 8px/1.2 var(--body); gap: 6px; }
+.rows div span:last-child { font-family: var(--mono); font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sample { position: absolute; right: 8px; top: 7px; font: 500 7px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.form { position: absolute; inset: 0; padding: 14px 12px; display: grid; gap: 9px; align-content: start; }
+.field { display: grid; gap: 4px; }
+.field label { font: 500 7.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.field .in { background: var(--paper); border-radius: 6px; padding: 6px 7px; font: 600 9px/1.2 var(--body); }
+.mapbox { position: relative; height: 90px; border-radius: 8px; background: var(--wf-2); overflow: hidden; }
+.mapbox::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 48%, var(--wf-3) 48% 52%, transparent 52%), linear-gradient(transparent 40%, var(--wf-3) 40% 44%, transparent 44%); }
+.slider { height: 5px; border-radius: 3px; background: var(--wf-3); position: relative; }
+.slider::before { content: ""; position: absolute; left: 0; width: 40%; height: 100%; background: var(--amber); border-radius: 3px; }
+.slider::after { content: ""; position: absolute; left: calc(40% - 6px); top: -4px; width: 13px; height: 13px; border-radius: 50%; background: var(--paper); border: 2px solid var(--amber); }
+.check { display: grid; gap: 4px; }
+.check div { display: flex; gap: 5px; align-items: center; font: 600 8.5px/1.2 var(--body); }
+.check div i { width: 10px; height: 10px; border-radius: 3px; border: 1.5px solid var(--wf-3); display: inline-block; }
+.check div.ok i { background: var(--teal); border-color: var(--teal); }
+.suite { position: absolute; inset: 0; background:
+  linear-gradient(90deg, var(--wf-2) 0 18%, transparent 18% 82%, var(--wf-2) 82%),
+  linear-gradient(transparent 0 62%, var(--wf-3) 62%); }
+.window { position: absolute; left: 30%; right: 30%; top: 12%; bottom: 40%; background: linear-gradient(var(--wf), var(--paper)); border: 3px solid var(--wf-3); border-radius: 3px; }
+
+/* off the app */
+.bridge { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr); gap: 16px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; margin-bottom: 24px; }
+.bridge > div { display: grid; gap: 4px; min-width: 0; }
+.bridge .n { font: 500 11.5px/1 var(--mono); letter-spacing: .1em; color: var(--muted); }
+.bridge b { font: 600 19px/1.2 var(--display); }
+.bridge .d { font-size: 14.5px; color: var(--muted); line-height: 1.45; }
+.bridge svg { color: var(--muted); flex: none; }
+.off2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.offcol { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; gap: 14px; align-content: start; min-width: 0; }
+.offcol .tag { display: inline-flex; align-items: center; gap: 8px; font: 500 12px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.offcol .bullets { margin: 0; }
+.offcol.crew .bullets li::before { background: var(--plum); }
+.list { display: grid; border-top: 1px solid var(--line); }
+.list > div { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: center; }
+.list b { font-weight: 700; font-size: 15px; }
+.list .w { font: 500 12px/1.4 var(--mono); color: var(--muted); grid-column: 1; letter-spacing: .02em; }
+.list .c { grid-row: 1 / span 2; grid-column: 2; font: 500 13px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.list.money-l .c { color: var(--red); }
+.list.crew-l .c { color: var(--plum); }
+.list-note { font: 500 11.5px/1.4 var(--mono); color: var(--muted); letter-spacing: .03em; }
+
+/* sponsors */
+.split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+.proof { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 22px 22px 8px; }
+.proof h3 { margin-bottom: 6px; }
+.proof dl { margin: 0; }
+.proof dl div { display: grid; grid-template-columns: 112px 1fr; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.proof dt { font: 500 12px/1.6 var(--mono); color: var(--red); letter-spacing: .04em; text-transform: uppercase; }
+.proof dd { margin: 0; }
+.bullets { display: grid; gap: 12px; margin: 22px 0 0; padding: 0; list-style: none; }
+.bullets li { padding-left: 22px; position: relative; }
+.bullets li::before { content: ""; position: absolute; left: 0; top: .62em; width: 10px; height: 2px; background: var(--red); }
+
+/* trust */
+.trust { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
+.trust div { padding: 16px 0; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+.trust b { font-weight: 700; }
+.trust span { color: var(--muted); font-size: 15px; }
+
+/* model */
+.money { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.money div { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 6px; align-content: start; }
+.money b { font: 600 17px/1.2 var(--display); }
+.money span { font-size: 14px; color: var(--muted); line-height: 1.45; }
+.money em { font: 500 11px/1.3 var(--mono); font-style: normal; color: var(--teal); letter-spacing: .05em; text-transform: uppercase; }
+
+/* plan */
+.tablebox { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 15px; }
+th, td { text-align: left; padding: 14px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 11.5px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+td.wk { font-family: var(--mono); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.ph { font-weight: 700; white-space: nowrap; }
+.timeline { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 16px 0 6px; gap: 2px; }
+.timeline i { display: block; height: 100%; }
+.tl-legend { display: flex; justify-content: space-between; font: 500 11.5px/1.3 var(--mono); color: var(--muted); letter-spacing: .03em; }
+.team { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
+.team div { border-top: 3px solid var(--teal); padding-top: 10px; display: grid; gap: 4px; }
+.team b { font: 600 17px/1.2 var(--display); }
+.team span { font-size: 14px; color: var(--muted); }
+
+/* fit */
+.fit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.fit div { display: grid; gap: 8px; align-content: start; }
+.fit .big { font: 800 clamp(26px, 3vw, 34px)/1 var(--display); color: var(--red); }
+.fit p { color: var(--muted); }
+
+footer { padding-block: 72px 48px; }
+footer .wrap { border-top: 1px solid var(--line); padding-top: 18px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font: 500 12px/1.5 var(--mono); color: var(--muted); letter-spacing: .04em; }
+
+@media (max-width: 900px) {
+  .loop { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 8px; }
+  .step:nth-child(4) { border-left: 0; padding-left: 0; }
+  .kinds, .pillars, .fit { grid-template-columns: minmax(0, 1fr); }
+  .money { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .split { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .off2 { grid-template-columns: minmax(0, 1fr); }
+  .bridge { grid-template-columns: minmax(0, 1fr); }
+  .bridge svg { transform: rotate(90deg); justify-self: start; }
+  .team { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .screens { grid-template-columns: minmax(0, 1fr); }
+  .live { grid-template-columns: minmax(0, 1fr); }
+  .live > div + div { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); }
+  .trust { grid-template-columns: minmax(0, 1fr); }
+  .loop { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .step:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .step:nth-child(4) { border-left: 1px solid var(--line); padding-left: 14px; }
+  section { padding-block: 56px 4px; }
+}
+@media (max-width: 460px) {
+  .money { grid-template-columns: minmax(0, 1fr); }
+  .proof dl div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast { transition: none; }
+}
+</style>
+
+<header class="wrap masthead">
+  <div style="display:grid;gap:10px">
+    <span class="meta">Concept for Elite Meta · Draft · November 2026</span>
+    <h1>Sidequest <span>Toronto</span></h1>
+  </div>
+  <p class="sub">The real city, full of small missions. Play them on your phone, then go do them for real with your crew.</p>
+</header>
+
+<div class="stage" id="stage" aria-label="Interactive 3D style sample of a snowy Queen Street West block">
+  <div class="hud hud-tl">
+    <span class="chip"><span class="dot"></span><span id="wx">Queen St W · −6°C · light snow</span></span>
+    <span class="chip">Thanks <b id="thanks">128</b></span>
+    <span class="chip">Coins <b id="coins">340</b></span>
+  </div>
+  <div class="hud hud-tr">
+    <div class="seg" role="group" aria-label="Time of day">
+      <button type="button" data-mode="day" aria-pressed="false">Day</button>
+      <button type="button" data-mode="dusk" aria-pressed="true">Dusk</button>
+      <button type="button" data-mode="night" aria-pressed="false">Night</button>
+    </div>
+    <div class="seg"><button type="button" id="snowBtn" aria-pressed="true">Snow</button></div>
+  </div>
+  <div class="hint">Drag to look around · tap a marker or a pigeon</div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="mcard" id="mcard">
+    <span class="tag" id="mTag"><span class="kdot k-city"></span>City mission</span>
+    <h3 id="mTitle">Save the cat</h3>
+    <span class="by" id="mBy">Spawned by the game · porch roof, Queen St W</span>
+    <p class="desc" id="mDesc">A cat is stuck on a porch roof and it is getting cold. Coax it down with a treat.</p>
+    <div class="row">
+      <span class="reward" id="mReward">Reward <b>+15 Thanks</b></span>
+      <button type="button" class="play" id="mPlay">Coax it down</button>
+    </div>
+  </div>
+  <div class="strip" id="strip" role="group" aria-label="Missions on this block"></div>
+</div>
+
+<main>
+<section class="wrap" id="idea">
+  <div class="sec-head">
+    <span class="eyebrow">The idea</span>
+    <h2>A real city with something to do on every corner</h2>
+  </div>
+  <div class="read">
+    <p class="lede">Real-map city games are having a moment in Vietnam. A walk across a lit-up bridge looks amazing in a 30-second reel. Then players reach the landmark, take the screenshot and run out of things to do.</p>
+    <p class="lede">Sidequest Toronto keeps the real map and fills it with small missions. Some are written by the game and follow the live weather. Most are posted by real people: the clerk at the variety store, a realtor selling a tower that isn't built yet, a college welcoming new students, and players who have earned Local status.</p>
+  </div>
+  <div class="pillars">
+    <div class="pillar"><h3>Real map</h3><p>Downtown Toronto built from the City's open building data and OpenStreetMap. Live Toronto weather, Toronto time, real street names, the PATH underground.</p></div>
+    <div class="pillar"><h3>Small, kind, a bit silly</h3><p>Every mission takes one to three minutes and plays as a tiny interaction: lure a cat, toss crumbs, shovel a walk, chase a raccoon.</p></div>
+    <div class="pillar"><h3>Posted by real people</h3><p>Shops post missions for fun. Businesses pay for verified visits. The map changes every day because the city's own people keep adding to it.</p></div>
+  </div>
+</section>
+
+<section class="wrap" id="loop">
+  <div class="sec-head">
+    <span class="eyebrow">How it plays</span>
+    <h2>The loop</h2>
+  </div>
+  <div class="loop">
+    <div class="step"><span class="n">WALK</span><h3>Explore a block</h3><p>The map starts fogged. Walking reveals streets, laneways and PATH entrances.</p></div>
+    <div class="step"><span class="n">FIND</span><h3>Spot a mission</h3><p>Markers appear where something is happening: a cat on a roof, a buried walk.</p></div>
+    <div class="step"><span class="n">PLAY</span><h3>Do the moment</h3><p>A one-to-three-minute interaction with a small twist, never a menu.</p></div>
+    <div class="step"><span class="n">EARN</span><h3>Thanks and coins</h3><p>Thanks is reputation. Coins buy outfits, toques and the pets you rescued.</p></div>
+    <div class="step"><span class="n">BELONG</span><h3>Become a Local</h3><p>Enough Thanks in a neighbourhood makes you a Local there, with a stamp.</p></div>
+    <div class="step"><span class="n">POST</span><h3>Post your own</h3><p>Locals can post missions for other players, which fills the map for everyone.</p></div>
+  </div>
+  <div class="loopback">
+    <svg width="44" height="18" viewBox="0 0 44 18" aria-hidden="true"><path d="M42 4 H10 a6 6 0 0 0 0 12 H14" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 12 l5 4 -5 4" fill="none" stroke="currentColor" stroke-width="1.6" transform="translate(0 -4)"/></svg>
+    <span>Posted missions bring new players to new blocks, and the loop starts again.</span>
+  </div>
+</section>
+
+<section class="wrap" id="missions">
+  <div class="sec-head">
+    <span class="eyebrow">Missions</span>
+    <h2>Three kinds of missions</h2>
+    <p class="read muted">The colour on each marker tells players who posted it. Every mission is a small game in its own right.</p>
+  </div>
+  <div class="kinds">
+    <div class="kind">
+      <div class="kind-head">
+        <span class="tag" style="color:var(--teal)"><span class="kdot k-city"></span>City · by the game</span>
+        <p>Spawned by weather, time of day and the season. Free, endless and never the same twice.</p>
+      </div>
+      <div class="mi"><h4>Save the cat</h4><p>A cat is stuck on a porch roof on a cold night.</p><span class="plays"><b>Plays as</b> timing: toss the treat when it looks at you.</span></div>
+      <div class="mi"><h4>Feed the pigeons</h4><p>Nathan Phillips Square, lunchtime. Keep the flock off the bench so a senior can sit.</p><span class="plays"><b>Plays as</b> aiming crumbs and herding a flock.</span></div>
+      <div class="mi"><h4>Shovel for a stranger</h4><p>Snow days only. Clear a walk before the plow buries it again.</p><span class="plays"><b>Plays as</b> drag to scrape, race the plow.</span></div>
+      <div class="mi"><h4>Raccoon heist</h4><p>A raccoon ran off with someone's lunch. It knows the laneways better than you.</p><span class="plays"><b>Plays as</b> a chase through back lanes.</span></div>
+      <div class="mi"><h4>Make the streetcar</h4><p>Get to the stop before the doors close.</p><span class="plays"><b>Plays as</b> a sprint with shortcuts you've discovered.</span></div>
+      <div class="mi"><h4>Lost mitten</h4><p>Follow tracks in fresh snow back to its owner.</p><span class="plays"><b>Plays as</b> tracking footprints before they fill in.</span></div>
+      <div class="mi"><h4>Point a tourist to the tower</h4><p>Give directions using only your minimap.</p><span class="plays"><b>Plays as</b> wayfinding. A wrong turn costs Thanks.</span></div>
+    </div>
+    <div class="kind">
+      <div class="kind-head">
+        <span class="tag" style="color:var(--amber)"><span class="kdot k-nb"></span>Neighbour · by locals</span>
+        <p>Posted for fun by shop staff and Local players. Free to post, built from templates, reviewed before going live.</p>
+      </div>
+      <div class="mi"><span class="poster">LAM'S VARIETY · QUEEN &amp; BATHURST</span><h4>"Mochi got out again"</h4><p>Find the store cat somewhere on the block.</p><span class="plays"><b>Reward</b> 40 coins and your name on the Regulars board.</span></div>
+      <div class="mi"><span class="poster">LAM'S VARIETY</span><h4>"Guess today's mystery chip flavour"</h4><p>Three clues, one guess, a new flavour every morning.</p><span class="plays"><b>Plays as</b> a daily riddle.</span></div>
+      <div class="mi"><span class="poster">CAFÉ ON OSSINGTON</span><h4>"Three umbrellas were left here"</h4><p>Return them to the customers who left them. They're somewhere nearby.</p><span class="plays"><b>Plays as</b> a fetch quest with clues.</span></div>
+      <div class="mi"><span class="poster">A LOCAL PLAYER · KENSINGTON</span><h4>"Best patio photo this week"</h4><p>Take a photo-mode shot on any Kensington patio. Players vote.</p><span class="plays"><b>Plays as</b> a weekly photo contest.</span></div>
+      <div class="mi"><span class="poster">A LOCAL PLAYER · THE ANNEX</span><h4>"Find the tiny door"</h4><p>Somewhere on Bloor there's a door 30 cm tall.</p><span class="plays"><b>Plays as</b> a hidden-object hunt.</span></div>
+    </div>
+    <div class="kind">
+      <div class="kind-head">
+        <span class="tag" style="color:var(--red)"><span class="kdot k-sp"></span>Sponsored · by businesses</span>
+        <p>Businesses put a bounty on a visit. They pay only for verified visits.</p>
+      </div>
+      <div class="mi"><span class="poster">REALTOR · KING WEST PRESALE</span><h4>Tour the model suite</h4><p>The tower stands on its real lot before it's built. Walk the suite, find three features, answer two questions.</p><span class="plays"><b>Reward</b> 150 coins and a sponsor coupon.</span></div>
+      <div class="mi"><span class="poster">COLLEGE · DOWNTOWN CAMPUS</span><h4>Find the international student office</h4><p>From Union Station, through the PATH, to the right door.</p><span class="plays"><b>Reward</b> 80 coins and an orientation badge.</span></div>
+      <div class="mi"><span class="poster">NEW RESTAURANT · DUNDAS WEST</span><h4>Grand opening</h4><p>Visit, pick a dish from the menu, leave a thank-you note.</p><span class="plays"><b>Reward</b> 60 coins and an opening-week coupon.</span></div>
+      <div class="mi"><span class="poster">GALLERY · QUEEN WEST</span><h4>Late-night art walk</h4><p>Five installations along a route, one night only.</p><span class="plays"><b>Reward</b> a limited outfit.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="live">
+  <div class="sec-head">
+    <span class="eyebrow">Live city</span>
+    <h2>The game follows the real Toronto</h2>
+  </div>
+  <div class="live">
+    <div>
+      <h3>Weather</h3>
+      <p>The sky and the missions follow the live Toronto forecast.</p>
+      <div class="wx">
+        <div><span class="w">SNOW</span><span>Shovelling, lost mittens, the City Hall rink opens</span></div>
+        <div><span class="w">RAIN</span><span>Umbrella fetches, puddle-jump races</span></div>
+        <div><span class="w">HEAT</span><span>Water the street trees, ice-cream runs</span></div>
+        <div><span class="w">FOG</span><span>Lake ferry horn hunt, tourists get lost more</span></div>
+      </div>
+    </div>
+    <div>
+      <h3>Time</h3>
+      <p>Day and night follow Toronto time. Rush hour fills the streetcars and the PATH. Late night brings raccoons and quiet laneways.</p>
+    </div>
+    <div>
+      <h3>Seasons and events</h3>
+      <p>Patios in summer, skating in winter, festival weeks in between. Each season swaps the mission pool and the outfits in the shop.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="offapp">
+  <div class="sec-head">
+    <span class="eyebrow">Off the app</span>
+    <h2>Then go do it for real</h2>
+    <p class="read muted">The game is where people discover the city. The real city is where the money and the friendships are. Everything players do in real life shows up back in the game.</p>
+  </div>
+  <div class="bridge">
+    <div><span class="n">IN THE APP</span><b>Discover</b><span class="d">Tour the suite, meet the shop, find a crew's court on the map.</span></div>
+    <svg width="34" height="14" viewBox="0 0 34 14" aria-hidden="true"><path d="M1 7 H31 M25 1 L32 7 L25 13" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+    <div><span class="n">ON THE STREET</span><b>Show up</b><span class="d">Scan the code at the counter, or check in at the court with the crew.</span></div>
+    <svg width="34" height="14" viewBox="0 0 34 14" aria-hidden="true"><path d="M1 7 H31 M25 1 L32 7 L25 13" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+    <div><span class="n">BACK IN THE APP</span><b>The city remembers</b><span class="d">Rewards unlock, you join the shop's Regulars board, the crew's banner grows.</span></div>
+  </div>
+  <div class="off2">
+    <div class="offcol">
+      <span class="tag" style="color:var(--red)"><span class="kdot k-sp"></span>Real visits · pays the bills</span>
+      <h3>Foot traffic a business can count</h3>
+      <ul class="bullets">
+        <li>A sponsored bounty can continue at the real place: the sales centre, the restaurant, the gallery.</li>
+        <li>Players scan the code at the counter while inside the venue. Their location is checked once and never shown to anyone.</li>
+        <li>Some rewards exist only in real life: a toque you can only get by visiting the shop, a coupon redeemed at the till.</li>
+      </ul>
+      <div class="list money-l">
+        <div><b>Virtual suite tour</b><span class="w">In the game, from anywhere</span><span class="c">$2–4</span></div>
+        <div><b>Real walk-in</b><span class="w">Checked in at the sales centre</span><span class="c">$10–20</span></div>
+        <div><b>Opt-in lead</b><span class="w">Player chose to share contact</span><span class="c">Agent follows up</span></div>
+      </div>
+      <span class="list-note">Sample pricing per verified visit, to test with first partners</span>
+    </div>
+    <div class="offcol crew">
+      <span class="tag" style="color:var(--plum)"><span class="kdot k-crew"></span>Crews · keeps people coming back</span>
+      <h3>Friends for the habits you want to keep</h3>
+      <div class="list crew-l">
+        <div><b>Sunday pickup soccer</b><span class="w">Trinity Bellwoods · Sun 10:00</span><span class="c">22</span></div>
+        <div><b>Hoops after work</b><span class="w">Public court, Queen West · Tue &amp; Thu 18:30</span><span class="c">14</span></div>
+        <div><b>6 am lake run</b><span class="w">Martin Goodman Trail · Mon, Wed, Fri</span><span class="c">31</span></div>
+        <div><b>Pickleball social</b><span class="w">Community centre · Sat 9:00</span><span class="c">18</span></div>
+        <div><b>Chess in the square</b><span class="w">Nathan Phillips Square · Fri 17:00</span><span class="c">9</span></div>
+      </div>
+      <span class="list-note">Example crews · number = members</span>
+      <ul class="bullets">
+        <li>Each crew has a home spot on the real map, a schedule and a streak.</li>
+        <li>Showing up is what counts. Check in at the court and the streak grows. In the game, the crew's court and banner grow with it.</li>
+        <li>Crew missions: bring a new player, ten sessions this month, the season final.</li>
+        <li>Courts, sports bars and gear shops sponsor crews: show your check-in for a deal after the game.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="screens">
+  <div class="sec-head">
+    <span class="eyebrow">Wireframes</span>
+    <h2>Eight key screens</h2>
+    <p class="read muted">Low-fidelity layouts for sign-off. The 3D scene at the top shows the intended art style.</p>
+  </div>
+  <div class="screens">
+    <figure class="screen">
+      <div class="dev land"><div class="scr">
+        <div class="street"></div>
+        <div class="bldg" style="left:8%;width:12%;height:30%"></div>
+        <div class="bldg" style="left:22%;width:10%;height:36%"></div>
+        <div class="bldg" style="left:62%;width:14%;height:26%"></div>
+        <div class="pill" style="left:3%;top:7%"><span class="tagx"><i style="background:var(--teal)"></i></span>Queen St W · −6°C snow</div>
+        <div class="pill" style="left:3%;top:19%">Thanks 128 · Coins 340</div>
+        <div class="mini"><i></i></div>
+        <div class="pin c" style="left:27%;top:24%"></div>
+        <div class="pin n" style="left:44%;top:40%"></div>
+        <div class="pin s" style="left:68%;top:20%"></div>
+        <div class="joy"></div>
+        <div class="btnc" style="right:4%;bottom:10%;width:11%">Jump</div>
+        <div class="btnc" style="right:17%;bottom:6%;width:8%">Act</div>
+        <div class="pill" style="left:50%;bottom:7%;transform:translateX(-50%)">3 missions nearby</div>
+      </div></div>
+      <figcaption><b>1 · Explore</b><span>Fogged minimap, live weather, mission pins coloured by who posted them.</span></figcaption>
+    </figure>
+
+    <figure class="screen">
+      <div class="dev land"><div class="scr">
+        <div class="street" style="opacity:.5"></div>
+        <div class="wcard" style="left:5%;top:12%;width:46%">
+          <span class="tagx" style="color:var(--amber)"><i style="background:var(--amber)"></i>Neighbour mission</span>
+          <span class="t">"Mochi got out again"</span>
+          <span class="b">Posted by Lam's Variety · Queen &amp; Bathurst · 2 min</span>
+          <span class="b">Our store cat is somewhere on this block. She likes warm vents.</span>
+          <span class="b"><b style="color:var(--ink)">40 coins</b> · Regulars board</span>
+          <span class="wbtn">Accept</span>
+        </div>
+        <div class="pin n" style="left:72%;top:40%"></div>
+        <div class="wb" style="right:5%;top:12%;width:22%;height:22%"></div>
+        <div class="wsm" style="position:absolute;right:5%;top:37%;width:22%">Shop sign and photo</div>
+      </div></div>
+      <figcaption><b>2 · Mission card</b><span>Who posted it, where, how long it takes, the reward. One button.</span></figcaption>
+    </figure>
+
+    <figure class="screen">
+      <div class="dev land"><div class="scr">
+        <div class="wb" style="left:6%;right:30%;top:20%;bottom:14%;background:var(--wf-3)"></div>
+        <div class="snowp" style="left:10%;top:28%;width:16%;height:22%"></div>
+        <div class="snowp" style="left:30%;top:46%;width:14%;height:20%"></div>
+        <div class="snowp" style="left:48%;top:30%;width:12%;height:30%"></div>
+        <div class="pill" style="left:6%;top:7%">Shovel for a stranger</div>
+        <div class="pill" style="right:4%;top:7%">0:21</div>
+        <div class="bar" style="left:6%;right:30%;top:13%"><i style="width:64%"></i></div>
+        <div class="wsm" style="position:absolute;left:6%;bottom:5%">Drag to scrape · the plow is coming back</div>
+        <div class="btnc" style="right:9%;top:30%;width:12%;background:var(--wf-2)"></div>
+        <div class="wcard" style="right:3%;top:56%;width:24%"><span class="b">"You're a lifesaver. Hot chocolate?"</span></div>
+      </div></div>
+      <figcaption><b>3 · Mini-game</b><span>Each mission is one gesture with a twist. Here: drag to scrape before the plow returns.</span></figcaption>
+    </figure>
+
+    <figure class="screen">
+      <div class="dev land"><div class="scr">
+        <div class="suite"></div>
+        <div class="window"></div>
+        <div class="wb" style="left:36%;width:28%;bottom:16%;height:14%;background:var(--paper)"></div>
+        <div class="wcard" style="left:3%;top:8%;width:30%">
+          <span class="tagx" style="color:var(--red)"><i style="background:var(--red)"></i>Sponsored tour</span>
+          <span class="t">Model suite · floor 22</span>
+          <div class="check">
+            <div class="ok"><i></i>Balcony view</div>
+            <div><i></i>Kitchen island</div>
+            <div><i></i>Den</div>
+          </div>
+        </div>
+        <div class="pill" style="right:3%;top:8%">2:10 in suite · min 2:00</div>
+        <div class="pill" style="right:3%;bottom:8%">Ask the agent a question</div>
+      </div></div>
+      <figcaption><b>4 · Presale tour</b><span>Walk a suite in a tower that doesn't exist yet. Time inside and features found prove the visit.</span></figcaption>
+    </figure>
+
+    <figure class="screen">
+      <div class="dev port"><div class="scr">
+        <div class="form">
+          <span class="t" style="font:800 13px/1.2 var(--display)">New mission</span>
+          <div class="field"><label>Template</label>
+            <div class="chips"><span class="on">Find</span><span>Fetch</span><span>Help</span><span>Guess</span><span>Photo</span></div>
+          </div>
+          <div class="field"><label>Title</label><div class="in">Mochi got out again</div></div>
+          <div class="field"><label>Where · shops and public places only</label>
+            <div class="mapbox"><div class="pin n" style="left:46%;top:30%"></div></div>
+          </div>
+          <div class="field"><label>Reward · 40 coins</label><div class="slider"></div></div>
+          <div class="field"><label>Shown as</label><div class="in">Lam's Variety · Queen &amp; Bathurst</div></div>
+          <span class="wbtn" style="justify-self:stretch;text-align:center;padding:7px">Submit for review</span>
+          <span class="wsm" style="text-align:center">Reviewed within 24 hours</span>
+        </div>
+      </div></div>
+      <figcaption><b>5 · Post a mission</b><span>Shop staff and Locals post from templates. Pins go on businesses and public places only.</span></figcaption>
+    </figure>
+
+    <figure class="screen">
+      <div class="dev desk"><div class="scr">
+        <div class="dash">
+          <nav><span class="wl" style="width:80%"></span><span class="wl" style="width:60%"></span><span class="wl" style="width:70%"></span><span class="wl" style="width:50%"></span></nav>
+          <main>
+            <div style="position:relative"><span class="t" style="font:800 11px/1.2 var(--display)">Model suite tour · King West presale</span><span class="sample" style="top:2px;right:0">Sample numbers</span></div>
+            <div class="kpis">
+              <div class="kpi"><b>412</b><span>Verified visits</span></div>
+              <div class="kpi"><b>3m 40s</b><span>Avg time in suite</span></div>
+              <div class="kpi"><b>86%</b><span>Answered both questions</span></div>
+              <div class="kpi"><b>$264</b><span>Left of $1,500 · $3/visit</span></div>
+            </div>
+            <div class="dgrid">
+              <div class="panel"><span class="h">Verified visits per day · last 14 days</span><div class="bars" id="bars"></div></div>
+              <div class="panel"><span class="h">Where players lingered</span>
+                <div class="rows"><div><span>Kitchen island</span><span>41s</span></div><div><span>Balcony view</span><span>38s</span></div><div><span>Den</span><span>22s</span></div><div><span>Bathroom</span><span>15s</span></div><div><span>Opted in to contact</span><span>37</span></div></div>
+              </div>
+            </div>
+          </main>
+        </div>
+      </div></div>
+      <figcaption><b>6 · Sponsor dashboard</b><span>Budget, cost per verified visit, time spent, and leads who chose to share their contact.</span></figcaption>
+    </figure>
+
+    <figure class="screen">
+      <div class="dev port"><div class="scr">
+        <div class="form">
+          <span class="tagx" style="color:var(--red)"><i style="background:var(--red)"></i>Real visit</span>
+          <span class="t" style="font:800 13px/1.2 var(--display)">Lam's Variety</span>
+          <span class="wsm">Queen &amp; Bathurst · you're inside</span>
+          <div class="qr"></div>
+          <span class="wsm" style="text-align:center">Scan the code at the counter</span>
+          <div class="wcard" style="position:static;box-shadow:none">
+            <span class="tagx" style="color:var(--teal)"><i style="background:var(--teal)"></i>Verified</span>
+            <span class="b">Coupon unlocked: free hot chocolate. Show this screen at the till.</span>
+            <span class="b">In the game: you're on the Regulars board.</span>
+          </div>
+        </div>
+      </div></div>
+      <figcaption><b>7 · Real check-in</b><span>Scan at the counter while inside. The coupon and the in-game reward unlock together.</span></figcaption>
+    </figure>
+
+    <figure class="screen">
+      <div class="dev port"><div class="scr">
+        <div class="form">
+          <span class="tagx" style="color:var(--plum)"><i style="background:var(--plum)"></i>Crew</span>
+          <span class="t" style="font:800 13px/1.2 var(--display)">Queen West Sunday Hoops</span>
+          <span class="wsm">Home court · the park on Queen W · 14 members</span>
+          <div class="mapbox" style="height:64px"><div class="pin w" style="left:46%;top:24%"></div></div>
+          <div class="field"><label>Next session</label><div class="in">Sun 10:00 · 9 going</div></div>
+          <div class="field"><label>Streak · 6 weeks</label>
+            <div class="streak"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+          </div>
+          <div class="field"><label>Crew missions</label>
+            <div class="check"><div class="ok"><i></i>Bring a new player</div><div><i></i>10 sessions this month · 7/10</div></div>
+          </div>
+          <span class="wbtn" style="justify-self:stretch;text-align:center;padding:7px">Check in at the court</span>
+          <span class="wsm" style="text-align:center">Works only at the court, during the session</span>
+        </div>
+      </div></div>
+      <figcaption><b>8 · Crew</b><span>A home court, a schedule and a streak. Checking in at the real court grows the crew in the game.</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap" id="sponsors">
+  <div class="split">
+    <div>
+      <div class="sec-head">
+        <span class="eyebrow">For realtors and businesses</span>
+        <h2>Show a tower before it exists</h2>
+      </div>
+      <p class="lede">Toronto presale condos sell from renderings and a sales centre. In Sidequest the building stands on its real lot, at its real height, on its real street. Players walk in, look out from the balcony at the actual view and tour the model suite.</p>
+      <ul class="bullets">
+        <li>The realtor sets a budget and a price per verified visit.</li>
+        <li>Players earn coins and the sponsor's coupon. Contact details are shared only when a player opts in.</li>
+        <li>Players who toured the suite in the game can then visit the real sales centre. A verified walk-in earns a bigger reward and costs the realtor more.</li>
+        <li>Elite Meta builds the 3D suite from the developer's plans, which is paid work in its own right.</li>
+        <li>The same bounty works for a restaurant opening, a gallery night or a college open house.</li>
+      </ul>
+    </div>
+    <div class="proof">
+      <h3>What counts as a verified visit</h3>
+      <p class="muted" style="font-size:15px;margin-bottom:12px">Sponsors pay only when all of these are true.</p>
+      <dl>
+        <div><dt>Time</dt><dd>At least two minutes inside the suite or venue.</dd></div>
+        <div><dt>Attention</dt><dd>Found the three features the sponsor picked.</dd></div>
+        <div><dt>Recall</dt><dd>Answered two short questions about what they saw.</dd></div>
+        <div><dt>One person</dt><dd>One paid visit per player per bounty, daily reward caps, duplicate accounts filtered.</dd></div>
+        <div><dt>Real visit</dt><dd>Code scanned at the counter, checked against the venue's location.</dd></div>
+        <div><dt>Price</dt><dd>Sample range $2 to $4 per virtual visit and $10 to $20 per real walk-in, plus a one-off fee to build the suite.</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="trust">
+  <div class="sec-head">
+    <span class="eyebrow">Trust by design</span>
+    <h2>Safe to post, safe to play</h2>
+  </div>
+  <div class="trust">
+    <div><b>Public places only</b><span>Real-world missions and crews meet at businesses, parks and courts. Never at a home, never one-on-one with a stranger. Favours like shovelling a walk stay in the game.</span></div>
+    <div><b>Location stays private</b><span>A check-in is verified once at the venue, by code and GPS. No live location sharing, and no one can see where another player is.</span></div>
+    <div><b>Earn the right to post</b><span>Players post missions after reaching Local status. Every mission and every new crew is reviewed before it goes live.</span></div>
+    <div><b>Crews with guardrails</b><span>A verified phone to join, first names only, and crew chat with no messages from strangers. Organizers can remove members and anyone can report or block. Real-world meetups are 18+ at launch.</span></div>
+  </div>
+</section>
+
+<section class="wrap" id="model">
+  <div class="sec-head">
+    <span class="eyebrow">Business model</span>
+    <h2>Six ways it earns</h2>
+  </div>
+  <div class="money">
+    <div><em>Per visit</em><b>Visit bounties</b><span>Realtors, restaurants and venues pay per verified visit. Real walk-ins pay several times more than virtual tours.</span></div>
+    <div><em>One-off</em><b>3D suite builds</b><span>Presale suites and showrooms built from the developer's plans.</span></div>
+    <div><em>Monthly</em><b>Shop storefronts</b><span>A shop's sign, interior and a weekly mission slot on the map.</span></div>
+    <div><em>Per crew</em><b>Crews</b><span>Courts and sports bars sponsor crews. Organizers pay for scheduling, dues collection and court booking.</span></div>
+    <div><em>Per pack</em><b>Orientation packs</b><span>Colleges and newcomer services pay for guided routes and missions for new arrivals.</span></div>
+    <div><em>Players</em><b>Cosmetics</b><span>Outfits, toques, crew banners and the pets you rescued. Never pay-to-win.</span></div>
+  </div>
+</section>
+
+<section class="wrap" id="plan">
+  <div class="sec-head">
+    <span class="eyebrow">Roadmap and effort</span>
+    <h2>Sponsor-ready in about seven months</h2>
+  </div>
+  <div class="tablebox">
+    <table>
+      <thead><tr><th>Phase</th><th>What ships</th><th>Time</th></tr></thead>
+      <tbody>
+        <tr><td class="ph">0 · Style slice</td><td>One playable block of Queen St W in the final art style, with three missions.</td><td class="wk">3 weeks</td></tr>
+        <tr><td class="ph">1 · Downtown core</td><td>About 3 × 3 km built from City and OpenStreetMap data. Fogged map, ten City missions, live weather, runs well on phones.</td><td class="wk">10 weeks</td></tr>
+        <tr><td class="ph">2 · Phone app</td><td>The game on iOS and Android with accounts, real check-ins at partner venues by code and GPS, coupons redeemed at the till.</td><td class="wk">8 weeks</td></tr>
+        <tr><td class="ph">3 · Sponsors</td><td>Virtual and real visit bounties, the sponsor dashboard and a first 3D model suite with a partner developer.</td><td class="wk">8 weeks</td></tr>
+        <tr><td class="ph">4 · Crews</td><td>Crews by habit, home spots, schedules, check-ins and streaks, crew chat with safety tools, crew banners in the game.</td><td class="wk">8 weeks</td></tr>
+        <tr><td class="ph">5 · Neighbours</td><td>Mission posting from templates, the review queue, Local status. Two more neighbourhoods.</td><td class="wk">6 weeks</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="timeline" aria-hidden="true">
+    <i style="flex:3;background:var(--wf-3)"></i><i style="flex:10;background:var(--teal)"></i><i style="flex:8;background:var(--ink);opacity:.55"></i><i style="flex:8;background:var(--red)"></i><i style="flex:8;background:var(--plum)"></i><i style="flex:6;background:var(--amber)"></i>
+  </div>
+  <div class="tl-legend"><span style="flex:29">Week 0</span><span style="flex:14;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;border-left:1px solid var(--muted);padding-left:6px"><span>Week 29 · sponsor-ready</span><span>Week 43</span></span></div>
+  <div class="team">
+    <div><b>3 engineers</b><span>Map data, 3D engine and backend, plus one on the phone app and check-ins. AI-assisted.</span></div>
+    <div><b>1 3D artist</b><span>Landmarks, characters, the art style, model suites.</span></div>
+    <div><b>Community lead</b><span>Part-time. Reviews posts and crews, signs up shops and venues.</span></div>
+    <div><b>Open data</b><span>City of Toronto building data and OpenStreetMap are free to use.</span></div>
+  </div>
+</section>
+
+<section class="wrap" id="fit">
+  <div class="sec-head">
+    <span class="eyebrow">Why Elite Meta</span>
+    <h2>It builds on what Elite Meta already does</h2>
+  </div>
+  <div class="fit">
+    <div><span class="big">Famous cities</span><p>Toronto is the first real city. The same pipeline works for any city with open building data, so the next one costs a fraction of the first.</p></div>
+    <div><span class="big">Education</span><p>Orientation packs for students moving to Toronto. Practise the commute, the campus and everyday English with the characters before landing.</p></div>
+    <div><span class="big">Architecture</span><p>Presale model suites are architecture work that developers already pay for, now with a built-in audience.</p></div>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap"><span>Sidequest Toronto · working title</span><span>Concept draft for discussion · November 2026</span></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  // dashboard bars, to scale
+  var visits = [12,18,15,22,30,41,38,26,24,29,35,47,52,23];
+  var max = Math.max.apply(null, visits), bars = document.getElementById('bars');
+  visits.forEach(function (v) { var i = document.createElement('i'); i.style.height = (v / max * 100) + '%'; i.title = v + ' visits'; bars.appendChild(i); });
+})();
+</script>
+<script>
+(function () {
+  var stage = document.getElementById('stage');
+  if (!window.THREE) { stage.style.background = 'linear-gradient(#2c3a5e,#efc6a0)'; return; }
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.insertBefore(renderer.domElement, stage.firstChild);
+
+  var scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0xd9a592, 70, 430);
+  var camera = new THREE.PerspectiveCamera(45, 1, 0.5, 900);
+
+  var mats = {};
+  function M(c, o) { var k = c + JSON.stringify(o || {}); if (!mats[k]) { var p = { color: c, roughness: 0.92, flatShading: true }; for (var x in o) p[x] = o[x]; mats[k] = new THREE.MeshStandardMaterial(p); } return mats[k]; }
+  function mesh(g, m, x, y, z, parent) { var o = new THREE.Mesh(g, m); o.position.set(x || 0, y || 0, z || 0); o.castShadow = true; o.receiveShadow = true; (parent || scene).add(o); return o; }
+  function box(w, h, d, m, x, y, z, p) { return mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z, p); }
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+
+  // lights
+  var hemi = new THREE.HemisphereLight(0xb9a6c9, 0x6d6a80, 0.55); scene.add(hemi);
+  var sun = new THREE.DirectionalLight(0xffb380, 0.6);
+  sun.position.set(-40, 50, 30); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  var sc = sun.shadow.camera; sc.left = -45; sc.right = 45; sc.top = 40; sc.bottom = -40; sc.far = 160;
+  scene.add(sun);
+
+  // window materials
+  var winLit = new THREE.MeshStandardMaterial({ color: 0x2b3442, emissive: 0xffc977, emissiveIntensity: 0.9, roughness: 0.4 });
+  var winDim = new THREE.MeshStandardMaterial({ color: 0x2b3442, emissive: 0x9fc4ff, emissiveIntensity: 0.15, roughness: 0.4 });
+  var bulbMat = new THREE.MeshStandardMaterial({ color: 0xfff1cc, emissive: 0xffd58a, emissiveIntensity: 1 });
+
+  // ground, road, sidewalks
+  var g = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), M(0xeef2f6)); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; scene.add(g);
+  box(220, 0.06, 8, M(0x4b5363), 0, 0.03, 0);
+  [-1.6, -0.6, 0.6, 1.6].forEach(function (z) { box(220, 0.05, 0.12, M(0x9aa1ab, { roughness: 0.5 }), 0, 0.08, z); });
+  box(220, 0.22, 2.6, M(0xdde3e9), 0, 0.11, -5.3);
+  box(220, 0.22, 2.6, M(0xdde3e9), 0, 0.11, 5.3);
+  for (var i = -100; i < 100; i += 2.2) { [-4.25, 4.25].forEach(function (z) { if (Math.random() < 0.82) box(rnd(1.6, 2.4), rnd(0.25, 0.6), rnd(0.5, 0.8), M(0xf6f8fb), i + rnd(-0.3, 0.3), 0.2, z + rnd(-0.1, 0.1)); }); }
+
+  // bay-and-gable houses
+  var houseColors = [0xa4493d, 0xe0cfaa, 0x7e93a6, 0x6e3b32, 0x8da38a, 0xb5654a];
+  var houses = [];
+  function house(x, col, s) {
+    var grp = new THREE.Group(); grp.position.set(x, 0, -11); scene.add(grp);
+    var c = M(col), trim = M(0xf3efe6), snow = M(0xf2f6fa);
+    box(4.2, 6, 8, c, 0, 3, 0, grp);
+    var sh = new THREE.Shape(); sh.moveTo(-2.1, 0); sh.lineTo(2.1, 0); sh.lineTo(0, 2.6); sh.lineTo(-2.1, 0);
+    var gab = mesh(new THREE.ExtrudeGeometry(sh, { depth: 8, bevelEnabled: false }), c, 0, 6, -4, grp);
+    var a = Math.atan2(2.6, 2.1), L = Math.sqrt(2.1 * 2.1 + 2.6 * 2.6) + 0.5;
+    [-1, 1].forEach(function (k) { var r = box(L, 0.28, 8.7, snow, k * 1.05 - k * Math.sin(a) * 0.14, 7.3 + Math.cos(a) * 0.14, 0, grp); r.rotation.z = -k * a; });
+    box(2.3, 4.7, 1, c, s * 0.85, 2.45, 4.5, grp);
+    box(2.6, 0.35, 1.3, snow, s * 0.85, 4.95, 4.55, grp);
+    [1.5, 3.7].forEach(function (y) { var w = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.25), Math.random() < 0.75 ? winLit : winDim); w.position.set(s * 0.85, y, 5.02); grp.add(w); box(1.7, 0.12, 0.12, trim, s * 0.85, y - 0.7, 5.02, grp); });
+    var gw = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.1), Math.random() < 0.5 ? winLit : winDim); gw.position.set(0, 7.05, 4.02); grp.add(gw);
+    box(1, 2.2, 0.12, M(0x2f3a4a), -s * 1.25, 1.3, 4.02, grp);
+    box(1.5, 0.3, 1, trim, -s * 1.25, 0.15, 4.6, grp);
+    box(4.2, 0.6, 0.15, M(0x3b4250), 0, 0.3, 6.5, grp); // low front fence
+    houses.push(grp);
+    return grp;
+  }
+  var hx = [-12, -7.5, -3, 1.5, 6, 10.5];
+  hx.forEach(function (x, i) { house(x, houseColors[i], i % 2 ? -1 : 1); });
+
+  // variety store
+  function signTex(text, bg, fg) {
+    var cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; var c = cv.getContext('2d');
+    c.fillStyle = bg; c.fillRect(0, 0, 512, 96); c.fillStyle = fg; c.font = '800 58px "Bricolage Grotesque", "Arial Black", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 256, 52);
+    var t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; return t;
+  }
+  var store = new THREE.Group(); store.position.set(-20, 0, -11); scene.add(store);
+  box(7, 4.8, 8, M(0x8e4a3c), 0, 2.4, 0, store);
+  box(7.3, 0.4, 8.3, M(0xf2f6fa), 0, 5, 0, store);
+  var shopWin = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 2.1), winLit); shopWin.position.set(0.8, 1.55, 4.02); store.add(shopWin);
+  box(1, 2.3, 0.12, M(0x2f3a4a), -2.6, 1.15, 4.02, store);
+  var awn = box(7.3, 0.14, 1.7, M(0x1a6f80), 0, 3.05, 4.75, store); awn.rotation.x = 0.32;
+  var signMat = new THREE.MeshStandardMaterial({ map: signTex("LAM'S VARIETY", '#f2b24e', '#16202f'), emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0 });
+  var sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.05), signMat); sign.position.set(0, 3.95, 4.03); store.add(sign);
+
+  // green bin + raccoon
+  var bin = box(0.9, 1.15, 0.9, M(0x2e7d4f), -15.6, 0.8, -6.6); box(0.95, 0.12, 0.95, M(0x1f5c39), -15.6, 1.42, -6.6);
+  var racc = new THREE.Group(); scene.add(racc);
+  mesh(new THREE.SphereGeometry(0.34, 10, 8), M(0x7b7f86), 0, 0.32, 0, racc).scale.set(1.35, 0.85, 0.85);
+  mesh(new THREE.SphereGeometry(0.2, 10, 8), M(0x8d9198), 0.45, 0.48, 0, racc);
+  box(0.12, 0.08, 0.36, M(0x22262c), 0.6, 0.52, 0, racc);
+  mesh(new THREE.ConeGeometry(0.07, 0.14, 6), M(0x5c6067), 0.4, 0.68, 0.1, racc); mesh(new THREE.ConeGeometry(0.07, 0.14, 6), M(0x5c6067), 0.4, 0.68, -0.1, racc);
+  for (var t = 0; t < 4; t++) { var tc = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.16, 8), M(t % 2 ? 0x2b2f35 : 0x9a9ea5), -0.5 - t * 0.15, 0.36 + t * 0.03, 0, racc); tc.rotation.z = Math.PI / 2 - 0.25; }
+  var raccHome = new THREE.Vector3(-14.8, 0.02, -6.1); racc.position.copy(raccHome); racc.rotation.y = Math.PI;
+  var bag = box(0.3, 0.3, 0.22, M(0xb08a5a), 0, 0, 0); bag.visible = false;
+
+  // ghost presale tower
+  var ghost = new THREE.Group(); ghost.position.set(25, 0, -15); scene.add(ghost);
+  var gMat = new THREE.MeshStandardMaterial({ color: 0x8fdcec, transparent: true, opacity: 0.16, depthWrite: false, roughness: 0.2 });
+  var lMat = new THREE.LineBasicMaterial({ color: 0x5fd0e4, transparent: true, opacity: 0.75 });
+  function ghostBox(w, h, d, y) { var gg = new THREE.BoxGeometry(w, h, d); var m = new THREE.Mesh(gg, gMat); m.position.y = y; ghost.add(m); var e = new THREE.LineSegments(new THREE.EdgesGeometry(gg), lMat); e.position.y = y; ghost.add(e); }
+  ghostBox(11, 6, 11, 3); ghostBox(6.5, 36, 6.5, 24);
+  var fl = []; for (var y = 9; y < 42; y += 3) { fl.push(-3.25, y, -3.25, 3.25, y, -3.25, 3.25, y, -3.25, 3.25, y, 3.25, 3.25, y, 3.25, -3.25, y, 3.25, -3.25, y, 3.25, -3.25, y, -3.25); }
+  var flg = new THREE.BufferGeometry(); flg.setAttribute('position', new THREE.Float32BufferAttribute(fl, 3));
+  ghost.add(new THREE.LineSegments(flg, new THREE.LineBasicMaterial({ color: 0x5fd0e4, transparent: true, opacity: 0.3 })));
+  var suiteMat = new THREE.MeshStandardMaterial({ color: 0xf2ae45, emissive: 0xf2ae45, emissiveIntensity: 0.6, transparent: true, opacity: 0.0, depthWrite: false });
+  var suite = new THREE.Mesh(new THREE.BoxGeometry(6.6, 2.9, 6.6), suiteMat); suite.position.y = 25.5; ghost.add(suite);
+  box(12, 2.2, 0.2, M(0x2f3a4a), 25, 1.1, -7.2);
+  var hoard = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.2), new THREE.MeshStandardMaterial({ map: signTex('MODEL SUITE OPEN', '#c42539', '#ffffff') })); hoard.position.set(25, 1.2, -7.08); scene.add(hoard);
+
+  // snow pile + stranger in front of house at x=6
+  var pile = new THREE.Group(); pile.position.set(6.6, 0.2, -6.2); scene.add(pile);
+  for (var p = 0; p < 7; p++) { var sp = mesh(new THREE.SphereGeometry(rnd(0.35, 0.6), 7, 5), M(0xf7f9fc), rnd(-0.9, 0.9), rnd(0, 0.25), rnd(-0.4, 0.4), pile); sp.scale.y = 0.7; }
+  var stranger = new THREE.Group(); stranger.position.set(5, 0.22, -6.4); scene.add(stranger);
+  mesh(new THREE.CylinderGeometry(0.3, 0.36, 1.15, 10), M(0x2f5d8a), 0, 0.75, 0, stranger);
+  mesh(new THREE.SphereGeometry(0.24, 12, 10), M(0xc99a78), 0, 1.55, 0, stranger);
+  mesh(new THREE.ConeGeometry(0.25, 0.32, 10), M(0xc42539), 0, 1.82, 0, stranger);
+  mesh(new THREE.SphereGeometry(0.08, 8, 6), M(0xffffff), 0, 2.0, 0, stranger);
+  var arm = new THREE.Group(); arm.position.set(0.32, 1.15, 0); stranger.add(arm);
+  box(0.12, 0.55, 0.12, M(0x2f5d8a), 0, -0.25, 0, arm);
+  var shovel = box(0.06, 1.3, 0.06, M(0x6b4f3a), 0.6, 0.75, 0.2, stranger); shovel.rotation.z = 0.3;
+  box(0.45, 0.06, 0.35, M(0x3a4a5c), 0.85, 0.12, 0.2, stranger);
+
+  // cat on bay roof of house at x=-3 (bay on +x side)
+  var cat = new THREE.Group(); scene.add(cat);
+  var catC = M(0xe58a3a);
+  mesh(new THREE.SphereGeometry(0.26, 10, 8), catC, 0, 0.24, 0, cat).scale.set(1.45, 0.85, 0.85);
+  mesh(new THREE.SphereGeometry(0.19, 10, 8), catC, 0.36, 0.44, 0, cat);
+  mesh(new THREE.ConeGeometry(0.06, 0.14, 5), catC, 0.36, 0.62, 0.08, cat); mesh(new THREE.ConeGeometry(0.06, 0.14, 5), catC, 0.36, 0.62, -0.08, cat);
+  var tail = new THREE.Group(); tail.position.set(-0.36, 0.3, 0); cat.add(tail);
+  var tl = mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.55, 6), catC, 0, 0.25, 0, tail); tl.rotation.z = 0.35;
+  var catRoof = new THREE.Vector3(-3 + 0.85, 5.15, -6.45); cat.position.copy(catRoof); cat.rotation.y = -Math.PI / 2;
+
+  // pigeons by a bench, south sidewalk
+  box(2.6, 0.12, 0.7, M(0x6b4f3a), -5, 0.62, 6.1); box(2.6, 0.6, 0.1, M(0x6b4f3a), -5, 0.95, 6.45);
+  [-6.1, -3.9].forEach(function (x) { box(0.1, 0.5, 0.6, M(0x2f3a4a), x, 0.35, 6.15); });
+  var pigeons = [];
+  for (var q = 0; q < 8; q++) {
+    var pg = new THREE.Group(); scene.add(pg);
+    var bodyM = M(q % 3 ? 0x8d96a3 : 0x6f7887);
+    var b = mesh(new THREE.SphereGeometry(0.17, 8, 6), bodyM, 0, 0.18, 0, pg); b.scale.set(1.4, 0.9, 0.9);
+    var head = new THREE.Group(); head.position.set(0.2, 0.3, 0); pg.add(head);
+    mesh(new THREE.SphereGeometry(0.09, 8, 6), M(0x5d6878), 0, 0, 0, head);
+    var bk = mesh(new THREE.ConeGeometry(0.03, 0.08, 5), M(0xd9a441), 0.1, -0.01, 0, head); bk.rotation.z = -Math.PI / 2;
+    var home = new THREE.Vector3(-5 + rnd(-2.4, 2.4), 0.22, 5.1 + rnd(-0.6, 0.5));
+    pg.position.copy(home); pg.rotation.y = rnd(0, Math.PI * 2);
+    pg.userData = { home: home, head: head, state: 'idle', phase: rnd(0, 6), vel: new THREE.Vector3(), t: 0, target: null };
+    b.userData.pigeon = pg; pigeons.push(pg);
+  }
+  var crumbs = [];
+
+  // trees and streetlights
+  function tree(x, z) {
+    mesh(new THREE.CylinderGeometry(0.14, 0.22, 3.4, 6), M(0x5a4636), x, 1.7, z);
+    for (var k = 0; k < 6; k++) { var br = mesh(new THREE.CylinderGeometry(0.04, 0.09, rnd(1.4, 2.2), 5), M(0x5a4636), x, 0, z); var ang = k / 6 * Math.PI * 2; br.position.set(x + Math.cos(ang) * 0.5, rnd(3.2, 4), z + Math.sin(ang) * 0.5); br.rotation.set(Math.sin(ang) * 0.7, 0, -Math.cos(ang) * 0.7); }
+  }
+  [-17, -9.5, 1, 13, 19].forEach(function (x) { tree(x, 5.9); });
+  var lamps = [];
+  function lamp(x, z, side) {
+    mesh(new THREE.CylinderGeometry(0.07, 0.1, 5.4, 6), M(0x3a4352), x, 2.7, z);
+    box(0.08, 0.08, 1.3, M(0x3a4352), x, 5.35, z + side * 0.6);
+    var bl = mesh(new THREE.SphereGeometry(0.2, 10, 8), bulbMat, x, 5.15, z + side * 1.15); bl.castShadow = false;
+    return new THREE.Vector3(x, 5, z + side * 1.15);
+  }
+  [-16, -2, 12].forEach(function (x) { var pos = lamp(x, -4.5, 1); var pl = new THREE.PointLight(0xffc977, 1, 16, 2); pl.position.copy(pos); scene.add(pl); lamps.push(pl); });
+  [-9, 5, 19].forEach(function (x) { lamp(x, 4.5, -1); });
+
+  // evergreens in the park across the street
+  for (var e2 = 0; e2 < 9; e2++) { var ex = rnd(-30, 30), ez = rnd(10, 26); if (Math.abs(ex - 16) < 8 && ez < 21) continue; mesh(new THREE.ConeGeometry(1.1, 3, 7), M(0x2f5a46), ex, 1.9, ez); mesh(new THREE.ConeGeometry(0.75, 1.4, 7), M(0xf2f6fa), ex, 3.3, ez); }
+
+  // crew home court in the park
+  var court = new THREE.Group(); court.position.set(16, 0, 15.5); scene.add(court);
+  box(10, 0.06, 6.4, M(0xc7703f), 0, 0.03, 0, court);
+  var lineM = M(0xf4f4f4);
+  box(10, 0.07, 0.08, lineM, 0, 0.04, -3.1, court); box(10, 0.07, 0.08, lineM, 0, 0.04, 3.1, court);
+  box(0.08, 0.07, 6.2, lineM, 0, 0.04, 0, court);
+  [-1, 1].forEach(function (k) {
+    box(0.08, 0.07, 6.2, lineM, k * 4.95, 0.04, 0, court);
+    box(1.8, 0.07, 0.08, lineM, k * 4.05, 0.04, -1.1, court); box(1.8, 0.07, 0.08, lineM, k * 4.05, 0.04, 1.1, court); box(0.08, 0.07, 2.2, lineM, k * 3.15, 0.04, 0, court);
+    box(0.14, 3.2, 0.14, M(0x3a4352), k * 5.4, 1.6, 0, court);
+    box(0.08, 1, 1.6, M(0xf7f7f7), k * 5.1, 3.1, 0, court);
+    var ring = mesh(new THREE.TorusGeometry(0.28, 0.035, 6, 14), M(0xe2552a), k * 4.75, 2.8, 0, court); ring.rotation.x = Math.PI / 2;
+  });
+  box(0.1, 4.6, 0.1, M(0x3a4352), 0, 2.3, -3.6, court);
+  function bannerTex() {
+    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; var c = cv.getContext('2d');
+    c.fillStyle = '#6D4BA8'; c.fillRect(0, 0, 256, 160); c.fillStyle = '#ffffff'; c.textAlign = 'center';
+    c.font = '800 34px "Bricolage Grotesque", "Arial Black", sans-serif'; c.fillText('SUNDAY', 128, 56); c.fillText('HOOPS', 128, 94);
+    c.font = '500 20px "IBM Plex Mono", monospace'; c.fillText('6-WEEK STREAK', 128, 134);
+    var t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; return t;
+  }
+  var banner = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.12), new THREE.MeshStandardMaterial({ map: bannerTex(), side: THREE.DoubleSide, roughness: 0.8 }));
+  banner.position.set(0.95, 3.9, -3.6); court.add(banner);
+
+  // streetcar
+  var car = new THREE.Group(); scene.add(car);
+  var red = M(0xd7263d, { roughness: 0.55 });
+  box(15, 1.6, 2.6, red, 0, 1.15, 0, car);
+  box(15.05, 0.22, 2.64, M(0xf4f4f4), 0, 2.05, 0, car);
+  var band = new THREE.Mesh(new THREE.BoxGeometry(14.8, 1.1, 2.62), winLit); band.position.y = 2.7; car.add(band);
+  box(15, 0.3, 2.6, red, 0, 3.4, 0, car);
+  box(13.6, 0.25, 2.2, M(0xd9dde3), 0, 3.66, 0, car);
+  var pan = box(0.06, 1.5, 0.06, M(0x3a4352), 3, 4.4, 0, car); pan.rotation.z = 0.7;
+  car.position.set(-40, 0.1, 1.1);
+
+  // skyline and tower
+  function winTex() {
+    var cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; var c = cv.getContext('2d');
+    c.fillStyle = '#000'; c.fillRect(0, 0, 64, 128);
+    for (var yy = 4; yy < 124; yy += 8) for (var xx = 4; xx < 60; xx += 8) { if (Math.random() < 0.3) { c.fillStyle = Math.random() < 0.8 ? '#ffd890' : '#bfe0ff'; c.fillRect(xx, yy, 4, 5); } }
+    var t = new THREE.CanvasTexture(cv); return t;
+  }
+  var skyMat = new THREE.MeshStandardMaterial({ color: 0x8696ab, emissive: 0xffffff, emissiveMap: winTex(), emissiveIntensity: 0.5, roughness: 0.8, flatShading: true });
+  for (var s2 = 0; s2 < 34; s2++) { var sx = rnd(-160, 160), near = Math.abs(sx + 46) < 60; var h = near ? rnd(14, 34) : rnd(6, 18); if (Math.abs(sx + 46) < 9) continue; var bx = mesh(new THREE.BoxGeometry(rnd(8, 16), h, rnd(8, 16)), skyMat, sx, h / 2, rnd(-230, -330)); bx.castShadow = false; }
+  var tower = new THREE.Group(); tower.position.set(-46, 0, -260); scene.add(tower);
+  var conc = M(0xc4cad3);
+  mesh(new THREE.CylinderGeometry(0.9, 3.4, 66, 6), conc, 0, 33, 0, tower);
+  mesh(new THREE.CylinderGeometry(4.2, 3.2, 3.2, 16), M(0x98a4b3), 0, 55, 0, tower);
+  var podRing = new THREE.Mesh(new THREE.CylinderGeometry(4.25, 4.25, 0.8, 24), new THREE.MeshStandardMaterial({ color: 0x9fd9ff, emissive: 0x9fd9ff, emissiveIntensity: 0.6 })); podRing.position.y = 55.4; tower.add(podRing);
+  mesh(new THREE.CylinderGeometry(1.3, 1.3, 1.6, 12), M(0x98a4b3), 0, 70, 0, tower);
+  mesh(new THREE.CylinderGeometry(0.35, 0.7, 20, 6), conc, 0, 82, 0, tower);
+  var tip = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3b3b })); tip.position.y = 92.3; tower.add(tip);
+  tower.traverse(function (o) { o.castShadow = false; });
+
+  // snowfall
+  var SN = 1800, snowGeo = new THREE.BufferGeometry(), snowPos = new Float32Array(SN * 3);
+  for (var n = 0; n < SN; n++) { snowPos[n * 3] = rnd(-60, 60); snowPos[n * 3 + 1] = rnd(0, 40); snowPos[n * 3 + 2] = rnd(-35, 40); }
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+  var snowPts = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.16, transparent: true, opacity: 0.9, depthWrite: false }));
+  scene.add(snowPts);
+
+  // markers
+  var KIND = { city: { c: '#1A6F80', label: 'City mission', cls: 'k-city' }, nb: { c: '#D98E1F', label: 'Neighbour mission', cls: 'k-nb' }, sp: { c: '#C42539', label: 'Sponsored bounty', cls: 'k-sp' }, crew: { c: '#6D4BA8', label: 'Crew · meets for real', cls: 'k-crew' } };
+  var KCOLOR = { city: 'teal', nb: 'amber', sp: 'red', crew: 'plum' };
+  function markerTex(kind, glyph) {
+    var cv = document.createElement('canvas'); cv.width = 128; cv.height = 168; var c = cv.getContext('2d');
+    c.fillStyle = KIND[kind].c; c.strokeStyle = '#fff'; c.lineWidth = 7;
+    c.beginPath(); c.moveTo(64, 160); c.lineTo(36, 98); c.lineTo(92, 98); c.closePath(); c.fill();
+    c.beginPath(); c.arc(64, 62, 52, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.font = '56px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(glyph, 64, 66);
+    var t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; return t;
+  }
+  var missions = [
+    { id: 'cat', kind: 'city', glyph: '🐈', short: 'Save the cat', title: 'Save the cat', by: 'Spawned by the game · porch roof, Queen St W', desc: 'A cat is stuck on a porch roof and it is getting cold. Coax it down with a treat.', reward: '+15 Thanks', thanks: 15, coins: 0, btn: 'Coax it down', at: [-2.15, 6.9, -6.45], view: { t: [-2.5, 4, -6.5], r: 16, th: 0.35, ph: 1.28 } },
+    { id: 'pigeons', kind: 'city', glyph: '🐦', short: 'Feed the pigeons', title: 'Feed the pigeons', by: 'Spawned by the game · bench, south side', desc: 'The flock by the bench looks hungry. Scatter some crumbs. Tap a pigeon to see what happens.', reward: '+10 Thanks', thanks: 10, coins: 0, btn: 'Toss crumbs', at: [-5, 2.4, 5.4], view: { t: [-5, 0.8, 5.4], r: 11, th: 0.15, ph: 1.15 } },
+    { id: 'shovel', kind: 'city', glyph: '❄️', short: 'Shovel for a stranger', title: 'Shovel for a stranger', by: 'Snow day · live Toronto weather', desc: 'It is snowing on Queen West and this walk is buried. Clear it before the plow comes back.', reward: '+25 Thanks · hot chocolate', thanks: 25, coins: 0, btn: 'Shovel the walk', at: [6.2, 3.3, -6.2], view: { t: [6, 1.4, -6.3], r: 13, th: 0.25, ph: 1.25 } },
+    { id: 'racc', kind: 'nb', glyph: '🦝', short: 'Raccoon took my lunch', title: '"A raccoon took my lunch"', by: "Posted by Lam's Variety · Queen & Bathurst", desc: 'It went behind the green bin. Get my lunch back and your name goes on the Regulars board.', reward: '+20 Thanks · 40 coins', thanks: 20, coins: 40, btn: 'Chase it', at: [-15.4, 3, -6.3], view: { t: [-18, 1.6, -6.5], r: 17, th: 0.2, ph: 1.25 } },
+    { id: 'tour', kind: 'sp', glyph: '🏙️', short: 'Tour the model suite', title: 'Tour the model suite', by: 'Sponsored · King West presale (sample)', desc: 'The tower is not built yet. Walk the two-bedroom model suite on floor 22, find three features and answer two questions.', reward: '150 coins · sponsor coupon', thanks: 0, coins: 150, btn: 'Start the tour', toast: 'Visit verified · +150 coins', at: [25, 44, -15], view: { t: [16, 13, -10], r: 60, th: -0.5, ph: 1.22 } },
+    { id: 'crew', kind: 'crew', glyph: '🏀', short: 'Crew: Sunday hoops', title: 'Queen West Sunday Hoops', by: 'Crew · home court in the park · 14 members', desc: 'Pickup basketball every Sunday at 10 on the real court. Members check in there in person, and this court and its banner grow with the streak.', reward: '6-week streak · 9 going Sunday', label: 'Crew', thanks: 0, coins: 0, btn: 'Join for Sunday', toast: "You're in · Sunday 10:00 at the court", at: [16, 5.6, 12.4], view: { t: [16, 1.8, 14.5], r: 19, th: 0.35, ph: 1.2 } }
+  ];
+  var markerObjs = [];
+  missions.forEach(function (m) {
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTex(m.kind, m.glyph), depthTest: false, transparent: true }));
+    sp.scale.set(m.id === 'tour' ? 3.6 : 1.8, m.id === 'tour' ? 4.7 : 2.36, 1); sp.position.set(m.at[0], m.at[1], m.at[2]); sp.renderOrder = 10; sp.userData.mission = m; m.base = m.at[1];
+    scene.add(sp); markerObjs.push(sp); m.sprite = sp;
+  });
+
+  // camera rig
+  var overview = { t: [0, 6, -6], r: 36, th: 0.12, ph: 1.42 };
+  var cam = { t: new THREE.Vector3(0, 6, -6), r: 36, th: 0.12, ph: 1.42 };
+  var userMoved = false;
+  function aspectBoost() { var a = camera.aspect; return Math.min(1.9, Math.max(1, 1.45 / a)); }
+  function applyCam() {
+    var r = cam.r * aspectBoost();
+    camera.position.set(cam.t.x + r * Math.sin(cam.ph) * Math.sin(cam.th), cam.t.y + r * Math.cos(cam.ph), cam.t.z + r * Math.sin(cam.ph) * Math.cos(cam.th));
+    camera.lookAt(cam.t);
+  }
+
+  // tweens
+  var tweens = [];
+  function ease(k) { return k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; }
+  function tween(dur, fn, done) { if (reduce) dur = Math.min(dur, 0.01); tweens.push({ t: 0, d: dur, fn: fn, done: done }); }
+  function flyTo(v) {
+    var a = { t: cam.t.clone(), r: cam.r, th: cam.th, ph: cam.ph }, bT = new THREE.Vector3(v.t[0], v.t[1], v.t[2]);
+    tween(1.2, function (k) { k = ease(k); cam.t.lerpVectors(a.t, bT, k); cam.r = a.r + (v.r - a.r) * k; cam.th = a.th + (v.th - a.th) * k; cam.ph = a.ph + (v.ph - a.ph) * k; });
+  }
+
+  // UI
+  var $ = function (id) { return document.getElementById(id); };
+  var thanks = 128, coins = 340, current = missions[0];
+  var strip = $('strip');
+  missions.forEach(function (m) {
+    var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', m === current ? 'true' : 'false');
+    b.innerHTML = '<span class="kdot ' + KIND[m.kind].cls + '"></span>' + m.short; b.onclick = function () { select(m, true); }; m.chip = b; strip.appendChild(b);
+  });
+  function select(m, fly) {
+    current = m;
+    missions.forEach(function (x) { x.chip.setAttribute('aria-pressed', x === m ? 'true' : 'false'); });
+    $('mTag').innerHTML = '<span class="kdot ' + KIND[m.kind].cls + '"></span>' + KIND[m.kind].label;
+    $('mTag').style.color = 'var(--' + KCOLOR[m.kind] + ')';
+    $('mTitle').textContent = m.title; $('mBy').textContent = m.by; $('mDesc').textContent = m.desc;
+    $('mReward').innerHTML = (m.label || 'Reward') + ' <b>' + m.reward + '</b>';
+    $('mPlay').textContent = m.done ? 'Done' : m.btn; $('mPlay').disabled = !!m.done || !!m.running;
+    if (fly) { userMoved = true; flyTo(m.view); }
+  }
+  function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('show'); }, 1800); }
+  function finish(m) {
+    m.done = true; m.running = false; m.sprite.visible = false; m.chip.classList.add('done');
+    thanks += m.thanks; coins += m.coins; $('thanks').textContent = thanks; $('coins').textContent = coins;
+    toast(m.toast || ('+' + m.thanks + ' Thanks' + (m.coins ? ' · +' + m.coins + ' coins' : '')));
+    if (current === m) select(m, false);
+  }
+  $('mPlay').onclick = function () {
+    var m = current; if (m.done || m.running) return; m.running = true; $('mPlay').disabled = true; $('mPlay').textContent = 'In progress…';
+    actions[m.id](function () { finish(m); });
+  };
+
+  var actions = {
+    cat: function (done) {
+      var p0 = catRoof.clone(), p1 = new THREE.Vector3(-1.2, 0.24, -5.8);
+      tween(0.5, function () {}, function () {
+        tween(1.1, function (k) { cat.position.lerpVectors(p0, p1, k); cat.position.y = p0.y + (p1.y - p0.y) * k + Math.sin(Math.PI * k) * 1.4; cat.rotation.y = -Math.PI / 2 + k * Math.PI / 2; }, function () {
+          var p2 = new THREE.Vector3(-1.2, 0.24, -4.9);
+          tween(0.8, function (k) { cat.position.lerpVectors(p1, p2, k); cat.position.y = 0.24 + Math.abs(Math.sin(k * 12)) * 0.05; }, done);
+        });
+      });
+    },
+    pigeons: function (done) {
+      var c = new THREE.Vector3(-5, 0.24, 4.9);
+      for (var i = 0; i < 26; i++) { var cr = box(0.08, 0.04, 0.08, M(0xd9b37a), c.x + rnd(-1.4, 1.4), 0.24, c.z + rnd(-0.7, 0.7)); cr.castShadow = false; crumbs.push(cr); }
+      pigeons.forEach(function (pg, i) { var cr = crumbs[i % crumbs.length]; pg.userData.state = 'walk'; pg.userData.target = cr.position.clone().setY(0.22); });
+      tween(4, function () {}, function () { crumbs.forEach(function (cr) { scene.remove(cr); }); crumbs = []; pigeons.forEach(function (pg) { pg.userData.home.copy(pg.position); pg.userData.state = 'idle'; }); done(); });
+    },
+    shovel: function (done) {
+      var kids = pile.children.slice();
+      tween(2.4, function (k) { pile.scale.set(1 - k * 0.6, Math.max(0.05, 1 - k), 1 - k * 0.3); stranger.rotation.y = Math.sin(k * 10) * 0.2; }, function () {
+        tween(1.4, function (k) { arm.rotation.z = Math.PI * 0.85 + Math.sin(k * Math.PI * 6) * 0.35; }, function () { arm.rotation.z = 0; stranger.rotation.y = 0; done(); });
+      });
+    },
+    racc: function (done) {
+      var a = raccHome.clone(), b2 = new THREE.Vector3(-27, 0.02, -5.6);
+      racc.rotation.y = Math.PI;
+      tween(1.3, function (k) { racc.position.lerpVectors(a, b2, k); racc.position.y = Math.abs(Math.sin(k * 20)) * 0.08; }, function () {
+        bag.visible = true; bag.position.set(b2.x + 0.4, 0.38, b2.z);
+        racc.rotation.y = 0;
+        tween(1.3, function (k) { racc.position.lerpVectors(b2, a, k); racc.position.y = Math.abs(Math.sin(k * 20)) * 0.08; }, function () {
+          var bp = bag.position.clone();
+          tween(0.9, function (k) { bag.position.set(bp.x, bp.y + k * 3, bp.z); bag.scale.setScalar(1 - k); }, function () { bag.visible = false; done(); });
+        });
+      });
+    },
+    crew: function (done) {
+      var y0 = banner.position.y;
+      tween(1.6, function (k) { var e = ease(k); banner.scale.set(1 + e * 0.3, 1 + e * 0.3, 1); banner.position.y = y0 + e * 0.35; banner.rotation.y = Math.sin(k * Math.PI * 3) * 0.25 * (1 - k); }, done);
+    },
+    tour: function (done) {
+      tween(2.6, function (k) { gMat.opacity = 0.16 + k * 0.22; suiteMat.opacity = 0.25 + Math.sin(k * Math.PI * 4) * 0.2 + k * 0.3; }, function () { done(); });
+    }
+  };
+
+  // modes
+  var MODES = {
+    day: { bg: 'linear-gradient(#a9c6de, #e6eef5 70%)', fog: 0xdde7ef, hemi: [0xdfeaf5, 0x8a8f99, 0.95], sun: [0xfff3df, 0.95, -40, 60, 30], win: 0.06, dim: 0.02, lamp: 0, bulb: 0.2, sky: 0.0, ring: 0.1, wx: 'Queen St W · −4°C · light snow' },
+    dusk: { bg: 'linear-gradient(#2c3a5e, #b98a8a 62%, #efc6a0)', fog: 0xd9a592, hemi: [0xb9a6c9, 0x6d6a80, 0.55], sun: [0xffb380, 0.6, -60, 18, -10], win: 0.9, dim: 0.15, lamp: 0.9, bulb: 1, sky: 0.3, ring: 0.6, wx: 'Queen St W · −6°C · light snow' },
+    night: { bg: 'linear-gradient(#070c18, #18253f 70%, #263a5c)', fog: 0x1c2a45, hemi: [0x4d64a0, 0x1a1f2b, 0.28], sun: [0xa9c1ff, 0.28, 30, 50, 20], win: 1.25, dim: 0.25, lamp: 1.6, bulb: 1.6, sky: 1, ring: 1, wx: 'Queen St W · −9°C · light snow' }
+  };
+  var snowing = true, mode = 'dusk';
+  function setMode(k) {
+    mode = k; var m = MODES[k];
+    stage.style.backgroundImage = m.bg; scene.fog.color.setHex(m.fog);
+    hemi.color.setHex(m.hemi[0]); hemi.groundColor.setHex(m.hemi[1]); hemi.intensity = m.hemi[2];
+    sun.color.setHex(m.sun[0]); sun.intensity = m.sun[1]; sun.position.set(m.sun[2], m.sun[3], m.sun[4]);
+    winLit.emissiveIntensity = m.win; winDim.emissiveIntensity = m.dim; bulbMat.emissiveIntensity = m.bulb;
+    lamps.forEach(function (l) { l.intensity = m.lamp; });
+    skyMat.emissiveIntensity = m.sky; podRing.material.emissiveIntensity = m.ring;
+    signMat.emissive.setHex(k === 'day' ? 0x000000 : 0x3a2a10);
+    document.querySelectorAll('[data-mode]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.mode === k ? 'true' : 'false'); });
+    $('wx').textContent = snowing ? m.wx : m.wx.replace('light snow', 'clear');
+  }
+  document.querySelectorAll('[data-mode]').forEach(function (b) { b.onclick = function () { setMode(b.dataset.mode); }; });
+  $('snowBtn').onclick = function () { snowing = !snowing; snowPts.visible = snowing; this.setAttribute('aria-pressed', snowing ? 'true' : 'false'); setMode(mode); };
+
+  // input
+  var cv = renderer.domElement, down = null, ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+  cv.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, th: cam.th, ph: cam.ph, moved: 0 }; });
+  window.addEventListener('pointermove', function (e) {
+    if (!down) return; var dx = e.clientX - down.x, dy = e.clientY - down.y; down.moved = Math.max(down.moved, Math.abs(dx) + Math.abs(dy));
+    if (down.moved > 4) { userMoved = true; tweens = tweens.filter(function (t) { return t.done; }); cam.th = down.th - dx * 0.005; if (e.pointerType === 'mouse') cam.ph = Math.min(1.5, Math.max(0.95, down.ph - dy * 0.004)); }
+  });
+  window.addEventListener('pointerup', function (e) {
+    if (!down) return; var click = down.moved < 6; down = null; if (!click) return;
+    var r = cv.getBoundingClientRect(); ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    ray.setFromCamera(ptr, camera);
+    var hits = ray.intersectObjects(markerObjs.filter(function (s) { return s.visible; }));
+    if (hits.length) { select(hits[0].object.userData.mission, true); return; }
+    var ph = ray.intersectObjects(pigeons.map(function (p) { return p.children[0]; }));
+    if (ph.length) scatter(ph[0].object.userData.pigeon.position);
+  });
+  cv.addEventListener('pointercancel', function () { down = null; });
+  function scatter(at) {
+    pigeons.forEach(function (pg) { if (pg.position.distanceTo(at) < 3.5 && pg.userData.state !== 'fly') { var d = pg.position.clone().sub(at).setY(0).normalize(); if (!isFinite(d.x)) d.set(1, 0, 0); pg.userData.state = 'fly'; pg.userData.t = 0; pg.userData.vel.set(d.x * rnd(2, 3.5), rnd(3, 4.5), d.z * rnd(2, 3.5)); } });
+  }
+
+  // loop
+  var clock = new THREE.Clock(), visible = true, T = 0;
+  function resize() { var w = cv.clientWidth || stage.clientWidth, h = cv.clientHeight || stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); applyCam(); }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
+  if (window.IntersectionObserver) new IntersectionObserver(function (en) { visible = en[0].isIntersecting; }).observe(stage);
+
+  function frame() {
+    requestAnimationFrame(frame);
+    var dt = Math.min(clock.getDelta(), 0.05); if (!visible) return; T += dt;
+    for (var i = tweens.length - 1; i >= 0; i--) { var tw = tweens[i]; tw.t += dt; var k = Math.min(1, tw.t / tw.d); tw.fn(k); if (k >= 1) { tweens.splice(i, 1); if (tw.done) tw.done(); } }
+    if (!userMoved && !reduce) cam.th = overview.th + Math.sin(T * 0.12) * 0.12;
+    applyCam();
+    // streetcar
+    car.position.x += dt * 5; if (car.position.x > 90) car.position.x = -90;
+    // snow
+    if (snowing) { var a = snowGeo.attributes.position.array; for (var n = 0; n < SN; n++) { a[n * 3 + 1] -= dt * (1.4 + (n % 7) * 0.12); a[n * 3] += Math.sin(T + n) * dt * 0.25; if (a[n * 3 + 1] < 0) a[n * 3 + 1] = 40; } snowGeo.attributes.position.needsUpdate = true; snowPts.position.set(cam.t.x, 0, cam.t.z * 0.3); }
+    // markers bob
+    markerObjs.forEach(function (s, j) { s.position.y = s.userData.mission.base + Math.sin(T * 2 + j) * 0.15; });
+    // cat tail
+    tail.rotation.x = Math.sin(T * 3) * 0.4;
+    // pigeons
+    pigeons.forEach(function (pg) {
+      var u = pg.userData;
+      if (u.state === 'idle') { u.head.position.y = 0.3 - Math.max(0, Math.sin(T * 3 + u.phase)) * 0.12; }
+      else if (u.state === 'walk') { var d = u.target.clone().sub(pg.position); d.y = 0; var L = d.length(); if (L > 0.12) { d.normalize(); pg.position.addScaledVector(d, dt * 1.3); pg.rotation.y = Math.atan2(-d.z, d.x); u.head.position.y = 0.3 + Math.sin(T * 14 + u.phase) * 0.03; } else { u.head.position.y = 0.3 - Math.max(0, Math.sin(T * 6 + u.phase)) * 0.14; } }
+      else if (u.state === 'fly') { u.t += dt; pg.position.addScaledVector(u.vel, dt); u.vel.y -= dt * 0.6; pg.rotation.y = Math.atan2(-u.vel.z, u.vel.x); pg.children[0].scale.y = 0.9 + Math.sin(T * 40) * 0.2; if (u.t > 2.2) { u.state = 'return'; u.t = 0; u.from = pg.position.clone(); } }
+      else if (u.state === 'return') { u.t += dt / 1.6; var k2 = Math.min(1, u.t); pg.position.lerpVectors(u.from, u.home, ease(k2)); pg.position.y = u.from.y * (1 - k2) + u.home.y * k2 + Math.sin(Math.PI * k2) * 0.6; if (k2 >= 1) { u.state = 'idle'; pg.children[0].scale.y = 0.9; } }
+    });
+    tip.visible = Math.sin(T * 3) > 0;
+    renderer.render(scene, camera);
+  }
+  setMode('dusk'); resize(); select(current, false); frame();
+})();
+</script>

@@ -1,0 +1,117 @@
+# Sidequest Toronto — PLAN
+
+Verified-at: _not yet verified — filled in when the first preview passes the smoke test._
+
+This file is the source of truth for what is built, what is next and how each step is accepted.
+The pitch it comes from lives in [`docs/pitch/sidequest-toronto.html`](docs/pitch/sidequest-toronto.html).
+
+## What the game is
+
+A mobile-web game on a real map of Toronto. Players walk real streets and do small, kind missions:
+
+- **City missions** spawned by live weather and Toronto time (save a cat, feed pigeons, shovel snow for a stranger).
+- **Neighbour missions** posted by shop staff and players from templates.
+- **Sponsored missions**, such as a realtor's presale model-suite tour, paid per verified visit.
+
+Later phases add a real-world layer: paid walk-ins verified by QR + GPS, and habit crews
+(pickup soccer, basketball, run clubs) with real home courts mirrored in the game.
+Guardrails: public places only, location never shared, meetups 18+.
+
+## Phases (from the pitch)
+
+| Phase | Scope | Length | Status |
+|---|---|---|---|
+| **0 · Style slice** | One playable block of Queen St W in the final art style, with three missions | 3 weeks | **In progress — Step 1** |
+| 1 · Neighbourhood | More blocks streamed from open data, more City missions, accounts | see pitch | Not started |
+| 2 · Phone app + real visits | Capacitor wrap, store builds, GPS + QR walk-in verification | see pitch | Not started |
+| 3 · Sponsors | Sponsored missions, sponsor dashboard, per-visit billing | see pitch | Not started |
+| 4 · Crews | Habit crews with real home courts, streaks | see pitch | Not started |
+| 5 · Neighbours | Shop- and player-posted missions from templates | see pitch | Not started |
+
+Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Phase 0 in detail.
+
+### Phase 0 build order — check in with Bach after each step, never skip ahead
+
+| Step | What | Acceptance | Status |
+|---|---|---|---|
+| **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Built, awaiting sign-off** |
+| 2 · One real block | Queen St W block from OpenStreetMap + City of Toronto 3D massing, in the pitch's art style (low-poly, flat shading, bay-and-gables, variety store, streetcar, CN Tower on the skyline). Streetcar ride (auto-steer, speed only) | Bach signs off on the look | Not started |
+| 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | Not started |
+
+## Stack
+
+- Vite + TypeScript + React 19.
+- @react-three/fiber (Three.js) for rendering; @react-three/rapier for physics.
+  The character is a **kinematic character controller** (Rapier `KinematicCharacterController`):
+  it slides along walls and steps up kerbs and never clips through geometry.
+- HUD is plain HTML/CSS over the canvas. No UI framework.
+- Capacitor-ready: relative asset paths (`base: './'`), no server rendering, no browser-only APIs
+  without a fallback. Settings use `localStorage` behind try/catch (swap for Capacitor Preferences later).
+
+## Controls spec (the core of Phase 0)
+
+1. **Tap-to-walk is the default.** Tap the street and the character pathfinds there (A* on a 0.5 m nav grid
+   built from the same obstacle data as the physics colliders). Tap a marker and it walks over and opens the
+   mission card. Markers have a 44 px screen-space hit radius, so a thumb doesn't have to land on the sprite.
+   Tapping a building walks to the nearest reachable point in front of it. One thumb, works in portrait.
+2. **Optional floating joystick.** It appears wherever the left thumb lands in the left half, once the thumb
+   has moved 8 px (a quick tap there still walks). Small dead zone (12 %); push past 85 % to run. Can be
+   turned off in Settings.
+3. **Camera follows on its own.** It eases behind the direction of travel (joystick: forward motion only, so
+   strafing never spins the camera into a circle). It pulls in when its spot would be inside a wall and fades
+   buildings that block the view instead of clipping through them. Dragging the other half looks around; it
+   eases back about 2 s after release. Pinch zooms continuously from street view (5.5 m) to an overhead map
+   view (90 m). The Map button does the same with one finger (WCAG 2.5.1 single-pointer alternative).
+4. **Mini-games** (Step 3) use one gesture each — drag to scrape, flick to toss, hold to coax — with a
+   ghost-hand hint the first time. No virtual buttons. Step 1 uses the same ghost-hand pattern for the
+   first "tap the street to walk" hint.
+5. **Never disable page zoom.** No `user-scalable=no` or `maximum-scale` (the reference game does both; it fails
+   WCAG 1.4.4). `touch-action: none` on the game canvas only. Overscroll and pull-to-refresh blocked with
+   `overscroll-behavior: none`. Controls stay at least 24 px from screen edges so they don't trigger swipe-back.
+6. **Thumb zones.** Actions in the bottom corners; mission card is a bottom sheet in portrait; nothing
+   important at top centre.
+7. **Performance.** Under 50 ms from input to motion; 60 fps target on a mid-range Android; dynamic resolution
+   steps the pixel ratio down when fps drops below 50 and back up when it holds 58+; input is never blocked
+   while content loads.
+8. **Vehicles** (Step 2): riding the streetcar auto-steers along the tracks; the player controls speed only.
+9. **Desktop:** WASD / arrows to move (Shift to walk slowly), click-to-walk, drag to look, wheel to zoom,
+   M toggles the map, Esc closes the card.
+10. **Settings:** left-handed mirror (joystick and look swap halves, the Map button moves to the left corner),
+    reduce motion (no camera auto-follow, instant camera moves, no marker bob; defaults to the OS setting),
+    text size (S / M / L), joystick on/off, performance overlay.
+
+## Release gate
+
+- Every PR gets its own Vercel preview (project `sidequest-toronto`, team `oss-free`). Previews send
+  `X-Robots-Tag: noindex`.
+- **CI on every push/PR** (`.github/workflows/ci.yml`): typecheck, unit tests (nav grid, A*, gesture classifier),
+  production build.
+- **Preview smoke** (`.github/workflows/preview-smoke.yml`): when Vercel reports a successful deployment,
+  Playwright opens the preview (desktop + Android-sized touch), waits for the scene, walks to a marker with
+  scripted input (a real tap on the marker's screen position, plus WASD on desktop), checks the mission card
+  opens, checks the viewport meta never disables zoom, fails on console errors, and logs fps and
+  input-to-motion latency to the job summary. CI fps is software-rendered and is logged, not gated.
+- `/code-review` on the branch before opening any PR. Every review comment fixed or answered before merge.
+
+## Acceptance gates for Phase 0 (playtest)
+
+Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five first-time players, on their own phones:
+
+- Reach a marker 50 m away in under 15 s with no instructions.
+- Zero "camera stuck in a wall" moments.
+- 4 of 5 finish all three missions unaided (Step 3).
+- 50+ fps on a 3-year-old Android (performance overlay in Settings).
+
+## Guardrails
+
+- No real brand logos (TTC, PRESTO, chains). Real place names are fine.
+- English only.
+
+## Open questions for Bach
+
+- Repo lives at `songbachhoang/sidequest-toronto` (private). Move it to another owner?
+- Previews are public (no Vercel login) so playtesters can open them on their phones. They are noindexed.
+
+## Log
+
+- 2026-11-17 — Repo created; PLAN written; Step 1 grey-box feel prototype built.
