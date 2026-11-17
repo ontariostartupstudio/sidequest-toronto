@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `step-1/feel-prototype` @ 3adba25, 2026-11-17 — typecheck, 17 unit tests, and the 7 Playwright smoke checks pass against a local production build (desktop + Pixel 7 emulation). Not yet verified against a Vercel preview in CI (see Blockers).
+Verified-at: `step-1/feel-prototype` @ 3adba25, 2026-11-17 — typecheck, 17 unit tests, and the 7 Playwright smoke checks pass against a local production build and against the public CLI preview https://sidequest-toronto-jritw70j3-oss-free.vercel.app (desktop + Pixel 7 emulation; 50 m marker in 10.6 s). The CI preview-smoke job has not run yet (see Blockers).
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The pitch it comes from lives in [`docs/pitch/sidequest-toronto.html`](docs/pitch/sidequest-toronto.html).
@@ -34,7 +34,7 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
 
 | Step | What | Acceptance | Status |
 |---|---|---|---|
-| **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Built; preview link blocked (see Blockers)** |
+| **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Built; preview public, waiting on Bach's sign-off** |
 | 2 · One real block | Queen St W block from OpenStreetMap + City of Toronto 3D massing, in the pitch's art style (low-poly, flat shading, bay-and-gables, variety store, streetcar, CN Tower on the skyline). Streetcar ride (auto-steer, speed only) | Bach signs off on the look | Not started |
 | 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | Not started |
 
@@ -112,11 +112,7 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 1. **Vercel GitHub app has no access to this private repo**, so PRs don't get previews automatically and the
    preview smoke workflow never fires. Fix: GitHub → Settings → Applications → Vercel → Configure →
    add `sidequest-toronto`, then in Vercel run "Connect Git repository" on project `sidequest-toronto` (team `oss-free`).
-2. **Previews sit behind Vercel login**, so playtesters' phones can't open them. Fix: Vercel → project
-   `sidequest-toronto` → Settings → Deployment Protection → Vercel Authentication → off (previews stay noindexed).
-   Alternative: keep it on and add a Protection Bypass for Automation secret as the repo secret
-   `VERCEL_AUTOMATION_BYPASS_SECRET` (CI only; testers would still need logins).
-3. GitHub Free doesn't enforce required checks on private repos, so "can't merge red" is by convention until
+2. GitHub Free doesn't enforce required checks on private repos, so "can't merge red" is by convention until
    the repo is on a paid plan or public.
 
 ## Measured so far (local, headless Chromium, software GL)
@@ -131,10 +127,11 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 ## Open questions for Bach
 
 - Repo lives at `songbachhoang/sidequest-toronto` (private). Move it to another owner?
-- Previews are public (no Vercel login) so playtesters can open them on their phones. They are noindexed.
 
 ## Log
 
 - 2026-11-17 — Repo created; PLAN written; Step 1 grey-box feel prototype built. Added beyond the spec after a
   portrait check: tappable edge indicators for off-screen markers (the 50 m marker is off-screen at spawn in portrait).
-  `/code-review` run on the branch: 7 findings fixed, 1 deferred (allocations). CLI preview deployed but login-gated.
+  `/code-review` run on the branch: 7 findings fixed, 1 deferred (allocations). CLI preview deployed. Vercel Authentication
+  turned off at Bach's request so testers can open previews without a Vercel account (still noindexed); smoke checks
+  pass against the public preview.
