@@ -13,10 +13,16 @@ describe('nav grid', () => {
   })
 
   it('finds a path to every marker that never crosses a blocked cell', () => {
+    for (const m of MARKERS) nav.findPath(spawn, m) // warm up the JIT so the timing below is steady-state
     for (const m of MARKERS) {
-      const t0 = performance.now()
-      const path = nav.findPath(spawn, m)
-      const ms = performance.now() - t0
+      const runs: number[] = []
+      let path: ReturnType<typeof nav.findPath> = null
+      for (let i = 0; i < 5; i++) {
+        const t0 = performance.now()
+        path = nav.findPath(spawn, m)
+        runs.push(performance.now() - t0)
+      }
+      const ms = runs.sort((a, b) => a - b)[2] // median: one slow run on a shared CI machine is not a regression
       expect(path, m.id).not.toBeNull()
       let prev = spawn
       for (const p of path!) {
