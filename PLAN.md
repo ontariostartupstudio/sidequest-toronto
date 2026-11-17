@@ -126,9 +126,6 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - Known follow-up: per-frame vector allocations in the player/camera loop (GC hitches risk on low-end Android) —
   clean up in Step 2.
 
-## Open questions for Bach
-
-
 ## Log
 
 - 2026-11-17 — Repo created; PLAN written; Step 1 grey-box feel prototype built. Added beyond the spec after a
