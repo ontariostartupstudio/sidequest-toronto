@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: _not yet verified — filled in when the first preview passes the smoke test._
+Verified-at: `step-1/feel-prototype` @ 79f55ff, 2026-11-17 — CI (typecheck, 17 unit tests, build) and the Preview smoke workflow (7 Playwright checks, desktop + Pixel 7 emulation, noindex + 404 probes) pass in GitHub Actions against the PR's own Vercel preview. Branch preview: https://sidequest-toronto-git-step-1-feel-prototype-on-startup-studio.vercel.app
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The pitch it comes from lives in [`docs/pitch/sidequest-toronto.html`](docs/pitch/sidequest-toronto.html).
@@ -21,7 +21,7 @@ Guardrails: public places only, location never shared, meetups 18+.
 
 | Phase | Scope | Length | Status |
 |---|---|---|---|
-| **0 · Style slice** | One playable block of Queen St W in the final art style, with three missions | 3 weeks | **In progress — Step 1** |
+| **0 · Style slice** | One playable block of Queen St W in the final art style, with three missions | 3 weeks | **In progress — Step 1 signed off, Step 2 next** |
 | 1 · Neighbourhood | More blocks streamed from open data, more City missions, accounts | see pitch | Not started |
 | 2 · Phone app + real visits | Capacitor wrap, store builds, GPS + QR walk-in verification | see pitch | Not started |
 | 3 · Sponsors | Sponsored missions, sponsor dashboard, per-visit billing | see pitch | Not started |
@@ -34,7 +34,7 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
 
 | Step | What | Acceptance | Status |
 |---|---|---|---|
-| **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Built, awaiting sign-off** |
+| **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Signed off 2026-11-17** ("overall good to go", after his iPhone test) |
 | 2 · One real block | Queen St W block from OpenStreetMap + City of Toronto 3D massing, in the pitch's art style (low-poly, flat shading, bay-and-gables, variety store, streetcar, CN Tower on the skyline). Streetcar ride (auto-steer, speed only) | Bach signs off on the look | Not started |
 | 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | Not started |
 
@@ -54,6 +54,8 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
    built from the same obstacle data as the physics colliders). Tap a marker and it walks over and opens the
    mission card. Markers have a 44 px screen-space hit radius, so a thumb doesn't have to land on the sprite.
    Tapping a building walks to the nearest reachable point in front of it. One thumb, works in portrait.
+   Markers off screen show as tappable pills at the screen edge (direction + distance); they stay in the upper
+   part of the screen, out of the bottom 42 % thumb zone, so a joystick or look drag never starts on one.
 2. **Optional floating joystick.** It appears wherever the left thumb lands in the left half, once the thumb
    has moved 8 px (a quick tap there still walks). Small dead zone (12 %); push past 85 % to run. Can be
    turned off in Settings.
@@ -82,7 +84,8 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
 
 ## Release gate
 
-- Every PR gets its own Vercel preview (project `sidequest-toronto`, team `oss-free`). Previews send
+- Repo `ontariostartupstudio/sidequest-toronto`, git-linked to Vercel project `sidequest-toronto` in team
+  `on-startup-studio` (production branch `main`). Every PR gets its own public preview. Previews send
   `X-Robots-Tag: noindex`.
 - **CI on every push/PR** (`.github/workflows/ci.yml`): typecheck, unit tests (nav grid, A*, gesture classifier),
   production build.
@@ -107,11 +110,37 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - No real brand logos (TTC, PRESTO, chains). Real place names are fine.
 - English only.
 
-## Open questions for Bach
+## Known limits
 
-- Repo lives at `songbachhoang/sidequest-toronto` (private). Move it to another owner?
-- Previews are public (no Vercel login) so playtesters can open them on their phones. They are noindexed.
+1. The `ontariostartupstudio` org is on GitHub Free, which doesn't enforce required checks on private repos, so "can't merge red" is by convention until
+   the org is on a paid plan or the repo is public.
+2. The preview smoke job is pinned to `ubuntu-24.04`: `ubuntu-latest` is 26.04, which Playwright 1.56 can't install
+   browsers on. Unpin when Playwright is upgraded.
+3. CI fps is software-rendered (about 6 fps in GitHub Actions), so it is logged, not gated. Real fps comes from phones.
+
+## Measured so far (local, headless Chromium, software GL)
+
+- 50 m laneway marker: reached in 10.6 s of game time from the tap (gate: under 15 s).
+- Input to motion: 16–31 ms desktop (keys, click). In Android emulation 40–110 ms, of which all but a few ms is
+  the emulator's own touch-dispatch delay (event timestamp → handler); the game reacts on the next frame.
+  Real-phone numbers come from Settings → Performance during the playtest.
+- Known follow-up: per-frame vector allocations in the player/camera loop (GC hitches risk on low-end Android) —
+  clean up in Step 2.
 
 ## Log
 
-- 2026-11-17 — Repo created; PLAN written; Step 1 grey-box feel prototype built.
+- 2026-11-17 — Repo created; PLAN written; Step 1 grey-box feel prototype built. Added beyond the spec after a
+  portrait check: tappable edge indicators for off-screen markers (the 50 m marker is off-screen at spawn in portrait).
+  `/code-review` run on the branch: 7 findings fixed, 1 deferred (allocations). CLI preview deployed. Vercel Authentication
+  turned off at Bach's request so testers can open previews without a Vercel account (still noindexed); smoke checks
+  pass against the public preview.
+- 2026-11-17 — Moved to OSS's standard setup: repo transferred to `ontariostartupstudio`, Vercel project recreated in
+  team `on-startup-studio` (git-linked, public noindexed previews, GitHub deployment events on so the preview smoke
+  workflow fires). The temporary `oss-free` project was deleted.
+- 2026-11-17 — Bach's phone test (iOS, Messenger browser): a drag left a blue text-selection mark over the edge pills.
+  Cause: only the canvas blocked selection, the HUD next to it didn't. Fixed at the page root (no selection, copy
+  callout or tap flash anywhere); reproduced and confirmed fixed in the iOS Simulator; smoke test now fails if the
+  HUD is selectable.
+- 2026-11-17 — Edge pills moved out of the thumb zone (bottom 42 % of the screen): they keep to the upper band and
+  spill onto the top edge instead of overlapping. Smoke test turns the camera a full circle and fails if a pill
+  enters the thumb zone or two pills overlap. Bach signed off on the Step 1 feel.

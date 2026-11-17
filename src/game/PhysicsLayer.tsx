@@ -1,0 +1,97 @@
+// Everything that needs the physics engine. Loaded lazily so the scene and input are live before the WASM arrives.
+
+import { useEffect } from 'react'
+import { CuboidCollider, Physics, RigidBody, useAfterPhysicsStep, useRapier } from '@react-three/rapier'
+import { camQuery as query } from './camQuery'
+import { CAM_QUERY_GROUPS, G_BUILDING, G_GROUND, G_PROP, groups } from './constants'
+import { BOUNDS, LEVEL } from './level'
+import { Player } from './Player'
+import { physicsReady } from './runtime'
+
+/** Scene queries before the world's first step panic inside Rapier and poison every later call. */
+function FirstStep() {
+  useAfterPhysicsStep(() => {
+    physicsReady.stepped = true
+  })
+  useEffect(
+    () => () => {
+      physicsReady.stepped = false
+    },
+    [],
+  )
+  return null
+}
+
+export default function PhysicsLayer() {
+  return (
+    <Physics timeStep="vary" interpolate={false} gravity={[0, -20, 0]}>
+      <WorldColliders />
+      <FirstStep />
+      <CameraCollision />
+      <Player />
+    </Physics>
+  )
+}
+
+/** Distance from target to the first point along `dir` where the camera would no longer be inside a building. */
+
+/** Mount inside <Physics>: gives the camera a wall query backed by Rapier. */
+function CameraCollision() {
+  const { world, rapier } = useRapier()
+  useEffect(() => {
+    const MARGIN = 0.3
+    query.allowed = (target, dir, dist) => {
+      if (!physicsReady.stepped) return dist
+      // walk from the desired camera spot back toward the target until it is outside every building
+      let d = dist
+      for (let i = 0; i < 16 && d > 0; i++) {
+        const p = { x: target.x + dir.x * d, y: target.y + dir.y * d, z: target.z + dir.z * d }
+        const proj = world.projectPoint(p, true, undefined, CAM_QUERY_GROUPS)
+        if (!proj) return d
+        const near = Math.hypot(proj.point.x - p.x, proj.point.y - p.y, proj.point.z - p.z)
+        if (!proj.isInside && near >= MARGIN) return d
+        if (!proj.isInside) {
+          d -= MARGIN - near + 0.02
+          continue
+        }
+        const back = { x: -dir.x, y: -dir.y, z: -dir.z }
+        const hit = world.castRay(new rapier.Ray(p, back), d, false, undefined, CAM_QUERY_GROUPS)
+        if (!hit) return 0
+        d -= hit.timeOfImpact + MARGIN
+      }
+      // still inside after every step: sit right behind the player rather than inside a wall
+      return Math.min(Math.max(0, d), 0.8)
+    }
+    return () => {
+      query.allowed = null
+    }
+  }, [world, rapier])
+  return null
+}
+
+
+function WorldColliders() {
+  const { minX, maxX, minZ, maxZ } = BOUNDS
+  const cx = (minX + maxX) / 2
+  const cz = (minZ + maxZ) / 2
+  const hw = (maxX - minX) / 2
+  const hd = (maxZ - minZ) / 2
+  return (
+    <RigidBody type="fixed" colliders={false}>
+      <CuboidCollider args={[hw + 20, 0.5, hd + 20]} position={[cx, -0.5, cz]} collisionGroups={groups([G_GROUND])} />
+      {/* invisible walls at the edge of the block */}
+      <CuboidCollider args={[0.5, 10, hd]} position={[minX - 0.5, 10, cz]} collisionGroups={groups([G_PROP])} />
+      <CuboidCollider args={[0.5, 10, hd]} position={[maxX + 0.5, 10, cz]} collisionGroups={groups([G_PROP])} />
+      <CuboidCollider args={[hw, 10, 0.5]} position={[cx, 10, minZ - 0.5]} collisionGroups={groups([G_PROP])} />
+      <CuboidCollider args={[hw, 10, 0.5]} position={[cx, 10, maxZ + 0.5]} collisionGroups={groups([G_PROP])} />
+      {LEVEL.map((b) => (
+        <CuboidCollider
+          key={b.id}
+          args={[b.hx, b.h / 2, b.hz]}
+          position={[b.x, (b.y ?? 0) + b.h / 2, b.z]}
+          collisionGroups={groups([b.kind === 'building' ? G_BUILDING : b.kind === 'prop' ? G_PROP : G_GROUND])}
+        />
+      ))}
+    </RigidBody>
+  )
+}

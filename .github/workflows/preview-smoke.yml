@@ -1,0 +1,67 @@
+name: Preview smoke
+
+# Runs when Vercel reports a finished deployment (every PR preview and every production deploy).
+on:
+  deployment_status:
+
+concurrency:
+  group: smoke-${{ github.event.deployment.sha }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    if: github.event.deployment_status.state == 'success'
+    # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.56 can't install browsers on.
+    # Move to ubuntu-latest when Playwright is upgraded.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Playwright against the deployment
+        env:
+          BASE_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          PERF_OUT: perf.jsonl
+        run: |
+          echo "Testing $BASE_URL"
+          npx playwright test
+      - name: Preview headers (noindex)
+        if: always()
+        env:
+          BASE_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+        run: |
+          curl -sI "$BASE_URL" | tee headers.txt
+          grep -qi '^x-robots-tag: .*noindex' headers.txt
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/this-page-does-not-exist")
+          echo "unknown path -> $code"
+          test "$code" = "404"
+      - name: Performance summary
+        if: always()
+        run: |
+          {
+            echo "### Smoke test against ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}"
+            echo
+            echo "CI renders WebGL in software (SwiftShader), so fps here is far below a real phone. Logged, not gated."
+            echo
+            echo "| project | test | fps | DPR | input→motion avg ms | max ms | walk (game s) |"
+            echo "|---|---|---|---|---|---|---|"
+            if [ -f perf.jsonl ]; then
+              node -e "require('fs').readFileSync('perf.jsonl','utf8').trim().split('\n').filter(Boolean).map(JSON.parse).forEach(r=>console.log('| '+[r.project,r.test,r.fps,r.dpr,r.latencyAvgMs??'—',r.latencyMaxMs??'—',r.gameSeconds!=null?r.gameSeconds.toFixed(1):'—'].join(' | ')+' |'))"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
