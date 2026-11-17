@@ -109,9 +109,11 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 
 ## Blockers (need Bach)
 
-1. **Vercel GitHub app has no access to this private repo**, so PRs don't get previews automatically and the
-   preview smoke workflow never fires. Fix: GitHub → Settings → Applications → Vercel → Configure →
-   add `sidequest-toronto`, then in Vercel run "Connect Git repository" on project `sidequest-toronto` (team `oss-free`).
+1. **Repo has to move to the `ontariostartupstudio` org** (OSS's standard setup, same as iDecor and Elite Meta's
+   own apps). Vercel's GitHub app covers every repo in that org, so once it moves, the project is linked in Vercel team
+   `on-startup-studio`, every PR gets a public noindexed preview, and the preview smoke check runs on it in CI.
+   Until then PRs get no automatic preview. Move: GitHub → `songbachhoang/sidequest-toronto` → Settings →
+   Danger Zone → Transfer → `ontariostartupstudio`.
 2. GitHub Free doesn't enforce required checks on private repos, so "can't merge red" is by convention until
    the repo is on a paid plan or public.
 
@@ -126,7 +128,6 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 
 ## Open questions for Bach
 
-- Repo lives at `songbachhoang/sidequest-toronto` (private). Move it to another owner?
 
 ## Log
 
