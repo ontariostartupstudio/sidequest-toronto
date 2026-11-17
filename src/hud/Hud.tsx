@@ -45,6 +45,11 @@ function Joystick() {
  * Edge indicators for markers that are off screen: an arrow pointing the way plus the distance.
  * Tapping one walks there, so a far marker is always one tap away.
  */
+/** Lower share of the screen kept free for thumbs (joystick, look-drag). */
+export const THUMB_ZONE = 0.42
+const PILL_W = 130
+const PILL_H = 52
+
 function OffscreenMarkers() {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({})
   useEffect(() => {
@@ -58,8 +63,10 @@ function OffscreenMarkers() {
       const W = el.clientWidth
       const H = el.clientHeight
       const s = ui.get()
-      // keep clear of the top chips and the bottom action button
-      const box = { l: 24, r: W - 24, t: 92, b: H - (s.openMarker || s.settingsOpen ? H * 0.45 : 104) }
+      // Keep clear of the top chips, and of the thumb zone: the lower part of the screen is where the
+      // joystick and look thumbs rest, so a drag must never start on a pill. Pills live in the upper band.
+      const thumbZone = Math.max(H * THUMB_ZONE, 104)
+      const box = { l: 24, r: W - 24, t: 92, b: Math.max(92 + 3 * PILL_H, H - Math.max(thumbZone, s.openMarker ? H * 0.45 : 0)) }
       const placed: { btn: HTMLButtonElement; x: number; y: number; side: 'l' | 'r' | 't' | 'b' }[] = []
       for (const m of MARKERS) {
         const btn = refs.current[m.id]
@@ -80,8 +87,8 @@ function OffscreenMarkers() {
         const uy = v.z / len
         const cx = W / 2
         const cy = (box.t + box.b) / 2
-        const kx = ux > 0 ? (box.r - 60 - cx) / ux : ux < 0 ? (box.l + 60 - cx) / ux : Infinity
-        const ky = uy > 0 ? (box.b - 22 - cy) / uy : uy < 0 ? (box.t + 22 - cy) / uy : Infinity
+        const kx = ux > 0 ? (box.r - PILL_W / 2 - cx) / ux : ux < 0 ? (box.l + PILL_W / 2 - cx) / ux : Infinity
+        const ky = uy > 0 ? (box.b - PILL_H / 2 - cy) / uy : uy < 0 ? (box.t + PILL_H / 2 - cy) / uy : Infinity
         const k = Math.min(kx, ky)
         const side = kx <= ky ? (ux > 0 ? 'r' : 'l') : uy > 0 ? 'b' : 't'
         placed.push({ btn, x: cx + ux * k, y: cy + uy * k, side })
@@ -95,19 +102,32 @@ function OffscreenMarkers() {
         if (label.textContent !== text) label.textContent = text
         btn.setAttribute('aria-label', `Walk to ${m.title}, ${dist} metres`)
       }
-      // keep pills from overlapping (including across a corner): slide later ones along their edge
-      for (let i = 0; i < placed.length; i++) {
-        for (let j = 0; j < i; j++) {
-          const a = placed[j]
-          const b = placed[i]
-          if (Math.abs(a.x - b.x) < 130 && Math.abs(a.y - b.y) < 52) {
-            if (b.side === 'l' || b.side === 'r') b.y = a.y + (b.y >= a.y ? 52 : -52)
-            else b.x = a.x + (b.x >= a.x ? 130 : -130)
+      // Lay pills out without overlap, all inside the band: try the natural spot, then slide along the
+      // pill's own edge, then spill onto the top edge (never down into the thumb zone).
+      const done: { x: number; y: number }[] = []
+      const free = (x: number, y: number) => done.every((d) => Math.abs(d.x - x) >= PILL_W || Math.abs(d.y - y) >= PILL_H)
+      const clampX = (x: number) => Math.min(box.r - PILL_W / 2, Math.max(box.l + PILL_W / 2, x))
+      const clampY = (y: number) => Math.min(box.b - PILL_H / 2, Math.max(box.t + PILL_H / 2, y))
+      for (const q of placed) {
+        const cands: [number, number][] = []
+        const x0 = clampX(q.x)
+        const y0 = clampY(q.y)
+        cands.push([x0, y0])
+        for (let n = 1; n <= 6; n++) {
+          for (const sgn of [1, -1]) {
+            if (q.side === 'l' || q.side === 'r') cands.push([x0, clampY(y0 + sgn * n * PILL_H)])
+            else cands.push([clampX(x0 + sgn * n * PILL_W), y0])
           }
         }
-        const q = placed[i]
-        q.x = Math.min(box.r - 60, Math.max(box.l + 60, q.x))
-        q.y = Math.min(box.b - 22, Math.max(box.t + 22, q.y))
+        // spill: top edge, starting at the corner on the pill's side and working inwards
+        const fromLeft = q.x < W / 2
+        for (let n = 0; n <= 6; n++) {
+          cands.push([clampX(fromLeft ? box.l + PILL_W / 2 + n * PILL_W : box.r - PILL_W / 2 - n * PILL_W), box.t + PILL_H / 2])
+        }
+        const hit = cands.find(([x, y]) => free(x, y)) ?? [x0, y0]
+        q.x = hit[0]
+        q.y = hit[1]
+        done.push({ x: q.x, y: q.y })
       }
       for (const q of placed) {
         const pos = `translate(${Math.round(q.x)}px, ${Math.round(q.y)}px) translate(-50%, -50%)`

@@ -145,3 +145,38 @@ test('floating joystick: drag on the left half moves the character', async ({ pa
   await touch('touchEnd', x, y - 64)
   logPerf(info, 'joystick', await state(page))
 })
+
+test('off-screen marker pills stay out of the bottom thumb zone and never overlap', async ({ page }, info) => {
+  test.skip(info.project.name !== 'android', 'portrait phone layout')
+  await load(page)
+  const vp = page.viewportSize()!
+  const thumbTop = vp.height * (1 - 0.42) // THUMB_ZONE in Hud.tsx
+  let seen = 0
+  // turn the camera all the way round in steps (a mouse drag looks around, same as a right-half touch drag)
+  for (let step = 0; step < 8; step++) {
+    const y = vp.height * 0.7 // lower right: open street, clear of pills and the Map button
+    await page.mouse.move(vp.width * 0.85, y)
+    await page.mouse.down()
+    await page.mouse.move(vp.width * 0.85 - 120, y, { steps: 6 })
+    await page.mouse.up()
+    await page.waitForTimeout(150)
+    const rects = await page.$$eval('[data-testid^="edge-"]', (els) =>
+      els
+        .filter((e) => (e as HTMLElement).style.display !== 'none')
+        .map((e) => {
+          const r = e.getBoundingClientRect()
+          return { id: (e as HTMLElement).dataset.testid!, top: r.top, bottom: r.bottom, left: r.left, right: r.right }
+        }),
+    )
+    seen += rects.length
+    for (const r of rects) expect(r.bottom, `${r.id} at step ${step}`).toBeLessThanOrEqual(thumbTop + 1)
+    for (let i = 0; i < rects.length; i++)
+      for (let j = 0; j < i; j++) {
+        const a = rects[i]
+        const b = rects[j]
+        const overlap = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+        expect(overlap, `${a.id} overlaps ${b.id} at step ${step}`).toBe(false)
+      }
+  }
+  expect(seen, 'some pills were shown while turning').toBeGreaterThan(0)
+})

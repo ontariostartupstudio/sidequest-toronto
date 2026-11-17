@@ -21,7 +21,7 @@ Guardrails: public places only, location never shared, meetups 18+.
 
 | Phase | Scope | Length | Status |
 |---|---|---|---|
-| **0 · Style slice** | One playable block of Queen St W in the final art style, with three missions | 3 weeks | **In progress — Step 1** |
+| **0 · Style slice** | One playable block of Queen St W in the final art style, with three missions | 3 weeks | **In progress — Step 1 signed off, Step 2 next** |
 | 1 · Neighbourhood | More blocks streamed from open data, more City missions, accounts | see pitch | Not started |
 | 2 · Phone app + real visits | Capacitor wrap, store builds, GPS + QR walk-in verification | see pitch | Not started |
 | 3 · Sponsors | Sponsored missions, sponsor dashboard, per-visit billing | see pitch | Not started |
@@ -34,7 +34,7 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
 
 | Step | What | Acceptance | Status |
 |---|---|---|---|
-| **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Built; preview public, waiting on Bach's sign-off** |
+| **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Signed off 2026-11-17** ("overall good to go", after his iPhone test) |
 | 2 · One real block | Queen St W block from OpenStreetMap + City of Toronto 3D massing, in the pitch's art style (low-poly, flat shading, bay-and-gables, variety store, streetcar, CN Tower on the skyline). Streetcar ride (auto-steer, speed only) | Bach signs off on the look | Not started |
 | 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | Not started |
 
@@ -54,6 +54,8 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
    built from the same obstacle data as the physics colliders). Tap a marker and it walks over and opens the
    mission card. Markers have a 44 px screen-space hit radius, so a thumb doesn't have to land on the sprite.
    Tapping a building walks to the nearest reachable point in front of it. One thumb, works in portrait.
+   Markers off screen show as tappable pills at the screen edge (direction + distance); they stay in the upper
+   part of the screen, out of the bottom 42 % thumb zone, so a joystick or look drag never starts on one.
 2. **Optional floating joystick.** It appears wherever the left thumb lands in the left half, once the thumb
    has moved 8 px (a quick tap there still walks). Small dead zone (12 %); push past 85 % to run. Can be
    turned off in Settings.
@@ -139,3 +141,6 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   Cause: only the canvas blocked selection, the HUD next to it didn't. Fixed at the page root (no selection, copy
   callout or tap flash anywhere); reproduced and confirmed fixed in the iOS Simulator; smoke test now fails if the
   HUD is selectable.
+- 2026-11-17 — Edge pills moved out of the thumb zone (bottom 42 % of the screen): they keep to the upper band and
+  spill onto the top edge instead of overlapping. Smoke test turns the camera a full circle and fails if a pill
+  enters the thumb zone or two pills overlap. Bach signed off on the Step 1 feel.
