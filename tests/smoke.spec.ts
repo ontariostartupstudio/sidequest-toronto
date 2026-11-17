@@ -80,6 +80,13 @@ test('page loads, keeps page zoom, no errors', async ({ page }) => {
   }))
   expect(touchAction.canvas).toBe('none')
   expect(touchAction.body).not.toBe('none')
+  // A game, not a document: a long press or drag must never select HUD text (iOS showed a
+  // selection over the edge pills mid-joystick-drag). Check the HUD, not just the canvas.
+  const select = await page.evaluate(() => {
+    const st = getComputedStyle(document.querySelector('.hud')!)
+    return st.userSelect || st.webkitUserSelect
+  })
+  expect(select).toBe('none')
   expect(errors).toEqual([])
 })
 

@@ -31,6 +31,12 @@ body {
 #root {
   position: fixed;
   inset: 0;
+  /* A game, not a document: no text selection, copy callout or tap flash anywhere, HUD included.
+     iOS long-press / drag otherwise selects HUD text (edge pills, joystick) mid-move. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Only the game surface swallows touch gestures. */
@@ -38,10 +44,6 @@ body {
   position: absolute;
   inset: 0;
   touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-  -webkit-tap-highlight-color: transparent;
 }
 .game canvas {
   touch-action: none;

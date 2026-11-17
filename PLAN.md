@@ -135,3 +135,7 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - 2026-11-17 — Moved to OSS's standard setup: repo transferred to `ontariostartupstudio`, Vercel project recreated in
   team `on-startup-studio` (git-linked, public noindexed previews, GitHub deployment events on so the preview smoke
   workflow fires). The temporary `oss-free` project was deleted.
+- 2026-11-17 — Bach's phone test (iOS, Messenger browser): a drag left a blue text-selection mark over the edge pills.
+  Cause: only the canvas blocked selection, the HUD next to it didn't. Fixed at the page root (no selection, copy
+  callout or tap flash anywhere); reproduced and confirmed fixed in the iOS Simulator; smoke test now fails if the
+  HUD is selectable.
