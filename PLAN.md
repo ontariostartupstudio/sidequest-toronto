@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `step-1/feel-prototype` @ 3adba25, 2026-11-17 — typecheck, 17 unit tests, and the 7 Playwright smoke checks pass against a local production build and against the public CLI preview https://sidequest-toronto-jritw70j3-oss-free.vercel.app (desktop + Pixel 7 emulation; 50 m marker in 10.6 s). The CI preview-smoke job has not run yet (see Blockers).
+Verified-at: `step-1/feel-prototype` @ 79f55ff, 2026-11-17 — CI (typecheck, 17 unit tests, build) and the Preview smoke workflow (7 Playwright checks, desktop + Pixel 7 emulation, noindex + 404 probes) pass in GitHub Actions against the PR's own Vercel preview. Branch preview: https://sidequest-toronto-git-step-1-feel-prototype-on-startup-studio.vercel.app
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The pitch it comes from lives in [`docs/pitch/sidequest-toronto.html`](docs/pitch/sidequest-toronto.html).
@@ -112,6 +112,9 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 
 1. The `ontariostartupstudio` org is on GitHub Free, which doesn't enforce required checks on private repos, so "can't merge red" is by convention until
    the org is on a paid plan or the repo is public.
+2. The preview smoke job is pinned to `ubuntu-24.04`: `ubuntu-latest` is 26.04, which Playwright 1.56 can't install
+   browsers on. Unpin when Playwright is upgraded.
+3. CI fps is software-rendered (about 6 fps in GitHub Actions), so it is logged, not gated. Real fps comes from phones.
 
 ## Measured so far (local, headless Chromium, software GL)
 
