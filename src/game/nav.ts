@@ -23,22 +23,19 @@ export class NavGrid {
     this.blocked = new Uint8Array(this.cols * this.rows)
     this.obstacles = obstacles
     this.inflate = inflate
+    const edge = Math.ceil(inflate / cell)
     for (let r = 0; r < this.rows; r++) {
       for (let c = 0; c < this.cols; c++) {
-        const x = bounds.minX + (c + 0.5) * cell
-        const z = bounds.minZ + (r + 0.5) * cell
-        // keep a margin from the world edge (there are invisible walls there)
-        if (x < bounds.minX + inflate || x > bounds.maxX - inflate || z < bounds.minZ + inflate || z > bounds.maxZ - inflate) {
-          this.blocked[r * this.cols + c] = 1
-          continue
-        }
-        for (const o of obstacles) {
-          if (Math.abs(x - o.x) <= o.hx + inflate && Math.abs(z - o.z) <= o.hz + inflate) {
-            this.blocked[r * this.cols + c] = 1
-            break
-          }
-        }
+        if (r < edge || c < edge || r >= this.rows - edge || c >= this.cols - edge) this.blocked[r * this.cols + c] = 1
       }
+    }
+    // rasterise each obstacle's inflated footprint: a cell is blocked if its centre is inside it
+    for (const o of obstacles) {
+      const c0 = Math.max(0, Math.ceil((o.x - o.hx - inflate - bounds.minX) / cell - 0.5))
+      const c1 = Math.min(this.cols - 1, Math.floor((o.x + o.hx + inflate - bounds.minX) / cell - 0.5))
+      const r0 = Math.max(0, Math.ceil((o.z - o.hz - inflate - bounds.minZ) / cell - 0.5))
+      const r1 = Math.min(this.rows - 1, Math.floor((o.z + o.hz + inflate - bounds.minZ) / cell - 0.5))
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) this.blocked[r * this.cols + c] = 1
     }
   }
 

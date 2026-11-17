@@ -32,18 +32,18 @@ function angleDelta(a: number, b: number) {
   return d
 }
 
-export function startWalkTo(goalX: number, goalZ: number, markerId: string | null, startedAt: number): boolean {
+export function startWalkTo(goalX: number, goalZ: number, markerId: string | null, startedAt: number, elapsed = 0, silent = false): boolean {
   const path = nav.findPath({ x: player.pos.x, z: player.pos.z }, { x: goalX, z: goalZ })
   if (!path || !path.length) {
-    feedback.ring = { x: goalX, z: goalZ, t: performance.now(), ok: false }
+    if (!silent) feedback.ring = { x: goalX, z: goalZ, t: performance.now(), ok: false }
     return false
   }
   const end = path[path.length - 1]
   // short hops walk, anything longer runs; the arrival ease-out is handled per frame
   const cruise = pathLength({ x: player.pos.x, z: player.pos.z }, path) > 6 ? RUN : WALK
-  player.walk = { path, index: 0, markerId, startedAt, cruise }
+  player.walk = { path, index: 0, markerId, startedAt, elapsed, cruise }
   player.driver = 'path'
-  feedback.ring = { x: end.x, z: end.z, t: performance.now(), ok: true }
+  if (!silent) feedback.ring = { x: end.x, z: end.z, t: performance.now(), ok: true }
   return true
 }
 
@@ -175,6 +175,7 @@ export function Player() {
       desired.addScaledVector(right, sx).addScaledVector(fwd, sy).normalize().multiplyScalar(speed)
     } else if (player.walk) {
       const w = player.walk
+      w.elapsed += dt
       let target = w.path[w.index]
       const to = new THREE.Vector3(target.x - player.pos.x, 0, target.z - player.pos.z)
       // advance when this waypoint is reached, or early once the next one is in clear line of sight
@@ -192,7 +193,7 @@ export function Player() {
       const arriveDist = w.markerId ? ARRIVE_MARKER : 0.12
       if (last && to.length() < arriveDist) {
         const id = w.markerId
-        const elapsed = (performance.now() - w.startedAt) / 1000
+        const elapsed = w.elapsed
         player.walk = null
         player.driver = null
         if (id) openMarker(id, elapsed)
@@ -244,7 +245,7 @@ export function Player() {
         stuck.current.t = 0
         const w = player.walk
         const end = w.path[w.path.length - 1]
-        if (stuck.current.repaths++ < 1) startWalkTo(end.x, end.z, w.markerId, w.startedAt)
+        if (stuck.current.repaths++ < 1) startWalkTo(end.x, end.z, w.markerId, w.startedAt, w.elapsed, true)
         else {
           player.walk = null
           stuck.current.repaths = 0

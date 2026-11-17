@@ -54,7 +54,7 @@ function readSettings(): Settings {
   }
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...base, ...JSON.parse(raw) }
+    if (raw) return { ...base, ...JSON.parse(raw), ...(base.showPerf ? { showPerf: true } : {}) }
   } catch {
     /* storage blocked: defaults are fine */
   }

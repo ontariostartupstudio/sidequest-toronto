@@ -44,6 +44,8 @@ export type InputOptions = {
   size: () => { width: number; height: number }
   leftHanded: () => boolean
   joystickEnabled: () => boolean
+  /** false while a modal sheet covers the game: drags and taps are ignored */
+  enabled?: () => boolean
   now?: () => number
 }
 
@@ -77,6 +79,7 @@ export class InputManager {
   }
 
   pointerDown(e: PointerLike) {
+    if (this.opts.enabled && !this.opts.enabled()) return
     this.onAnyInput?.()
     const p: Ptr = {
       id: e.pointerId,
@@ -294,6 +297,7 @@ export class InputManager {
     const up = (e: PointerEvent) => this.pointerUp(rel(e, el))
     const cancel = (e: PointerEvent) => this.pointerUp(rel(e, el), true)
     const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) return // trackpad pinch / ctrl+wheel stays browser page zoom
       e.preventDefault()
       this.wheel(e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY)
     }

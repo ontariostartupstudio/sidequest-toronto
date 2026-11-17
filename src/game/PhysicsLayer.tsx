@@ -44,7 +44,7 @@ function CameraCollision() {
       if (!physicsReady.stepped) return dist
       // walk from the desired camera spot back toward the target until it is outside every building
       let d = dist
-      for (let i = 0; i < 6 && d > 0; i++) {
+      for (let i = 0; i < 16 && d > 0; i++) {
         const p = { x: target.x + dir.x * d, y: target.y + dir.y * d, z: target.z + dir.z * d }
         const proj = world.projectPoint(p, true, undefined, CAM_QUERY_GROUPS)
         if (!proj) return d
@@ -59,7 +59,8 @@ function CameraCollision() {
         if (!hit) return 0
         d -= hit.timeOfImpact + MARGIN
       }
-      return Math.max(0, d)
+      // still inside after every step: sit right behind the player rather than inside a wall
+      return Math.min(Math.max(0, d), 0.8)
     }
     return () => {
       query.allowed = null

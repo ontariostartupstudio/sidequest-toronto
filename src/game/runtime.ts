@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { InputManager } from './input'
 import { BOUNDS, OBSTACLES, SPAWN } from './level'
 import { NavGrid, type Vec2 } from './nav'
-import { settings } from './store'
+import { settings, ui } from './store'
 
 export const PLAYER_RADIUS = 0.35
 export const PLAYER_HALF_HEIGHT = 0.5 // capsule cylinder half height; total height 1.7 m
@@ -18,6 +18,7 @@ export const input = new InputManager({
   },
   leftHanded: () => settings.get().leftHanded,
   joystickEnabled: () => settings.get().joystick,
+  enabled: () => !ui.get().settingsOpen,
 })
 
 export type Walk = {
@@ -25,6 +26,8 @@ export type Walk = {
   index: number
   markerId: string | null
   startedAt: number
+  /** seconds of game time spent walking (frame dt, so slow devices don't inflate it) */
+  elapsed: number
   cruise: number
 }
 
