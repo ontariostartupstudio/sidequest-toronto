@@ -21,7 +21,7 @@ Guardrails: public places only, location never shared, meetups 18+.
 
 | Phase | Scope | Length | Status |
 |---|---|---|---|
-| **0 · Style slice** | One playable block of Queen St W in the final art style, with three missions | 3 weeks | **In progress — Step 1 signed off, Step 2 next** |
+| **0 · Style slice** | One playable block of Queen St W in the final art style, with three missions | 3 weeks | **In progress — Step 2** |
 | 1 · Neighbourhood | More blocks streamed from open data, more City missions, accounts | see pitch | Not started |
 | 2 · Phone app + real visits | Capacitor wrap, store builds, GPS + QR walk-in verification | see pitch | Not started |
 | 3 · Sponsors | Sponsored missions, sponsor dashboard, per-visit billing | see pitch | Not started |
@@ -35,8 +35,25 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
 | Step | What | Acceptance | Status |
 |---|---|---|---|
 | **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Signed off 2026-11-17** ("overall good to go", after his iPhone test) |
-| 2 · One real block | Queen St W block from OpenStreetMap + City of Toronto 3D massing, in the pitch's art style (low-poly, flat shading, bay-and-gables, variety store, streetcar, CN Tower on the skyline). Streetcar ride (auto-steer, speed only) | Bach signs off on the look | Not started |
+| 2 · One real block | Queen St W block from OpenStreetMap + City of Toronto 3D massing, in the pitch's art style (low-poly, flat shading, bay-and-gables, variety store, streetcar, CN Tower on the skyline). Streetcar ride (auto-steer, speed only) | Bach signs off on the look | **2a built — waiting on Bach's look check** (see below) |
 | 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | Not started |
+
+### Step 2 detail
+
+**Block:** Queen St W from Bathurst to Augusta (about 360 m), with Ace Lane behind the north side and Rush Lane
+behind the south side (the raccoon chase in Step 3). Playable area 440 × 144 m; the blocks around it are drawn but
+not walkable; downtown towers and the CN Tower sit on the skyline at their true size as seen from Queen.
+
+**Data** (`scripts/import-block.mjs` → `src/game/data/queen-west.json`, 72 KB gzipped):
+footprints and heights from the City of Toronto 3D Massing 2025 (mostly lidar heights); streets, laneways, streetcar
+tracks and parks from OpenStreetMap. Local frame: origin at Queen & Bathurst, rotated 15.6° so Queen runs along x.
+Both sources are credited in Settings (ODbL and OGL-Toronto require it).
+
+| Sub-step | What | Status |
+|---|---|---|
+| 2a · Real block, base look | Real footprints extruded with brick/stone palette, window texture with lit storefronts, snow roofs; real streets, sidewalks, laneways, rails; lamps and bare trees on Queen and Bathurst; skyline + CN Tower; pitch's dusk lighting (`?time=day/night` to preview). Physics = convex pieces of each footprint; nav grid rasterises the real polygons. | **Built** |
+| 2b · Detail pass | Bay-and-gable house fronts on the residential side streets, Lam's Variety storefront at Queen & Bathurst (sign, awning), shop awnings and signs along Queen (no real brands), snow on the ground edges, a parked streetcar | Next, after Bach's look check |
+| 2c · Streetcar ride | Board at a stop, auto-steers along the Queen tracks, player controls speed only (controls spec 8) | After 2b |
 
 ## Stack
 
@@ -144,3 +161,6 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - 2026-11-17 — Edge pills moved out of the thumb zone (bottom 42 % of the screen): they keep to the upper band and
   spill onto the top edge instead of overlapping. Smoke test turns the camera a full circle and fails if a pill
   enters the thumb zone or two pills overlap. Bach signed off on the Step 1 feel.
+- 2026-11-17 — PR #1 merged (Step 1). Step 2a built: the real Queen & Bathurst → Augusta block from City massing +
+  OSM, in the pitch's dusk style. Marker walks verified in the iOS Simulator (Rush Lane in 8.8 s). Skyline thinned to
+  the 4 tallest towers per 0.75° of bearing (70k → 34k triangles) after a headless fps drop.

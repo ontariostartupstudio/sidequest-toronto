@@ -7,16 +7,17 @@ import { Markers } from './game/Markers'
 import { cam, input, player } from './game/runtime'
 import { WorldVisuals } from './game/World'
 import { Hud } from './hud/Hud'
+import { TOD } from './game/timeOfDay'
 
 const PhysicsLayer = lazy(() => import('./game/PhysicsLayer'))
 
-const SKY = new THREE.Color(0xc9d6e2)
 
 function Lights() {
+  const [sc, si, sp] = TOD.sun
   return (
     <>
-      <hemisphereLight args={[0xe8eef6, 0x7d8290, 1.15]} />
-      <directionalLight position={[-40, 60, 25]} intensity={1.35} color={0xfff1de} />
+      <hemisphereLight args={[TOD.hemi[0], TOD.hemi[1], TOD.hemi[2]]} />
+      <directionalLight position={sp} intensity={si} color={sc} />
     </>
   )
 }
@@ -38,13 +39,13 @@ export function App() {
 
   return (
     <>
-      <div id="game" ref={wrap} className="game" aria-label="Game view. Tap the street to walk.">
+      <div id="game" ref={wrap} className="game" style={{ background: TOD.sky }} aria-label="Game view. Tap the street to walk.">
         <Canvas
           flat
           dpr={1}
-          gl={{ antialias: true, powerPreference: 'high-performance' }}
-          camera={{ fov: 50, near: 0.1, far: 700, position: startPos }}
-          scene={{ background: SKY, fog: new THREE.Fog(SKY, 80, 420) }}
+          gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+          camera={{ fov: 50, near: 0.3, far: 800, position: startPos }}
+          scene={{ fog: new THREE.Fog(TOD.fog, 120, 520) }}
         >
           <Lights />
           <WorldVisuals />

@@ -151,12 +151,14 @@ export function CameraRig() {
       o.fade += (o.target - o.fade) * fk
       if (Math.abs(o.fade - o.target) < 0.01) o.fade = o.target
       const transparent = o.fade < 0.999
-      if (o.mat.transparent !== transparent) {
-        o.mat.transparent = transparent
-        o.mat.needsUpdate = true
+      for (const m of o.mats) {
+        if (m.transparent !== transparent) {
+          m.transparent = transparent
+          m.needsUpdate = true
+        }
+        m.opacity = o.fade
+        m.depthWrite = !transparent
       }
-      o.mat.opacity = o.fade
-      o.mat.depthWrite = !transparent
     }
   }, -1)
 

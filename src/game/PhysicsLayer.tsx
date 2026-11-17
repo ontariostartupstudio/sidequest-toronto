@@ -1,10 +1,12 @@
 // Everything that needs the physics engine. Loaded lazily so the scene and input are live before the WASM arrives.
 
 import { useEffect } from 'react'
-import { CuboidCollider, Physics, RigidBody, useAfterPhysicsStep, useRapier } from '@react-three/rapier'
+import { useMemo } from 'react'
+import { ConvexHullCollider, CuboidCollider, Physics, RigidBody, useAfterPhysicsStep, useRapier } from '@react-three/rapier'
 import { camQuery as query } from './camQuery'
 import { CAM_QUERY_GROUPS, G_BUILDING, G_GROUND, G_PROP, groups } from './constants'
-import { BOUNDS, LEVEL } from './level'
+import { convexPieces } from './geom'
+import { BOUNDS, OBSTACLES } from './level'
 import { Player } from './Player'
 import { physicsReady } from './runtime'
 
@@ -70,7 +72,26 @@ function CameraCollision() {
 }
 
 
+/** Each footprint, split into convex prisms: convex shapes keep "is the camera inside a building" exact. */
+function useHulls() {
+  return useMemo(
+    () =>
+      OBSTACLES.flatMap((o) =>
+        convexPieces(o.poly).map((piece, k) => {
+          const base = o.y ?? 0
+          const pts = new Float32Array(piece.length * 6)
+          piece.forEach(([x, z], i) => {
+            pts.set([x, base, z, x, base + o.h, z], i * 6)
+          })
+          return { key: `${o.id}-${k}`, points: pts, groups: groups([o.kind === 'building' ? G_BUILDING : G_PROP]) }
+        }),
+      ),
+    [],
+  )
+}
+
 function WorldColliders() {
+  const hulls = useHulls()
   const { minX, maxX, minZ, maxZ } = BOUNDS
   const cx = (minX + maxX) / 2
   const cz = (minZ + maxZ) / 2
@@ -84,13 +105,8 @@ function WorldColliders() {
       <CuboidCollider args={[0.5, 10, hd]} position={[maxX + 0.5, 10, cz]} collisionGroups={groups([G_PROP])} />
       <CuboidCollider args={[hw, 10, 0.5]} position={[cx, 10, minZ - 0.5]} collisionGroups={groups([G_PROP])} />
       <CuboidCollider args={[hw, 10, 0.5]} position={[cx, 10, maxZ + 0.5]} collisionGroups={groups([G_PROP])} />
-      {LEVEL.map((b) => (
-        <CuboidCollider
-          key={b.id}
-          args={[b.hx, b.h / 2, b.hz]}
-          position={[b.x, (b.y ?? 0) + b.h / 2, b.z]}
-          collisionGroups={groups([b.kind === 'building' ? G_BUILDING : b.kind === 'prop' ? G_PROP : G_GROUND])}
-        />
+      {hulls.map((h) => (
+        <ConvexHullCollider key={h.key} args={[h.points]} collisionGroups={h.groups} />
       ))}
     </RigidBody>
   )

@@ -1,6 +1,9 @@
-// Nav grid + A* for tap-to-walk. Built from the same obstacle boxes as the physics colliders.
+// Nav grid + A* for tap-to-walk. Built from the same footprints as the physics colliders.
 
-import type { Box } from './level'
+import { bbox, distToRingEdges, pointInRing, segSegDist, type Pt, type Ring } from './geom'
+
+type Obstacle = { poly: Ring }
+type Prepared = { poly: Ring; minX: number; minZ: number; maxX: number; maxZ: number }
 
 export type Vec2 = { x: number; z: number }
 export type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number }
@@ -12,16 +15,16 @@ export class NavGrid {
   readonly bounds: Bounds
   /** 1 = blocked */
   readonly blocked: Uint8Array
-  private readonly obstacles: Box[]
+  private readonly obstacles: Prepared[]
   private readonly inflate: number
 
-  constructor(bounds: Bounds, obstacles: Box[], inflate: number, cell = 0.5) {
+  constructor(bounds: Bounds, obstacles: Obstacle[], inflate: number, cell = 0.5) {
     this.cell = cell
     this.bounds = bounds
     this.cols = Math.ceil((bounds.maxX - bounds.minX) / cell)
     this.rows = Math.ceil((bounds.maxZ - bounds.minZ) / cell)
     this.blocked = new Uint8Array(this.cols * this.rows)
-    this.obstacles = obstacles
+    this.obstacles = obstacles.map((o) => ({ poly: o.poly, ...bbox(o.poly) }))
     this.inflate = inflate
     const edge = Math.ceil(inflate / cell)
     for (let r = 0; r < this.rows; r++) {
@@ -29,13 +32,22 @@ export class NavGrid {
         if (r < edge || c < edge || r >= this.rows - edge || c >= this.cols - edge) this.blocked[r * this.cols + c] = 1
       }
     }
-    // rasterise each obstacle's inflated footprint: a cell is blocked if its centre is inside it
-    for (const o of obstacles) {
-      const c0 = Math.max(0, Math.ceil((o.x - o.hx - inflate - bounds.minX) / cell - 0.5))
-      const c1 = Math.min(this.cols - 1, Math.floor((o.x + o.hx + inflate - bounds.minX) / cell - 0.5))
-      const r0 = Math.max(0, Math.ceil((o.z - o.hz - inflate - bounds.minZ) / cell - 0.5))
-      const r1 = Math.min(this.rows - 1, Math.floor((o.z + o.hz + inflate - bounds.minZ) / cell - 0.5))
-      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) this.blocked[r * this.cols + c] = 1
+    // rasterise each obstacle's inflated footprint: a cell is blocked if its centre is inside the footprint
+    // or closer than `inflate` to one of its edges
+    for (const o of this.obstacles) {
+      const c0 = Math.max(0, Math.floor((o.minX - inflate - bounds.minX) / cell))
+      const c1 = Math.min(this.cols - 1, Math.ceil((o.maxX + inflate - bounds.minX) / cell))
+      const r0 = Math.max(0, Math.floor((o.minZ - inflate - bounds.minZ) / cell))
+      const r1 = Math.min(this.rows - 1, Math.ceil((o.maxZ + inflate - bounds.minZ) / cell))
+      for (let r = r0; r <= r1; r++) {
+        const z = bounds.minZ + (r + 0.5) * cell
+        for (let c = c0; c <= c1; c++) {
+          const i = r * this.cols + c
+          if (this.blocked[i]) continue
+          const x = bounds.minX + (c + 0.5) * cell
+          if (pointInRing(x, z, o.poly) || distToRingEdges(x, z, o.poly) < inflate) this.blocked[i] = 1
+        }
+      }
     }
   }
 
@@ -95,44 +107,27 @@ export class NavGrid {
 
   /**
    * True if a straight segment keeps the full clearance from every obstacle and the world edge.
-   * Exact segment-vs-inflated-box test, so smoothed paths never shave a building corner.
+   * Exact segment-vs-polygon distance, so smoothed paths never shave a building corner.
    */
   lineClear(a: Vec2, b: Vec2): boolean {
-    const m = this.inflate - 0.02 // grid cell centres sit exactly on the inflated edge; allow for that
+    const m = this.inflate - 0.02 // grid cell centres sit right at the inflated edge; allow for that
     const bd = this.bounds
     for (const p of [a, b]) {
       if (p.x < bd.minX + m || p.x > bd.maxX - m || p.z < bd.minZ + m || p.z > bd.maxZ - m) return false
     }
-    const dx = b.x - a.x
-    const dz = b.z - a.z
+    const A: Pt = [a.x, a.z]
+    const B: Pt = [b.x, b.z]
+    const sx0 = Math.min(a.x, b.x) - m
+    const sx1 = Math.max(a.x, b.x) + m
+    const sz0 = Math.min(a.z, b.z) - m
+    const sz1 = Math.max(a.z, b.z) + m
     for (const o of this.obstacles) {
-      // slab test of the segment against the box grown by the clearance
-      let t0 = 0
-      let t1 = 1
-      const axes: [number, number, number, number][] = [
-        [a.x, dx, o.x - o.hx - m, o.x + o.hx + m],
-        [a.z, dz, o.z - o.hz - m, o.z + o.hz + m],
-      ]
-      let hit = true
-      for (const [p0, d, lo, hi] of axes) {
-        if (Math.abs(d) < 1e-9) {
-          if (p0 <= lo || p0 >= hi) {
-            hit = false
-            break
-          }
-        } else {
-          let ta = (lo - p0) / d
-          let tb = (hi - p0) / d
-          if (ta > tb) [ta, tb] = [tb, ta]
-          t0 = Math.max(t0, ta)
-          t1 = Math.min(t1, tb)
-          if (t0 >= t1) {
-            hit = false
-            break
-          }
-        }
+      if (o.maxX < sx0 || o.minX > sx1 || o.maxZ < sz0 || o.minZ > sz1) continue
+      if (pointInRing(a.x, a.z, o.poly)) return false
+      const r = o.poly
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        if (segSegDist(A, B, r[j], r[i]) < m) return false
       }
-      if (hit) return false
     }
     return true
   }

@@ -438,3 +438,9 @@ body.lefty .map-btn {
   border-top: 6px solid transparent;
   border-bottom: 6px solid transparent;
 }
+.credits {
+  margin: 12px 0 4px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--muted);
+}

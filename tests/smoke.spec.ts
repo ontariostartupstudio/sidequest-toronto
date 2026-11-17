@@ -57,9 +57,13 @@ function logPerf(info: TestInfo, label: string, s: State, extra: Record<string, 
 async function walkToMarker(page: Page, info: TestInfo, id: string, budgetMs: number) {
   const touch = info.project.name === 'android'
   const p = await page.evaluate((m) => window.__sq!.markerScreen(m), id)
-  expect(p, `marker ${id} is on screen`).not.toBeNull()
+  const vp = page.viewportSize()!
+  const onScreen = !!p && p.x > 8 && p.y > 8 && p.x < vp.width - 8 && p.y < vp.height - 8
   const t0 = Date.now()
-  await tapAt(page, p!.x, p!.y, touch)
+  // a marker in view is tapped where it is drawn; one out of view through its edge pill, as a player would
+  if (onScreen) await tapAt(page, p!.x, p!.y, touch)
+  else if (touch) await page.getByTestId(`edge-${id}`).tap()
+  else await page.getByTestId(`edge-${id}`).click()
   await expect.poll(async () => (await state(page)).walking || (await state(page)).openMarker === id, { timeout: 5_000 }).toBe(true)
   await expect.poll(async () => (await state(page)).openMarker, { timeout: budgetMs }).toBe(id)
   await expect(page.getByTestId('mission-card')).toBeVisible()
@@ -169,7 +173,13 @@ test('off-screen marker pills stay out of the bottom thumb zone and never overla
         }),
     )
     seen += rects.length
-    for (const r of rects) expect(r.bottom, `${r.id} at step ${step}`).toBeLessThanOrEqual(thumbTop + 1)
+    for (const r of rects) {
+      expect(r.bottom, `${r.id} at step ${step}`).toBeLessThanOrEqual(thumbTop + 1)
+      // never on top of the character (drawn around the centre of the screen)
+      const cx = vp.width / 2
+      const cy = vp.height * 0.55
+      expect(r.left < cx && r.right > cx && r.top < cy && r.bottom > cy, `${r.id} covers the character at step ${step}`).toBe(false)
+    }
     for (let i = 0; i < rects.length; i++)
       for (let j = 0; j < i; j++) {
         const a = rects[i]

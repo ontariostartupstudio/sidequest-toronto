@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BOUNDS, MARKERS, OBSTACLES, SPAWN } from './level'
+import { convexPieces, pointInRing, signedArea } from './geom'
 import { NavGrid, pathLength } from './nav'
 import { PLAYER_RADIUS } from './runtime'
 
@@ -45,11 +46,12 @@ describe('nav grid', () => {
   })
 
   it('a tap inside a building resolves to the nearest walkable spot outside it', () => {
-    const b = OBSTACLES.find((o) => o.kind === 'building' && o.id.startsWith('n-b'))!
-    const p = nav.nearestWalkable({ x: b.x, z: b.z + b.hz - 0.5 })
+    const b = OBSTACLES.find((o) => o.kind === 'building' && pointInRing(100, -20, o.poly))!
+    expect(b, 'a building on the north side of Queen').toBeTruthy()
+    const p = nav.nearestWalkable({ x: 100, z: -20 })
     expect(p).not.toBeNull()
     expect(nav.walkableAt(p!)).toBe(true)
-    expect(Math.abs(p!.x - b.x) <= b.hx + 2 && Math.abs(p!.z - b.z) <= b.hz + 2).toBe(true)
+    expect(pointInRing(p!.x, p!.z, b.poly)).toBe(false)
   })
 
   it('a tap outside the block clamps to the nearest edge', () => {
@@ -58,9 +60,33 @@ describe('nav grid', () => {
     expect(q!.x).toBeGreaterThan(BOUNDS.maxX - 2)
   })
 
-  it('line of sight respects clearance at building corners', () => {
-    // walkway between two north-side rows: a diagonal that shaves the corner must be rejected
-    expect(nav.lineClear({ x: -20, z: -9 }, { x: -17.6, z: -29 })).toBe(false)
-    expect(nav.lineClear({ x: -20, z: -9 }, { x: -20, z: -30 })).toBe(true)
+  it('line of sight is blocked by real buildings and clear along the sidewalk', () => {
+    expect(nav.lineClear(spawn, { x: 226, z: 43.2 })).toBe(false) // straight through the Queen frontage
+    expect(nav.lineClear(spawn, { x: 203, z: 9 })).toBe(true)
+  })
+})
+
+describe('convex pieces (physics colliders)', () => {
+  it('splits an L-shaped footprint into convex pieces with the same area', () => {
+    const L: [number, number][] = [
+      [0, 0],
+      [10, 0],
+      [10, 4],
+      [4, 4],
+      [4, 10],
+      [0, 10],
+    ]
+    const pieces = convexPieces(L)
+    expect(pieces.length).toBeGreaterThanOrEqual(2)
+    const total = pieces.reduce((s, p) => s + Math.abs(signedArea(p)), 0)
+    expect(total).toBeCloseTo(Math.abs(signedArea(L)))
+  })
+
+  it('every real building splits into pieces that add up to its footprint', () => {
+    for (const b of OBSTACLES.filter((o) => o.kind === 'building')) {
+      const pieces = convexPieces(b.poly)
+      const total = pieces.reduce((s, p) => s + Math.abs(signedArea(p)), 0)
+      expect(total, b.id).toBeCloseTo(Math.abs(signedArea(b.poly)), 0)
+    }
   })
 })

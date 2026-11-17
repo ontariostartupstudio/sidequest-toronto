@@ -91,7 +91,12 @@ function OffscreenMarkers() {
         const ky = uy > 0 ? (box.b - PILL_H / 2 - cy) / uy : uy < 0 ? (box.t + PILL_H / 2 - cy) / uy : Infinity
         const k = Math.min(kx, ky)
         const side = kx <= ky ? (ux > 0 ? 'r' : 'l') : uy > 0 ? 'b' : 't'
-        placed.push({ btn, x: cx + ux * k, y: cy + uy * k, side })
+        if (side === 'b') {
+          // behind the player: the bottom of the band is mid-screen, right where the character stands, so
+          // put the pill low on the side it turns towards instead
+          const right = ux >= 0
+          placed.push({ btn, x: right ? box.r - PILL_W / 2 : box.l + PILL_W / 2, y: box.b - PILL_H / 2, side: right ? 'r' : 'l' })
+        } else placed.push({ btn, x: cx + ux * k, y: cy + uy * k, side })
         const dist = Math.round(Math.hypot(m.x - player.pos.x, m.z - player.pos.z))
         btn.style.display = 'flex'
         const arrow = btn.firstElementChild as HTMLElement
@@ -285,6 +290,10 @@ function SettingsSheet() {
           ))}
         </span>
       </div>
+      <p className="credits">
+        Map data © OpenStreetMap contributors (ODbL). Buildings: contains information licensed under the Open
+        Government Licence – Toronto (City of Toronto 3D Massing).
+      </p>
       <div className="row">
         <button className="primary" type="button" onClick={() => ui.set({ settingsOpen: false })}>
           Done

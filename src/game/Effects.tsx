@@ -132,7 +132,7 @@ declare global {
 
 /** Read-only hooks for the Playwright smoke test and the performance overlay. */
 export function TestHooks() {
-  const { camera, size } = useThree()
+  const { camera, size, gl } = useThree()
   useEffect(() => {
     window.__sq = {
       state: () => ({
@@ -146,6 +146,7 @@ export function TestHooks() {
         fps: perf.fps,
         dpr: perf.dpr,
         latencyMs: perf.latencies.length ? perf.latencies.slice() : [],
+        render: { calls: gl.info.render.calls, triangles: gl.info.render.triangles },
       }),
       markerScreen: (id) => {
         const m = MARKERS.find((q) => q.id === id)
@@ -156,6 +157,6 @@ export function TestHooks() {
         return p && r ? { x: p.x + r.left, y: p.y + r.top } : null
       },
     }
-  }, [camera, size])
+  }, [camera, size, gl])
   return null
 }
