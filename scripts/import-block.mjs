@@ -11,6 +11,7 @@
 // -z is north, matching the game's convention.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { open } from 'shapefile'
 
 const [, , shpPath, osmCache = 'osm-queen-west.json'] = process.argv
@@ -210,7 +211,7 @@ const out = {
   parks,
   landmarks: { cnTower },
 }
-writeFileSync('src/game/data/queen-west.json', JSON.stringify(out))
+writeFileSync(fileURLToPath(new URL('../src/game/data/queen-west.json', import.meta.url)), JSON.stringify(out))
 console.log(
   `core ${buildings.length} · context ${context.length} · skyline ${skyline.length} · roads ${roads.length} · tracks ${tracks.length} · parks ${parks.length} · angle ${out.source.angleDeg}° · CN Tower at ${cnTower}`,
 )

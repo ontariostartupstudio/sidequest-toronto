@@ -5,7 +5,7 @@ import { useMemo } from 'react'
 import { ConvexHullCollider, CuboidCollider, Physics, RigidBody, useAfterPhysicsStep, useRapier } from '@react-three/rapier'
 import { camQuery as query } from './camQuery'
 import { CAM_QUERY_GROUPS, G_BUILDING, G_GROUND, G_PROP, groups } from './constants'
-import { convexPieces } from './geom'
+import { convexPieces, signedArea } from './geom'
 import { BOUNDS, OBSTACLES } from './level'
 import { Player } from './Player'
 import { physicsReady } from './runtime'
@@ -77,7 +77,8 @@ function useHulls() {
   return useMemo(
     () =>
       OBSTACLES.flatMap((o) =>
-        convexPieces(o.poly).map((piece, k) => {
+        // a zero-area sliver has no convex hull (Rapier returns null and collider creation throws)
+        convexPieces(o.poly).filter((piece) => Math.abs(signedArea(piece)) > 0.01).map((piece, k) => {
           const base = o.y ?? 0
           const pts = new Float32Array(piece.length * 6)
           piece.forEach(([x, z], i) => {

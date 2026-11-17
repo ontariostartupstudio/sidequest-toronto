@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { appendFileSync } from 'node:fs'
+import { CHARACTER_ZONE, THUMB_ZONE } from '../src/hud/layout'
 
 type State = {
   ready: boolean
@@ -154,7 +155,7 @@ test('off-screen marker pills stay out of the bottom thumb zone and never overla
   test.skip(info.project.name !== 'android', 'portrait phone layout')
   await load(page)
   const vp = page.viewportSize()!
-  const thumbTop = vp.height * (1 - 0.42) // THUMB_ZONE in Hud.tsx
+  const thumbTop = vp.height * (1 - THUMB_ZONE)
   let seen = 0
   // turn the camera all the way round in steps (a mouse drag looks around, same as a right-half touch drag)
   for (let step = 0; step < 8; step++) {
@@ -176,9 +177,14 @@ test('off-screen marker pills stay out of the bottom thumb zone and never overla
     for (const r of rects) {
       expect(r.bottom, `${r.id} at step ${step}`).toBeLessThanOrEqual(thumbTop + 1)
       // never on top of the character (drawn around the centre of the screen)
-      const cx = vp.width / 2
-      const cy = vp.height * 0.55
-      expect(r.left < cx && r.right > cx && r.top < cy && r.bottom > cy, `${r.id} covers the character at step ${step}`).toBe(false)
+      const cz = {
+        x0: vp.width / 2 - CHARACTER_ZONE.halfWidth,
+        x1: vp.width / 2 + CHARACTER_ZONE.halfWidth,
+        y0: vp.height * CHARACTER_ZONE.top,
+        y1: vp.height * CHARACTER_ZONE.bottom,
+      }
+      const covers = r.left < cz.x1 && r.right > cz.x0 && r.top < cz.y1 && r.bottom > cz.y0
+      expect(covers, `${r.id} covers the character at step ${step}`).toBe(false)
     }
     for (let i = 0; i < rects.length; i++)
       for (let j = 0; j < i; j++) {

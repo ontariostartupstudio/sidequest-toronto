@@ -3,7 +3,7 @@
 // The same footprints feed the physics colliders and the nav grid, so they can never disagree.
 
 import raw from './data/queen-west.json'
-import { distToRingEdges, pointInRing, type Pt, type Ring } from './geom'
+import { distSqPointSeg, distToRingEdges, pointInRing, type Pt, type Ring } from './geom'
 
 export type Footprint = {
   id: string
@@ -68,8 +68,14 @@ const square = (x: number, z: number, r: number): Ring => [
 function streetFurniture(): Footprint[] {
   const out: Footprint[] = []
   const crossing = ROADS.filter((r) => r.w >= 7)
+  // OSM splits one street into several ways; only a different street counts as a crossing
   const nearRoad = (x: number, z: number, self: Road) =>
-    crossing.some((r) => r !== self && r.line.some((_, i) => i > 0 && segDist(x, z, r.line[i - 1], r.line[i]) < r.w / 2 + 1.2))
+    crossing.some(
+      (r) =>
+        r !== self &&
+        !(self.name && r.name === self.name) &&
+        r.line.some((_, i) => i > 0 && segDist(x, z, r.line[i - 1], r.line[i]) < r.w / 2 + 1.2),
+    )
   const clearOfBuildings = (x: number, z: number) =>
     BUILDINGS.every((b) => !pointInRing(x, z, b.poly) && distToRingEdges(x, z, b.poly) > 1.4)
   const inCore = (x: number, z: number) => x > BOUNDS.minX + 2 && x < BOUNDS.maxX - 2 && z > BOUNDS.minZ + 2 && z < BOUNDS.maxZ - 2
@@ -110,13 +116,7 @@ function streetFurniture(): Footprint[] {
   return out
 }
 
-function segDist(px: number, pz: number, a: Pt, b: Pt) {
-  const vx = b[0] - a[0]
-  const vz = b[1] - a[1]
-  const L = vx * vx + vz * vz
-  const t = L ? Math.max(0, Math.min(1, ((px - a[0]) * vx + (pz - a[1]) * vz) / L)) : 0
-  return Math.hypot(px - (a[0] + vx * t), pz - (a[1] + vz * t))
-}
+const segDist = (px: number, pz: number, a: Pt, b: Pt) => Math.sqrt(distSqPointSeg(px, pz, a[0], a[1], b[0], b[1]))
 
 export const PROPS: Footprint[] = streetFurniture()
 export const OBSTACLES: Footprint[] = [...BUILDINGS, ...PROPS]

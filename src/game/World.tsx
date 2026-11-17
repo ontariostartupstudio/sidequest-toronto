@@ -9,6 +9,8 @@ import { TOD } from './timeOfDay'
 
 export type Occluder = { mesh: THREE.Mesh; mats: THREE.MeshStandardMaterial[]; fade: number; target: number }
 export const occluders: Occluder[] = []
+/** Solid-looking meshes a tap should land on but that never fade (the blocks around the playable area). */
+export const tapTargets: THREE.Mesh[] = []
 
 // ---------- palette ----------
 const BRICK = [0xa4493d, 0xe0cfaa, 0x7e93a6, 0x6e3b32, 0x8da38a, 0xb5654a, 0xc98a5a, 0x9c5b4a, 0xd9c49a]
@@ -242,7 +244,7 @@ function ribbon(out: number[], line: Pt[], width: number, y: number, caps: boole
       const t1 = Math.atan2(z - az, x - ax)
       const t2 = Math.atan2(bz - z, bx - x)
       const turn = Math.abs(Math.atan2(Math.sin(t2 - t1), Math.cos(t2 - t1)))
-      if (turn < 0.12) continue // nearly straight: the two quads already meet
+      if (hw * turn < 0.03) continue // the gap on the outside of the bend would be under 3 cm
     }
     const N = 8
     for (let k = 0; k < N; k++) {
@@ -340,7 +342,16 @@ function ContextBlocks() {
     DATA.contextBuildings.forEach((b, i) => pb.add(b.poly, b.h, buildingColor(b.h, `c${i}`), Math.floor(hash(`c${i}u`) * 4) * 3))
     return { geo: pb.build(), mats: [wallMaterial(), roofMaterial()] }
   }, [])
-  return <mesh geometry={geo} material={mats} />
+  const ref = useRef<THREE.Mesh>(null)
+  useEffect(() => {
+    const mesh = ref.current
+    if (!mesh) return
+    tapTargets.push(mesh)
+    return () => {
+      tapTargets.splice(tapTargets.indexOf(mesh), 1)
+    }
+  }, [])
+  return <mesh ref={ref} geometry={geo} material={mats} />
 }
 
 // ---------- skyline + CN Tower: true angular size from the block, pulled in so they sit inside the camera range ----------
