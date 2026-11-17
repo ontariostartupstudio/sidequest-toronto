@@ -129,3 +129,6 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   `/code-review` run on the branch: 7 findings fixed, 1 deferred (allocations). CLI preview deployed. Vercel Authentication
   turned off at Bach's request so testers can open previews without a Vercel account (still noindexed); smoke checks
   pass against the public preview.
+- 2026-11-17 — Moved to OSS's standard setup: repo transferred to `ontariostartupstudio`, Vercel project recreated in
+  team `on-startup-studio` (git-linked, public noindexed previews, GitHub deployment events on so the preview smoke
+  workflow fires). The temporary `oss-free` project was deleted.
