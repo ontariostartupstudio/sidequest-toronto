@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `step-1/feel-prototype` @ 79f55ff, 2026-11-17 — CI (typecheck, 17 unit tests, build) and the Preview smoke workflow (7 Playwright checks, desktop + Pixel 7 emulation, noindex + 404 probes) pass in GitHub Actions against the PR's own Vercel preview. Branch preview: https://sidequest-toronto-git-step-1-feel-prototype-on-startup-studio.vercel.app
+Verified-at: `step-2/real-block` @ 67db276, 2026-11-17 — CI (typecheck, 19 unit tests, build) and the Preview smoke workflow (8 Playwright checks, desktop + Pixel 7 emulation, noindex + 404 probes) pass in GitHub Actions against PR #2's Vercel preview; marker walks also checked in the iPhone 17 Pro Simulator. Real-phone fps not measured yet. Branch preview: https://sidequest-toronto-git-step-2-real-block-on-startup-studio.vercel.app
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The pitch it comes from lives in [`docs/pitch/sidequest-toronto.html`](docs/pitch/sidequest-toronto.html).
@@ -141,8 +141,11 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - Input to motion: 16–31 ms desktop (keys, click). In Android emulation 40–110 ms, of which all but a few ms is
   the emulator's own touch-dispatch delay (event timestamp → handler); the game reacts on the next frame.
   Real-phone numbers come from Settings → Performance during the playtest.
+- Step 2a (real block): Rush Lane walk 8.8 s of game time (iPhone Simulator and Playwright). Scene ≈ 34k triangles,
+  ~100 draw calls. Headless software-GL fps 40–47 locally, 2–6 on GitHub's runners (no GPU; logged, not gated).
+  Real-phone fps still to measure (Settings → Performance) — it decides whether 2b needs a lighter context ring.
 - Known follow-up: per-frame vector allocations in the player/camera loop (GC hitches risk on low-end Android) —
-  clean up in Step 2.
+  the edge-pill layout is done; player/camera still to do.
 
 ## Log
 
