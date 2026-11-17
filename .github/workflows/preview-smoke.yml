@@ -11,7 +11,9 @@ concurrency:
 jobs:
   smoke:
     if: github.event.deployment_status.state == 'success'
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.56 can't install browsers on.
+    # Move to ubuntu-latest when Playwright is upgraded.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
