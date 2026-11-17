@@ -82,7 +82,8 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
 
 ## Release gate
 
-- Every PR gets its own Vercel preview (project `sidequest-toronto`, team `oss-free`). Previews send
+- Repo `ontariostartupstudio/sidequest-toronto`, git-linked to Vercel project `sidequest-toronto` in team
+  `on-startup-studio` (production branch `main`). Every PR gets its own public preview. Previews send
   `X-Robots-Tag: noindex`.
 - **CI on every push/PR** (`.github/workflows/ci.yml`): typecheck, unit tests (nav grid, A*, gesture classifier),
   production build.
@@ -107,15 +108,10 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - No real brand logos (TTC, PRESTO, chains). Real place names are fine.
 - English only.
 
-## Blockers (need Bach)
+## Known limits
 
-1. **Repo has to move to the `ontariostartupstudio` org** (OSS's standard setup, same as iDecor and Elite Meta's
-   own apps). Vercel's GitHub app covers every repo in that org, so once it moves, the project is linked in Vercel team
-   `on-startup-studio`, every PR gets a public noindexed preview, and the preview smoke check runs on it in CI.
-   Until then PRs get no automatic preview. Move: GitHub → `songbachhoang/sidequest-toronto` → Settings →
-   Danger Zone → Transfer → `ontariostartupstudio`.
-2. GitHub Free doesn't enforce required checks on private repos, so "can't merge red" is by convention until
-   the repo is on a paid plan or public.
+1. The `ontariostartupstudio` org is on GitHub Free, which doesn't enforce required checks on private repos, so "can't merge red" is by convention until
+   the org is on a paid plan or the repo is public.
 
 ## Measured so far (local, headless Chromium, software GL)
 
