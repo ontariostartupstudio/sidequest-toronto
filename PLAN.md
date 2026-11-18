@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `step-2/real-block` @ 67db276, 2026-11-17 — CI (typecheck, 19 unit tests, build) and the Preview smoke workflow (8 Playwright checks, desktop + Pixel 7 emulation, noindex + 404 probes) pass in GitHub Actions against PR #2's Vercel preview; marker walks also checked in the iPhone 17 Pro Simulator. Real-phone fps not measured yet. Branch preview: https://sidequest-toronto-git-step-2-real-block-on-startup-studio.vercel.app
+Verified-at: `step-2/real-block` @ c80445e, 2026-11-18 — CI (typecheck, 22 unit tests, build) and the Preview smoke workflow (8 Playwright checks, desktop + Pixel 7 emulation, noindex + 404 probes) pass in GitHub Actions against PR #2's Vercel preview; marker walks also checked in the iPhone 17 Pro Simulator. Step 2b is on top of that, pending its own CI run. Real-phone fps not measured yet. Branch preview: https://sidequest-toronto-git-step-2-real-block-on-startup-studio.vercel.app
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The pitch it comes from lives in [`docs/pitch/sidequest-toronto.html`](docs/pitch/sidequest-toronto.html).
@@ -62,8 +62,8 @@ this stretch, so benches come with the transit shelters and the café patio tabl
 | 2a · Real block, base look | Real footprints and heights, real streets, laneways and rails, skyline + CN Tower. Physics = convex pieces of each footprint; nav grid rasterises the real polygons. | **Built** |
 | 2a+ · Realistic look (Bach, after his phone test: "higher level of realistic, like the Hạ Long one" — game.thienban.vn) | Bright day by default with sun shadows that follow the player and filmic tone mapping; clouds. Facades with brick texture, white-framed windows, shopfronts with sign bands, cornices, gravel roofs; awnings on Queen/Bathurst frontages. Paved sidewalks to the building line, kerbs, textured asphalt, double-yellow centre and dashed lane lines, ladder crosswalks at every main-street intersection, grass yards. Leafy trees, parked cars (walk-around obstacles), people strolling the sidewalks. Settings → Graphics High/Low (Low: no shadows or people, resolution cap 1.25). Dusk/night kept as `?time=` previews. | **Built** — Bach then defined realism as real places (next row) |
 | 2a++ · Real places (Bach: "realism here mean having actual store, attraction, benches, etc.") | 91 of the block's 96 real shops signed on their own facade (plain lettering, lit at night). Graffiti Alley (Rush Lane east of Portland) painted with original murals floor to roof. City street furniture at its real positions: 9 bins, 3 shelters with benches, 51 bike rings, a bike-share dock, 5 hydrants, traffic-signal poles at each signalised corner, café patio tables at the 5 cafés. Solid pieces block the player and feed the nav grid; bike rings don't. Laneways and main-street frontages paved, not lawn. | **Built — waiting on Bach's check** |
-| 2b · Detail pass | Bay-and-gable house fronts on the residential side streets, Lam's Variety storefront at Queen & Bathurst, garages and fences in the laneways, a parked streetcar | After Bach's check |
-| 2c · Streetcar ride | Board at a stop, auto-steers along the Queen tracks, player controls speed only (controls spec 8) | After 2b |
+| 2b · Detail pass (Bach: "Yes, do 2b") | Bay-and-gable houses on the side streets: a steep painted gable per house, a canted two-storey bay, a porch, Victorian brick facades (5 terraces in the playable block on Wolseley, 35 around it); every other low building on a side street drawn as housing, not shops. Lam's Variety on the Queen & Bathurst north-east corner, signed on both street walls, with a fruit stand and an ice chest. 63 garages and about 490 m of board fence along the laneways (not in Graffiti Alley). A five-section streetcar waiting at the real westbound Bathurst stop; overhead wire above every track. Centre and lane lines now stop at intersections. | **Built — waiting on Bach's check** |
+| 2c · Real transit (Bach: "per commute, I want real life level methods. like trams, subway, bus, exact lines") | Was "streetcar ride on Queen". Now: real routes, stops and vehicles from the TTC's published GTFS timetable data (shapes, stops, trips), with no operator logos. In the block that means the 501 Queen and 511 Bathurst streetcars at their real stops; subway and bus lines reach beyond the block, so scope (ride between real stations vs. a bigger playable area) is Bach's call before building. | **Plan for Bach** |
 
 ## Stack
 
@@ -145,8 +145,8 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 2. The preview smoke job is pinned to `ubuntu-24.04`: `ubuntu-latest` is 26.04, which Playwright 1.56 can't install
    browsers on. Unpin when Playwright is upgraded.
 3. CI fps is software-rendered (about 6 fps in GitHub Actions), so it is logged, not gated. Real fps comes from phones.
-4. Lam's Variety (Step 3) goes on the Queen & Bathurst north-east corner, which today carries the real shop there
-   ("Convenience Canada"). Step 3 replaces that one sign with the mission's store.
+4. Lam's Variety (the Step 3 mission store) stands on the Queen & Bathurst north-east corner in place of the real
+   shop there ("Convenience Canada"); it is the one fictional storefront on the block.
 
 ## Measured so far (local, headless Chromium, software GL)
 
@@ -162,6 +162,11 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   in software GL; tens of ms on a phone GPU). The first push timed out the preview smoke check on GitHub's runner
   (0 fps there): per-building sign layers cost 47 draw calls (now one merged mesh, one texture, one call) and the
   wider paved frontages made 8× anisotropic ground filtering expensive (now 4× on High, 1× on Low).
+- Step 2b, same method, previous build (c80445e) vs new: Low 17 → 15–16 fps, High 12 → 11, ≈ 108k triangles (+9k),
+  +31 draw calls (furniture now split into 64 m tiles so tiles behind the camera are culled — the first try drew all
+  300 garage/fence instances every frame and cost 3 fps). Placement at load ≈ 275 ms on this Mac (was 146).
+  Preview smoke limits raised (test 180 s, laneway walk 150 s, job 25 min): GitHub's runners render in software at
+  1–2 fps and the laneway walk had reached 102 s of its 120 s. The gates themselves are in game time and unchanged.
 - Known follow-up: per-frame vector allocations in the player/camera loop (GC hitches risk on low-end Android) —
   the edge-pill layout is done; player/camera still to do.
 
@@ -195,3 +200,8 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   pre-existing bug where the lawn plane showed through sidewalks as grass strips at low camera angles (one 2.4 km
   quad lost the depth test to a sidewalk 1 cm above it; now 4 cm below). `/code-review`: 9 findings, all fixed;
   new unit tests pin sign readability/overlap and furniture placement.
+- 2026-11-18 — Bach approved the real-places look ("Yes, do 2b"). Step 2b built (see Step 2 detail). Dev builds
+  take `?at=x,z,yaw` to start anywhere for visual checks (ignored in production). `/code-review`: 5 findings, 3
+  fixed (camera could enter the streetcar; gables over notched footprints; per-candidate array copies), 2 left with
+  reasons. Bach also asked for real transit ("trams, subway, bus, exact lines"): 2c re-scoped to TTC GTFS data,
+  scope question open.

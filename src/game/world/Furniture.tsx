@@ -147,6 +147,38 @@ const MODELS: Record<FurnitureKind, () => { solid: Part[]; glass?: Part[] }> = {
       box(0.03, 0.24, 0.22, 0.34, 2.55, 0, 0xf2f2f2),
     ],
   }),
+  // Lam's fruit and flower stand: a stepped table of crates under a little awning, and an ice chest
+  produce: () => {
+    const parts: Part[] = [
+      box(0.9, 0.7, 2.0, 0, 0.35, 0, 0x6b4a2f),
+      box(0.05, 1.5, 0.05, -0.42, 1.2, -0.98, DARK),
+      box(0.05, 1.5, 0.05, -0.42, 1.2, 0.98, DARK),
+      box(0.9, 0.04, 2.15, -0.05, 1.95, 0, 0x2f7d4a, 0),
+    ]
+    const fruit = [0xd6352b, 0xf28c28, 0xf2d43a, 0x6aa84f, 0xb03a6a, 0xe8e0c8]
+    for (let row = 0; row < 2; row++)
+      for (let k = 0; k < 4; k++) {
+        const x = 0.22 - row * 0.4
+        const y = 0.78 + row * 0.18
+        const z = -0.72 + k * 0.48
+        parts.push(box(0.36, 0.14, 0.44, x, y, z, 0x9c7a4f), box(0.32, 0.08, 0.4, x, y + 0.1, z, fruit[(row * 4 + k) % fruit.length]))
+      }
+    parts.push(box(0.6, 0.85, 0.9, 0, 0.43, 1.6, 0xf2f4f6), box(0.02, 0.18, 0.6, 0.31, 0.62, 1.6, 0x2e86c1))
+    return { solid: parts }
+  },
+  // a lane garage: siding, a panelled door facing the lane, a dark roof
+  garage: () => {
+    return {
+      solid: [box(6, 2.6, 3.4, 0, 1.3, 0, 0xffffff), box(6.3, 0.14, 3.6, 0, 2.67, 0, 0x555555), box(0.04, 2.15, 2.8, 3.0, 1.08, 0, 0xd9d9d9)],
+    }
+  },
+  // 2 m of board fence with its posts
+  fence: () => {
+    // three boxes: there are hundreds of these along the lanes, so no per-board detail
+    return {
+      solid: [box(0.05, 1.75, 2.0, 0, 0.875, 0, 0xffffff), box(0.1, 1.85, 0.1, -0.05, 0.925, -0.95, 0xb0b0b0), box(0.09, 0.07, 2.0, -0.02, 1.72, 0, 0xc4c4c4)],
+    }
+  },
   // café table with two chairs, set out in front of the shop
   patio: () => ({
     solid: [
@@ -160,26 +192,47 @@ const MODELS: Record<FurnitureKind, () => { solid: Part[]; glass?: Part[] }> = {
 
 const SOLID = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.15 })
 const GLASS = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.3, roughness: 0.1, metalness: 0.2, depthWrite: false })
-const TALL: FurnitureKind[] = ['shelter', 'signal', 'poster', 'bikeshare']
+const TALL: FurnitureKind[] = ['shelter', 'signal', 'poster', 'bikeshare', 'garage']
+/** Per-instance colours for the kinds whose models are painted white: garage siding, weathered fence boards. */
+const TINTS: Partial<Record<FurnitureKind, number[]>> = {
+  garage: [0xe9e4d8, 0xbfc3c7, 0xc9b79c, 0x9c4a3a, 0x7d8f95, 0xd8d0b8],
+  fence: [0x8a6a4a, 0x9b7b58, 0x6f5a46, 0x7f7468, 0xa08060, 0x857055],
+}
 
+const models = new Map<FurnitureKind, { solid: THREE.BufferGeometry; glass: THREE.BufferGeometry | null }>()
+function modelFor(kind: FurnitureKind) {
+  let m = models.get(kind)
+  if (!m) {
+    const parts = MODELS[kind]()
+    m = { solid: merge(parts.solid), glass: parts.glass ? merge(parts.glass) : null }
+    models.set(kind, m)
+  }
+  return m
+}
+
+/**
+ * Instances of one kind within one tile of the block. Each tile has its own bounds, so the tiles behind the camera
+ * are culled instead of every fence and bike ring on the block being drawn every frame.
+ */
 function Kind({ kind, items }: { kind: FurnitureKind; items: Footprint[] }) {
-  const model = useMemo(() => {
-    const m = MODELS[kind]()
-    return { solid: merge(m.solid), glass: m.glass ? merge(m.glass) : null }
-  }, [kind])
+  const model = modelFor(kind)
   const solid = useRef<THREE.InstancedMesh>(null)
   const glass = useRef<THREE.InstancedMesh>(null)
   useEffect(() => {
     const o = new THREE.Object3D()
     for (const m of [solid.current, glass.current]) {
       if (!m) continue
+      const tints = TINTS[kind]
+      const c = new THREE.Color()
       items.forEach((f, i) => {
         o.position.set(f.x!, f.y ?? 0, f.z!)
         o.rotation.set(0, -(f.heading ?? 0), 0)
         o.updateMatrix()
         m.setMatrixAt(i, o.matrix)
+        if (tints) m.setColorAt(i, c.setHex(tints[(f.tint ?? 0) % tints.length]))
       })
       m.instanceMatrix.needsUpdate = true
+      if (m.instanceColor) m.instanceColor.needsUpdate = true
       m.computeBoundingSphere()
     }
   }, [items])
@@ -192,19 +245,24 @@ function Kind({ kind, items }: { kind: FurnitureKind; items: Footprint[] }) {
   )
 }
 
+const TILE = 64
+
 export function Furniture() {
-  const byKind = useMemo(() => {
-    const m = new Map<FurnitureKind, Footprint[]>()
+  const groups = useMemo(() => {
+    const m = new Map<string, { kind: FurnitureKind; items: Footprint[] }>()
     for (const f of FURNITURE) {
-      const k = f.prop as FurnitureKind
-      m.set(k, [...(m.get(k) ?? []), f])
+      const kind = f.prop as FurnitureKind
+      const key = `${kind}:${Math.floor(f.x! / TILE)}:${Math.floor(f.z! / TILE)}`
+      const g = m.get(key) ?? { kind, items: [] }
+      g.items.push(f)
+      m.set(key, g)
     }
     return [...m.entries()]
   }, [])
   return (
     <group>
-      {byKind.map(([k, items]) => (
-        <Kind key={k} kind={k} items={items} />
+      {groups.map(([key, g]) => (
+        <Kind key={key} kind={g.kind} items={g.items} />
       ))}
     </group>
   )

@@ -4,7 +4,8 @@
 
 import raw from './data/queen-west.json'
 import { distSqPointSeg, distToRingEdges, pointInRing, type Pt, type Ring } from './geom'
-import { placeFurniture, placeSigns, type FurnitureKind } from './streetLife'
+import { houseFor } from './houses'
+import { placeFurniture, placeLaneStructures, placeSigns, rect, type FurnitureKind } from './streetLife'
 
 export type Footprint = {
   id: string
@@ -14,7 +15,7 @@ export type Footprint = {
   /** base height (props on a kerb, etc.) */
   y?: number
   kind: 'building' | 'prop'
-  prop?: 'lamp' | 'tree' | 'car' | FurnitureKind
+  prop?: 'lamp' | 'tree' | 'car' | 'streetcar' | FurnitureKind
   /** facing on the ground plane, radians from +x (cars, furniture) */
   heading?: number
   /** palette index (cars) */
@@ -24,6 +25,8 @@ export type Footprint = {
   z?: number
   /** false: drawn, but the player walks through it (bike rings) */
   solid?: boolean
+  /** also keeps the camera out, like a building (props big enough to swing the camera into) */
+  blocksCamera?: boolean
 }
 
 export type RoadKind = 'primary' | 'secondary' | 'tertiary' | 'residential' | 'unclassified' | 'living_street' | 'service' | 'pedestrian'
@@ -64,6 +67,17 @@ export const SPAWN = { x: 190, z: 9, yaw: -Math.PI / 2 }
 
 export const BUILDINGS: Footprint[] = DATA.buildings.map((b, i) => ({ id: `b${i}`, poly: b.poly, h: b.h, kind: 'building' }))
 
+/** Bay-and-gable treatment for the houses on the side streets (see houses.ts); their bay windows are solid. */
+export const HOUSES = new Map(
+  BUILDINGS.flatMap((b, i) => {
+    const h = houseFor(b.poly, b.h, ROADS, i)
+    return h ? [[b.id, h] as const] : []
+  }),
+)
+const BAYS: Footprint[] = [...HOUSES.entries()].flatMap(([id, h]) =>
+  h.bays.map((poly, k) => ({ id: `${id}-bay${k}`, poly, h: Math.min(h.eave, 6.5), kind: 'prop' as const })),
+)
+
 const square = (x: number, z: number, r: number): Ring => [
   [x - r, z - r],
   [x + r, z - r],
@@ -90,7 +104,12 @@ const inCore = (x: number, z: number) => x > BOUNDS.minX + 2 && x < BOUNDS.maxX 
 
 /** Real shop signs and street furniture (see streetLife.ts). */
 export const SIGNS = placeSigns(BUILDINGS, ROADS)
-export const FURNITURE = placeFurniture(BUILDINGS, ROADS, SIGNS, inCore)
+const STREET_FURNITURE = placeFurniture(BUILDINGS, ROADS, SIGNS, inCore)
+/** Street furniture, then garages and fences along the laneways around it. */
+export const FURNITURE = [
+  ...STREET_FURNITURE,
+  ...placeLaneStructures(BUILDINGS, ROADS, DATA.parks.map((p) => p.poly), [...STREET_FURNITURE, ...BAYS], inCore),
+]
 /** Within `d` metres of a piece of furniture's footprint (not its centre: a shelter is 3.8 m long, a dock 6.8 m). */
 const nearFurniture = (x: number, z: number, d: number, kinds?: FurnitureKind[]) =>
   FURNITURE.some(
@@ -191,8 +210,33 @@ function parkedCars(): Footprint[] {
   return out
 }
 
-export const PROPS: Footprint[] = [...FURNITURE, ...streetFurniture(), ...parkedCars()]
-export const OBSTACLES: Footprint[] = [...BUILDINGS, ...PROPS.filter((p) => p.solid !== false)]
+/** Westbound Queen car stop just east of Bathurst (OSM stop position). */
+const BATHURST_WB_STOP: Pt = [21.6, -1.6]
+const STREETCAR_HALF = 15.1 // a 30 m, five-section low-floor car
+
+/** A streetcar waiting at the stop: its front at the stop position, its body along the track behind it. */
+function parkedStreetcar(): Footprint[] {
+  let best: { d: number; dir: Pt } | null = null
+  for (const t of DATA.tracks)
+    for (let i = 1; i < t.length; i++) {
+      const [ax, az] = t[i - 1]
+      const [bx, bz] = t[i]
+      const d = segDist(BATHURST_WB_STOP[0], BATHURST_WB_STOP[1], t[i - 1], t[i])
+      const len = Math.hypot(bx - ax, bz - az)
+      if (len > 0.5 && (!best || d < best.d)) best = { d, dir: [(bx - ax) / len, (bz - az) / len] }
+    }
+  if (!best || best.d > 1) return []
+  const [dx, dz] = best.dir
+  const x = BATHURST_WB_STOP[0] - dx * STREETCAR_HALF
+  const z = BATHURST_WB_STOP[1] - dz * STREETCAR_HALF
+  const heading = Math.atan2(dz, dx)
+  return [
+    { id: 'streetcar0', poly: rect(x, z, heading, STREETCAR_HALF, 1.32), h: 3.6, kind: 'prop', prop: 'streetcar', heading, x, z, blocksCamera: true },
+  ]
+}
+
+export const PROPS: Footprint[] = [...FURNITURE, ...parkedStreetcar(), ...streetFurniture(), ...parkedCars()]
+export const OBSTACLES: Footprint[] = [...BUILDINGS, ...BAYS, ...PROPS.filter((p) => p.solid !== false)]
 
 export const MARKERS: MarkerDef[] = [
   {
@@ -218,7 +262,7 @@ export const MARKERS: MarkerDef[] = [
     kind: 'sp',
     glyph: '3',
     title: "Test marker · Queen & Bathurst",
-    desc: "The north-east corner, where Lam's Variety will be. Try the map view on the way: it's a long walk.",
+    desc: "The north-east corner, outside Lam's Variety. Try the map view on the way: it's a long walk.",
     x: 10,
     z: -8,
   },

@@ -5,6 +5,7 @@ import { Furniture } from './world/Furniture'
 import { Ground } from './world/Ground'
 import { Skyline } from './world/Skyline'
 import { Street } from './world/Street'
+import { Transit } from './world/Transit'
 
 export { occluders, tapTargets, type Occluder } from './world/registry'
 
@@ -15,6 +16,7 @@ export function WorldVisuals() {
       <Buildings />
       <Street />
       <Furniture />
+      <Transit />
       <Skyline />
     </group>
   )

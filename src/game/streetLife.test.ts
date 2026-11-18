@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { distToRingEdges, pointInRing } from './geom'
-import { BUILDINGS, FURNITURE, PROPS, ROADS, SIGNS } from './level'
+import { BUILDINGS, FURNITURE, HOUSES, PROPS, ROADS, SIGNS } from './level'
 import { nearestRoad, STREET_LIFE } from './streetLife'
 
 const STREETS = ROADS.filter((r) => r.w >= 7)
@@ -45,5 +45,48 @@ describe('street life placement', () => {
         expect(distToRingEdges(x, z, f.poly), `${p.id} against ${f.id}`).toBeGreaterThan(0.5)
       }
     }
+  })
+})
+
+describe('step 2b: houses, lanes, streetcar', () => {
+  it('gives the Wolseley terrace gables, with bays in front of the wall and eaves below the ridge', () => {
+    expect(HOUSES.size).toBeGreaterThanOrEqual(3)
+    for (const [id, h] of HOUSES) {
+      const b = BUILDINGS.find((q) => q.id === id)!
+      expect(h.eave).toBeLessThan(b.h)
+      expect(h.eave).toBeGreaterThanOrEqual(5)
+      for (const bay of h.bays) {
+        const [x, z] = bay.reduce(([sx, sz], [px, pz]) => [sx + px / bay.length, sz + pz / bay.length], [0, 0])
+        expect(pointInRing(x, z, b.poly), `${id} bay inside its own walls`).toBe(false)
+      }
+    }
+  })
+
+  it('keeps garages and fences off every lane and street, clear of buildings', () => {
+    const lane = FURNITURE.filter((f) => f.prop === 'garage' || f.prop === 'fence')
+    expect(lane.filter((f) => f.prop === 'garage').length).toBeGreaterThan(20)
+    for (const f of lane)
+      for (const [x, z] of f.poly) {
+        for (const b of BUILDINGS) expect(pointInRing(x, z, b.poly), `${f.id} corner inside ${b.id}`).toBe(false)
+        for (const r of ROADS) {
+          const near = nearestRoad(x, z, [r])
+          expect(near.d, `${f.id} on ${r.name ?? 'a lane'}`).toBeGreaterThan(r.w / 2)
+        }
+      }
+  })
+
+  it("puts Lam's Variety on the Queen & Bathurst corner, signed on both street walls", () => {
+    const lams = SIGNS.filter((s) => s.name === "Lam's Variety")
+    expect(lams).toHaveLength(2)
+    expect(SIGNS.some((s) => s.name === 'Convenience Canada')).toBe(false)
+    for (const s of lams) expect(Math.hypot(s.a[0], s.a[1])).toBeLessThan(25)
+  })
+
+  it('parks the streetcar on the track at the westbound Bathurst stop, clear of buildings', () => {
+    const car = PROPS.find((p) => p.prop === 'streetcar')!
+    expect(car).toBeDefined()
+    for (const [x, z] of car.poly) for (const b of BUILDINGS) expect(pointInRing(x, z, b.poly)).toBe(false)
+    const front = [car.x! + Math.cos(car.heading!) * 15.1, car.z! + Math.sin(car.heading!) * 15.1]
+    expect(Math.hypot(front[0] - 21.6, front[1] + 1.6)).toBeLessThan(0.5)
   })
 })

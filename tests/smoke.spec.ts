@@ -112,7 +112,7 @@ test('50 m marker through the laneway', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'one long walk is enough per run')
   const errors = watchErrors(page)
   await load(page)
-  const s = await walkToMarker(page, info, 'lane', 100_000)
+  const s = await walkToMarker(page, info, 'lane', 150_000)
   // the 15 s playtest gate is measured in game time (CI renders in software and runs slower than real time)
   expect(s.arrivedIn!).toBeLessThan(15)
   expect(errors).toEqual([])

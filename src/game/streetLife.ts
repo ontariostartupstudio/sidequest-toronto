@@ -3,11 +3,24 @@
 // OpenStreetMap has it, turned to face the street.
 
 import raw from './data/street-life.json'
-import { distSqPointSeg, distToRingEdges, pointInRing, type Pt, type Ring } from './geom'
+import { bbox, distSqPointSeg, distToRingEdges, pointInRing, segSegDist, type Pt, type Ring } from './geom'
 import type { Footprint, Road } from './level'
 
 export type ShopCat = 'food' | 'cafe' | 'night' | 'service' | 'grocery' | 'style' | 'shop' | 'vacant'
-export type FurnitureKind = 'bin' | 'shelter' | 'ring' | 'poster' | 'newsbox' | 'bench' | 'bikeshare' | 'hydrant' | 'signal' | 'patio'
+export type FurnitureKind =
+  | 'bin'
+  | 'shelter'
+  | 'ring'
+  | 'poster'
+  | 'newsbox'
+  | 'bench'
+  | 'bikeshare'
+  | 'hydrant'
+  | 'signal'
+  | 'patio'
+  | 'produce'
+  | 'garage'
+  | 'fence'
 
 type StreetLifeData = {
   source: { osm: string; city: string }
@@ -15,6 +28,23 @@ type StreetLifeData = {
   furniture: { k: Exclude<FurnitureKind, 'patio'>; x: number; z: number }[]
 }
 export const STREET_LIFE = raw as unknown as StreetLifeData
+
+/**
+ * The game's fiction on top of the real block: Lam's Variety, the corner store of the Step 3 missions, takes the
+ * place of the real store on the Queen & Bathurst north-east corner, signed on both of its street walls.
+ */
+export const LAMS = "Lam's Variety"
+const MISSION_SHOPS: { replaces: string; name: string; cat: ShopCat; also: Pt[] }[] = [
+  { replaces: 'Convenience Canada', name: LAMS, cat: 'grocery', also: [[15, -11]] },
+]
+function shopsInGame() {
+  const out = STREET_LIFE.shops.map((s) => {
+    const m = MISSION_SHOPS.find((q) => q.replaces === s.name)
+    return m ? { ...s, name: m.name, cat: m.cat } : s
+  })
+  for (const m of MISSION_SHOPS) for (const [x, z] of m.also) out.push({ name: m.name, cat: m.cat, x, z })
+  return out
+}
 
 export type ShopSign = {
   name: string
@@ -84,7 +114,7 @@ export function placeSigns(buildings: Footprint[], roads: Road[]): ShopSign[] {
   const streets = roads.filter((r) => r.w >= 7)
   type Hit = { name: string; cat: ShopCat; b: Footprint; i: number; s: number; d: number }
   const groups = new Map<string, Hit[]>()
-  for (const shop of STREET_LIFE.shops) {
+  for (const shop of shopsInGame()) {
     const near = nearestRoad(shop.x, shop.z, streets)
     const tx = (near.q[0] - shop.x) / (near.d || 1)
     const tz = (near.q[1] - shop.z) / (near.d || 1)
@@ -148,7 +178,7 @@ export function placeSigns(buildings: Footprint[], roads: Road[]): ShopSign[] {
 }
 
 /** Rectangle centred on (x, z): `hf` half-size along `heading` (the way it faces), `hs` half-size across. */
-function rect(x: number, z: number, heading: number, hf: number, hs: number): Ring {
+export function rect(x: number, z: number, heading: number, hf: number, hs: number): Ring {
   const c = Math.cos(heading)
   const s = Math.sin(heading)
   const p = (f: number, w: number): Pt => [x + f * c - w * s, z + f * s + w * c]
@@ -167,6 +197,9 @@ const SIZE: Record<FurnitureKind, { hf: number; hs: number; h: number; solid: bo
   hydrant: { hf: 0.2, hs: 0.2, h: 0.8, solid: true },
   signal: { hf: 0.12, hs: 0.12, h: 4.2, solid: true },
   patio: { hf: 0.6, hs: 1.1, h: 0.9, solid: true },
+  produce: { hf: 0.5, hs: 1.1, h: 1.1, solid: true },
+  garage: { hf: 3, hs: 1.7, h: 2.8, solid: true },
+  fence: { hf: 0.05, hs: 1, h: 1.8, solid: true },
 }
 
 /**
@@ -247,12 +280,113 @@ export function placeFurniture(buildings: Footprint[], roads: Road[], signs: Sho
     }
     add(f.k, f.x, f.z, heading, f.k === 'ring' ? 0.5 : 0.9)
   }
+  // a fruit and flower stand outside Lam's, the way Toronto corner stores set out their produce
+  for (const s of signs) {
+    if (s.name !== LAMS) continue
+    const mx = (s.a[0] + s.b[0]) / 2 + s.n[0] * 1.3
+    const mz = (s.a[1] + s.b[1]) / 2 + s.n[1] * 1.3
+    add('produce', mx, mz, Math.atan2(s.n[1], s.n[0]), 1.6)
+  }
   // café patios: a table and a bench in front of cafés and ice-cream shops
   for (const s of signs) {
     if (s.cat !== 'cafe') continue
     const mx = (s.a[0] + s.b[0]) / 2 + s.n[0] * 1.6
     const mz = (s.a[1] + s.b[1]) / 2 + s.n[1] * 1.6
     add('patio', mx, mz, Math.atan2(-s.n[1], -s.n[0]), 1.6)
+  }
+  return out
+}
+
+/** True when two rings are at least `margin` apart (neither inside the other, no edges closer than that). */
+function ringsApart(p: Ring, q: Ring, margin: number) {
+  const bp = bbox(p)
+  const bq = bbox(q)
+  if (bp.minX > bq.maxX + margin || bq.minX > bp.maxX + margin || bp.minZ > bq.maxZ + margin || bq.minZ > bp.maxZ + margin) return true
+  if (p.some(([x, z]) => pointInRing(x, z, q)) || q.some(([x, z]) => pointInRing(x, z, p))) return false
+  for (let i = 0; i < p.length; i++)
+    for (let j = 0; j < q.length; j++)
+      if (segSegDist(p[i], p[(i + 1) % p.length], q[j], q[(j + 1) % q.length]) < margin) return false
+  return true
+}
+
+/** Graffiti Alley's painted walls stay clear: no garages or fences in front of them. */
+const paintedAlley = (r: Road, x: number) => r.name === 'Graffiti Alley' || (r.name === 'Rush Lane' && x > 160)
+
+/**
+ * Garages and board fences along the laneways, the way Toronto's lanes look: a garage wherever a back lot has room
+ * for one, fence on the gaps between, all kept clear of buildings, streets, parks and each other.
+ */
+export function placeLaneStructures(
+  buildings: Footprint[],
+  roads: Road[],
+  parks: Ring[],
+  taken: Footprint[],
+  inCore: (x: number, z: number) => boolean,
+): Footprint[] {
+  const out: Footprint[] = []
+  let seed = 41
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  const near = buildings.map((b) => ({ poly: b.poly }))
+  const clear = (ring: Ring, lane: Road, laneGap: number, margin: number) => {
+    if (!ring.every(([x, z]) => inCore(x, z))) return false
+    if (!near.every((b) => ringsApart(ring, b.poly, margin))) return false
+    if (!parks.every((p) => ringsApart(ring, p, 0.2))) return false
+    if (!taken.every((f) => ringsApart(ring, f.poly, 0.15)) || !out.every((f) => ringsApart(ring, f.poly, 0.15))) return false
+    // corners and edge midpoints off every road: their own lane by `laneGap`, streets by their sidewalks too
+    const probes: Pt[] = ring.flatMap((p, i) => {
+      const q = ring[(i + 1) % ring.length]
+      return [p, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] as Pt]
+    })
+    return roads.every((r) => {
+      const need = r === lane ? r.w / 2 + laneGap : r.w / 2 + (r.w >= 7 ? 4.5 : 1.2)
+      return probes.every(([x, z]) => r.line.every((_, i) => i === 0 || distSqPointSeg(x, z, r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]) >= need * need))
+    })
+  }
+  const push = (k: 'garage' | 'fence', x: number, z: number, heading: number, ring: Ring) =>
+    out.push({ id: `${k}${out.length}`, poly: ring, h: SIZE[k].h, kind: 'prop', prop: k, heading, x, z, solid: true, tint: Math.floor(rnd() * 6) })
+  for (const lane of roads) {
+    if (lane.kind !== 'service') continue
+    // the lane resampled every 0.5 m, with its direction
+    const pts: { p: Pt; t: Pt }[] = []
+    for (let i = 1; i < lane.line.length; i++) {
+      const [ax, az] = lane.line[i - 1]
+      const [bx, bz] = lane.line[i]
+      const len = Math.hypot(bx - ax, bz - az)
+      if (len < 0.01) continue
+      const t: Pt = [(bx - ax) / len, (bz - az) / len]
+      for (let s = 0; s < len; s += 0.5) pts.push({ p: [ax + t[0] * s, az + t[1] * s], t })
+    }
+    for (const side of [1, -1]) {
+      for (let i = 0; i < pts.length; ) {
+        const { p, t } = pts[i]
+        if (paintedAlley(lane, p[0])) {
+          i++
+          continue
+        }
+        const n: Pt = [-t[1] * side, t[0] * side] // away from the lane
+        const heading = Math.atan2(-n[1], -n[0]) // models face +x: towards the lane
+        const step = (m: number) => Math.max(1, Math.round(m / 0.5))
+        // a garage: door on the lane, half a metre back from its edge
+        const gd = lane.w / 2 + 0.5 + SIZE.garage.hf
+        const g: Pt = [p[0] + t[0] * SIZE.garage.hs + n[0] * gd, p[1] + t[1] * SIZE.garage.hs + n[1] * gd]
+        const gr = rect(g[0], g[1], heading, SIZE.garage.hf, SIZE.garage.hs)
+        if (rnd() < 0.6 && clear(gr, lane, 0.4, 0.3)) {
+          push('garage', g[0], g[1], heading, gr)
+          i += step(SIZE.garage.hs * 2 + 0.3)
+          continue
+        }
+        // otherwise a 2 m run of board fence along the lane's edge
+        const fd = lane.w / 2 + 0.35
+        const f: Pt = [p[0] + t[0] * SIZE.fence.hs + n[0] * fd, p[1] + t[1] * SIZE.fence.hs + n[1] * fd]
+        const fr = rect(f[0], f[1], heading, SIZE.fence.hf, SIZE.fence.hs)
+        if (clear(fr, lane, 0.25, 0.2)) {
+          push('fence', f[0], f[1], heading, fr)
+          i += step(SIZE.fence.hs * 2)
+          continue
+        }
+        i++
+      }
+    }
   }
   return out
 }

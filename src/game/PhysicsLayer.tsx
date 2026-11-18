@@ -84,7 +84,7 @@ function useHulls() {
           piece.forEach(([x, z], i) => {
             pts.set([x, base, z, x, base + o.h, z], i * 6)
           })
-          return { key: `${o.id}-${k}`, points: pts, groups: groups([o.kind === 'building' ? G_BUILDING : G_PROP]) }
+          return { key: `${o.id}-${k}`, points: pts, groups: groups([o.kind === 'building' || o.blocksCamera ? G_BUILDING : G_PROP]) }
         }),
       ),
     [],

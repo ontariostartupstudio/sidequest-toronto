@@ -31,10 +31,14 @@ export type Walk = {
   cruise: number
 }
 
+/** Dev builds only: `?at=x,z[,yaw]` starts somewhere else (for looking at a spot without walking there). */
+const AT = import.meta.env.DEV && typeof location !== 'undefined' ? /[?&]at=(-?[\d.]+),(-?[\d.]+)(?:,(-?[\d.]+))?/.exec(location.search) : null
+const START = AT ? { x: +AT[1], z: +AT[2], yaw: AT[3] ? +AT[3] : SPAWN.yaw } : SPAWN
+
 export const player = {
-  pos: new THREE.Vector3(SPAWN.x, 0.85, SPAWN.z),
+  pos: new THREE.Vector3(START.x, 0.85, START.z),
   vel: new THREE.Vector3(),
-  facing: SPAWN.yaw,
+  facing: START.yaw,
   speed: 0,
   walk: null as Walk | null,
   /** world-space travel direction this frame (unit, horizontal) or null when still */
@@ -45,7 +49,7 @@ export const player = {
 }
 
 export const cam = {
-  yaw: SPAWN.yaw,
+  yaw: START.yaw,
   pitchOffset: 0,
   zoom: 0.22,
   zoomTarget: 0.22,

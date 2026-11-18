@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { distSqPointSeg, offsetRing, pointInRing, triangulate, type Pt, type Ring } from '../geom'
-import { BUILDINGS, DATA, ROADS, SIGNS, type Footprint } from '../level'
+import { houseFor, onSideStreet, type House } from '../houses'
+import { BUILDINGS, DATA, HOUSES, ROADS, SIGNS, type Footprint } from '../level'
 import { nearestRoad, readable } from '../streetLife'
 import { TOD } from '../timeOfDay'
 import { facadeEmissive, facadeKind, facadeMap, paletteFor, TILE_H, TILE_W, type FacadeKind } from './facades'
@@ -14,11 +15,18 @@ import { hash, occluders, tapTargets, type Occluder } from './registry'
 import { decalAtlas, MURAL_TILE } from './signs'
 
 const ROOF = new THREE.Color(0xb7b3ab)
+const ROOF_BACK = new THREE.Color(0x7a5a4a)
+const GLASS = new THREE.Color(0x3d4f60)
+/** asphalt shingles */
+const ROOFS = [0x4a4a4e, 0x5a4f48, 0x3f4650, 0x6a5e55].map((c) => new THREE.Color(c))
+/** painted gable fronts: Toronto's cream, white, teal, oxblood and slate */
+const GABLE_PAINT = [0xefe6d2, 0xf4f1ea, 0x5f8f8a, 0x7a2f2a, 0x6f7f8f, 0xd9b45a].map((c) => new THREE.Color(c))
 const TRIM_LIGHT = new THREE.Color(0xeee7d9)
 const TRIM_DARK = new THREE.Color(0x8d8a85)
+const TRIM_HOUSE = new THREE.Color(0xf6f3ec)
 
-function look(b: { h: number }, key: string) {
-  const kind = facadeKind(b.h)
+function look(b: { h: number }, key: string, house: boolean) {
+  const kind: FacadeKind = house ? 'house' : facadeKind(b.h)
   const pal = paletteFor(kind)
   const wall = pal[Math.floor(hash(key) * pal.length)]
   return { kind, wall }
@@ -53,6 +61,80 @@ class PrismBuilder {
       this.cap(out, h + 0.05, trim)
       this.cap(poly, h + 0.06, ROOF)
     } else this.cap(poly, h, ROOF)
+  }
+
+  /** A bay-and-gable house (terrace): walls to the eaves, a gable per house facing the street, bays and porches. */
+  house(poly: Ring, h: number, H: House, u0: number, trim: THREE.Color) {
+    this.walls(poly, 0, H.eave, u0, true)
+    const at = (pu: number, pv: number, y: number): number[] => [
+      H.o[0] + H.u[0] * pu + H.v[0] * pv,
+      y,
+      H.o[1] + H.u[1] * pu + H.v[1] * pv,
+      0,
+      0,
+    ]
+    const up = [0, 1, 0]
+    const U = [H.u[0], 0, H.u[1]]
+    const V = [H.v[0], 0, H.v[1]]
+    const add = (a: number[], b: number[]) => a.map((x, i) => x + b[i])
+    const neg = (a: number[]) => a.map((x) => -x)
+    const roof = ROOFS[Math.floor(H.seed * ROOFS.length)]
+    const paint = GABLE_PAINT[Math.floor(((H.seed * 7) % 1) * GABLE_PAINT.length)]
+    const unitW = (H.u1 - H.u0) / H.units
+    const ov = 0.3
+    for (let k = 0; k < H.units; k++) {
+      const uL = H.u0 + k * unitW - (k === 0 ? 0.2 : 0)
+      const uR = H.u0 + (k + 1) * unitW + (k === H.units - 1 ? 0.2 : 0)
+      const uc = H.u0 + (k + 0.5) * unitW
+      const e = H.eave - (k === 0 || k === H.units - 1 ? 0.12 : 0)
+      const f = -ov
+      const bk = H.depth + ov
+      this.face([at(uL, f, e), at(uc, f, h), at(uc, bk, h), at(uL, bk, e)], add(up, neg(U)), roof)
+      this.face([at(uc, f, h), at(uR, f, e), at(uR, bk, e), at(uc, bk, h)], add(up, U), roof)
+      // gable ends: painted at the front, brick-dark at the back
+      this.face([at(uL + 0.2, 0, H.eave), at(uR - 0.2, 0, H.eave), at(uc, 0, h - 0.05)], neg(V), paint)
+      this.face([at(uL + 0.2, H.depth, H.eave), at(uR - 0.2, H.depth, H.eave), at(uc, H.depth, h - 0.05)], V, ROOF_BACK)
+      // white bargeboard along the front of the roof, and an attic window in the gable
+      const bb = f - 0.02
+      this.face([at(uL, bb, e - 0.2), at(uc, bb, h - 0.2), at(uc, bb, h + 0.02), at(uL, bb, e + 0.02)], neg(V), trim)
+      this.face([at(uc, bb, h - 0.2), at(uR, bb, e - 0.2), at(uR, bb, e + 0.02), at(uc, bb, h + 0.02)], neg(V), trim)
+      const rise = h - H.eave
+      if (rise > 1.6) {
+        const w0 = H.eave + 0.35
+        const w1 = H.eave + Math.min(1.5, rise - 0.7)
+        this.face([at(uc - 0.5, -0.03, w0 - 0.08), at(uc + 0.5, -0.03, w0 - 0.08), at(uc + 0.5, -0.03, w1 + 0.08), at(uc - 0.5, -0.03, w1 + 0.08)], neg(V), trim)
+        this.face([at(uc - 0.38, -0.05, w0), at(uc + 0.38, -0.05, w0), at(uc + 0.38, -0.05, w1), at(uc - 0.38, -0.05, w1)], neg(V), GLASS)
+      }
+    }
+    const bayTop = Math.min(H.eave - 0.15, 6.5)
+    for (const bay of H.bays) {
+      this.walls(bay, 0, bayTop, 0, true)
+      this.cap(offsetRing(bay, 0.12), bayTop + 0.18, trim)
+      this.walls(offsetRing(bay, 0.12), bayTop, bayTop + 0.18, 0, false, trim)
+    }
+    for (const p of H.porches) {
+      this.walls(p.ring, 2.75, 2.95, 0, false, trim)
+      this.cap(p.ring, 2.95, roof)
+      for (const [x, z] of p.posts) {
+        const r = 0.07
+        this.walls([[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], 0, 2.75, 0, false, trim)
+      }
+    }
+  }
+
+  /** A flat polygon (3 or 4 corners, any order) in the plain group, facing `hint`. */
+  private face(pts: number[][], hint: number[], color: THREE.Color) {
+    const [a, b, c] = pts
+    const n = [
+      (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+      (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+      (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
+    ]
+    const l = Math.hypot(n[0], n[1], n[2]) || 1
+    const s = n[0] * hint[0] + n[1] * hint[1] + n[2] * hint[2] < 0 ? -1 / l : 1 / l
+    const nrm = n.map((x) => x * s)
+    this.tri(this.pp, this.pn, null, [this.pc, color], pts[0], pts[1], pts[2], nrm)
+    if (pts.length === 4) this.tri(this.pp, this.pn, null, [this.pc, color], pts[0], pts[2], pts[3], nrm)
   }
 
   private walls(poly: Ring, base: number, top: number, u0: number, textured: boolean, color?: THREE.Color) {
@@ -166,9 +248,12 @@ function muralWalls(b: Footprint) {
 function Building({ b }: { b: Footprint }) {
   const ref = useRef<THREE.Mesh>(null)
   const { geo, mats } = useMemo(() => {
-    const { kind, wall } = look(b, b.id)
+    const house = HOUSES.get(b.id)
+    const { kind, wall } = look(b, b.id, !!house || onSideStreet(b.poly, b.h, ROADS))
     const pb = new PrismBuilder()
-    pb.building(b.poly, b.h, Math.floor(hash(b.id + 'u') * 4) * 3, kind === 'brick' ? TRIM_LIGHT : TRIM_DARK)
+    const u0 = Math.floor(hash(b.id + 'u') * 4) * 3
+    if (house) pb.house(b.poly, b.h, house, u0, TRIM_HOUSE)
+    else pb.building(b.poly, b.h, u0, kind === 'brick' ? TRIM_LIGHT : TRIM_DARK)
     return { geo: pb.build(), mats: [wallMaterial(kind, wall), plainMaterial()] }
   }, [b])
   useEffect(() => {
@@ -287,14 +372,17 @@ function ContextBlocks() {
   const groups = useMemo(() => {
     const byLook = new Map<string, { kind: FacadeKind; wall: number; pb: PrismBuilder }>()
     DATA.contextBuildings.forEach((b, i) => {
-      const { kind, wall } = look(b, `c${i}`)
+      const house = houseFor(b.poly, b.h, ROADS, 1000 + i)
+      const { kind, wall } = look(b, `c${i}`, !!house || onSideStreet(b.poly, b.h, ROADS))
       const key = `${kind}:${wall}`
       let g = byLook.get(key)
       if (!g) {
         g = { kind, wall, pb: new PrismBuilder() }
         byLook.set(key, g)
       }
-      g.pb.building(b.poly, b.h, Math.floor(hash(`c${i}u`) * 4) * 3, kind === 'brick' ? TRIM_LIGHT : TRIM_DARK)
+      const u0 = Math.floor(hash(`c${i}u`) * 4) * 3
+      if (house) g.pb.house(b.poly, b.h, house, u0, TRIM_HOUSE)
+      else g.pb.building(b.poly, b.h, u0, kind === 'brick' ? TRIM_LIGHT : TRIM_DARK)
     })
     return [...byLook.values()].map((g) => ({ geo: g.pb.build(), mats: [wallMaterial(g.kind, g.wall), plainMaterial()] }))
   }, [])

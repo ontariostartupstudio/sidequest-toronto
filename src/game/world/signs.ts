@@ -2,7 +2,7 @@
 // and, along the bottom, four Graffiti Alley murals. One texture means one material and one draw call for all of it.
 
 import * as THREE from 'three'
-import type { ShopCat, ShopSign } from '../streetLife'
+import { LAMS, type ShopCat, type ShopSign } from '../streetLife'
 
 const SLOT_W = 512
 const SLOT_H = 64
@@ -45,6 +45,9 @@ const STYLES: Record<ShopCat, Style[]> = {
   ],
   vacant: [{ bg: '#fbfbf8', fg: '#c0392b', font: `bold 34px ${SANS}`, frame: '#c0392b' }],
 }
+
+/** The classic Toronto corner-store look: red lettering on a yellow box sign. */
+const LAMS_STYLE: Style = { bg: '#f4c430', fg: '#b3261e', font: `bold 40px ${ROUND}`, frame: '#b3261e' }
 
 function hashStr(s: string) {
   let h = 2166136261
@@ -95,7 +98,7 @@ export function decalAtlas(signs: ShopSign[], lit: boolean): DecalAtlas {
     const inH = SLOT_H - 2 * GUTTER
     const px = Math.min(SLOT_W - 2 * GUTTER, Math.round((inH * w) / (s.y1 - s.y0)))
     const pal = STYLES[s.cat]
-    const st = pal[Math.floor(hashStr(s.name) * pal.length)]
+    const st = s.name === LAMS ? LAMS_STYLE : pal[Math.floor(hashStr(s.name) * pal.length)]
     m.fillStyle = st.bg
     m.fillRect((i % COLS) * SLOT_W, Math.floor(i / COLS) * SLOT_H, px + 2 * GUTTER, SLOT_H)
     const x0 = (i % COLS) * SLOT_W + GUTTER

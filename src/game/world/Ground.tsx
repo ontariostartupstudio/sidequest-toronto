@@ -120,20 +120,31 @@ function dashes(out: Buf, line: Pt[], width: number, y: number, dash: number, pe
 
 const MAIN = ROADS.filter((r) => r.kind === 'secondary')
 
-/** The parts of `line` (resampled every 2 m) that lie within `d` metres of one of `roads`. */
-function runsNear(line: Pt[], roads: Road[], d: number): Pt[][] {
-  const boxes = roads.map((r) => ({ r, b: bbox(r.line) }))
-  const near = ([x, z]: Pt) =>
+/** Whether a point is within `pad(r)` metres of any of `roads` (bounding boxes first, then the segments). */
+function nearAny(roads: Road[], pad: (r: Road) => number) {
+  const boxes = roads.map((r) => ({ r, b: bbox(r.line), d: pad(r) }))
+  return ([x, z]: Pt) =>
     boxes.some(
-      ({ r, b }) =>
+      ({ r, b, d }) =>
         x > b.minX - d &&
         x < b.maxX + d &&
         z > b.minZ - d &&
         z < b.maxZ + d &&
         r.line.some((_, i) => i > 0 && distSqPointSeg(x, z, r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]) < d * d),
     )
+}
+
+/** The parts of `line` (resampled every 2 m) that lie within `d` metres of one of `roads`. */
+function runsNear(line: Pt[], roads: Road[], d: number): Pt[][] {
   const lb = bbox(line)
-  if (!boxes.some(({ b }) => lb.minX < b.maxX + d && lb.maxX > b.minX - d && lb.minZ < b.maxZ + d && lb.maxZ > b.minZ - d)) return []
+  const boxes = roads.map((r) => bbox(r.line))
+  if (!boxes.some((b) => lb.minX < b.maxX + d && lb.maxX > b.minX - d && lb.minZ < b.maxZ + d && lb.maxZ > b.minZ - d)) return []
+  return runs(line, nearAny(roads, () => d))
+}
+
+/** The parts of `line` (resampled every 2 m) where `keep` holds. */
+function runs(line: Pt[], keep: (p: Pt) => boolean): Pt[][] {
+  const near = keep
   const runs: Pt[][] = []
   let cur: Pt[] = []
   for (let i = 1; i < line.length; i++) {
@@ -238,8 +249,15 @@ export function Ground() {
       ribbon(road, r.line, r.w, 0.02)
       if (r.kind === 'secondary') {
         // double yellow centre line, dashed white lane lines
-        for (const o of [-0.16, 0.16]) ribbon(yellow, offsetLine(r.line, o), 0.11, 0.025, false)
-        for (const o of [-r.w / 4, r.w / 4]) dashes(white, offsetLine(r.line, o), 0.12, 0.025, 3, 9)
+        // painted up to the crosswalks, not through the intersection
+        const crossing = nearAny(
+          ROADS.filter((o) => o.w >= 7 && o !== r && !(o.name && o.name === r.name)),
+          (o) => o.w / 2 + 3,
+        )
+        for (const run of runs(r.line, (p) => !crossing(p))) {
+          for (const o of [-0.16, 0.16]) ribbon(yellow, offsetLine(run, o), 0.11, 0.025, false)
+          for (const o of [-r.w / 4, r.w / 4]) dashes(white, offsetLine(run, o), 0.12, 0.025, 3, 9)
+        }
       }
     }
     // crosswalks where a main street meets another street

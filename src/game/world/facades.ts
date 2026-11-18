@@ -8,12 +8,14 @@ import * as THREE from 'three'
 export const TILE_W = 12
 export const TILE_H = 26.4
 
-export type FacadeKind = 'brick' | 'stucco' | 'tower'
+export type FacadeKind = 'brick' | 'stucco' | 'tower' | 'house'
 
 /** Queen West main street: reds, browns, cream and painted brick. */
 export const BRICK = [0xb2553f, 0x9c4a3a, 0xc7704d, 0x8a4a3c, 0xd9c49a, 0xb98d6a, 0x7d8f95, 0xa86b5a, 0xcfa98a]
 export const STUCCO = [0xe7dfd0, 0xd9d4c8, 0xc9b79c, 0xe2d6bf, 0xbfc6cc]
 export const TOWER = [0x9fb3c8, 0x8ea2b6, 0xb3c0cc]
+/** Victorian houses: red and buff ("Toronto yellow") brick, a few painted ones. */
+export const HOUSE = [0xa9503c, 0xc06548, 0x8e4536, 0xd8c49a, 0xcdb68c, 0xb7a17c, 0x8f9a9c, 0xe3ddd0]
 
 export const SIGN = ['#23423a', '#1f2f4a', '#5a2430', '#202226', '#e9e1cf', '#3d5a2a', '#7a4a1e']
 
@@ -22,7 +24,7 @@ export function facadeKind(h: number): FacadeKind {
 }
 
 export function paletteFor(kind: FacadeKind) {
-  return kind === 'brick' ? BRICK : kind === 'stucco' ? STUCCO : TOWER
+  return kind === 'brick' ? BRICK : kind === 'stucco' ? STUCCO : kind === 'house' ? HOUSE : TOWER
 }
 
 const W = 256
@@ -61,7 +63,7 @@ function facadeCanvas(kind: FacadeKind, wallHex: number, seed: number) {
   m.fillStyle = css(wall)
   m.fillRect(0, 0, W, H)
   const rnd = rng(seed)
-  if (kind === 'brick') {
+  if (kind === 'brick' || kind === 'house') {
     // brick courses: thin mortar lines and slightly varied bricks
     for (let y = 0; y < H; y += 4) {
       const off = (y / 4) % 2 ? 0 : 5
@@ -88,6 +90,21 @@ function facadeCanvas(kind: FacadeKind, wallHex: number, seed: number) {
       const x0 = bay * 64
       if (kind === 'tower') {
         drawWindow(m, x0 + 6, y0 + 8, 52, 46)
+      } else if (kind === 'house') {
+        // tall sash windows under a brick arch; a panelled front door in one bay of four
+        m.fillStyle = css(wall.clone().multiplyScalar(0.8))
+        m.beginPath()
+        m.ellipse(x0 + 32, y0 + 14, 19, 8, 0, Math.PI, 0)
+        m.fill()
+        if (floor === 0 && bay === 2) {
+          m.fillStyle = '#f3f0e8'
+          m.fillRect(x0 + 19, y0 + 12, 26, 52)
+          m.fillStyle = ['#2c4a3f', '#5a2430', '#1f2f4a', '#3a2e26'][Math.floor(rnd() * 4)]
+          m.fillRect(x0 + 22, y0 + 15, 20, 49)
+          m.fillStyle = 'rgba(255,255,255,0.15)'
+          m.fillRect(x0 + 24, y0 + 18, 7, 18)
+          m.fillRect(x0 + 33, y0 + 18, 7, 18)
+        } else drawWindow(m, x0 + 18, y0 + 14, 28, 42)
       } else if (floor === 0) {
         // shopfront: sign band, big glass, a door in every other bay
         m.fillStyle = SIGN[Math.floor(rnd() * SIGN.length)]
@@ -125,7 +142,10 @@ function emissiveCanvas(kind: FacadeKind) {
     for (let bay = 0; bay < 4; bay++) {
       const x0 = bay * 64
       const r = rnd()
-      if (kind !== 'tower' && floor === 0) {
+      if (kind === 'house') {
+        e.fillStyle = floor === 0 && bay === 2 ? '#000' : r < 0.5 ? '#ffc977' : '#000'
+        e.fillRect(x0 + 18, y0 + 14, 28, 42)
+      } else if (kind !== 'tower' && floor === 0) {
         e.fillStyle = r < 0.85 ? '#ffd9a0' : '#3a3020'
         e.fillRect(x0 + 7, y0 + 17, 50, 45)
       } else if (kind === 'tower') {
