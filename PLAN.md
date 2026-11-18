@@ -35,7 +35,7 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
 | Step | What | Acceptance | Status |
 |---|---|---|---|
 | **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Signed off 2026-11-17** ("overall good to go", after his iPhone test) |
-| 2 · One real block | Queen St W block from OpenStreetMap + City of Toronto 3D massing, in the pitch's art style (low-poly, flat shading, bay-and-gables, variety store, streetcar, CN Tower on the skyline). Streetcar ride (auto-steer, speed only) | Bach signs off on the look | **2a built — waiting on Bach's look check** (see below) |
+| 2 · One real block | Queen St W block from OpenStreetMap + City of Toronto 3D massing. Art direction changed 2026-11-17 from the pitch's low-poly dusk to a bright, realistic-stylised look (reference: the Hạ Long game). Streetcar ride (auto-steer, speed only) | Bach signs off on the look | **Realistic-look sample built — waiting on Bach's look check** (see below) |
 | 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | Not started |
 
 ### Step 2 detail
@@ -51,8 +51,9 @@ Both sources are credited in Settings (ODbL and OGL-Toronto require it).
 
 | Sub-step | What | Status |
 |---|---|---|
-| 2a · Real block, base look | Real footprints extruded with brick/stone palette, window texture with lit storefronts, snow roofs; real streets, sidewalks, laneways, rails; lamps and bare trees on Queen and Bathurst; skyline + CN Tower; pitch's dusk lighting (`?time=day/night` to preview). Physics = convex pieces of each footprint; nav grid rasterises the real polygons. | **Built** |
-| 2b · Detail pass | Bay-and-gable house fronts on the residential side streets, Lam's Variety storefront at Queen & Bathurst (sign, awning), shop awnings and signs along Queen (no real brands), snow on the ground edges, a parked streetcar | Next, after Bach's look check |
+| 2a · Real block, base look | Real footprints and heights, real streets, laneways and rails, skyline + CN Tower. Physics = convex pieces of each footprint; nav grid rasterises the real polygons. | **Built** |
+| 2a+ · Realistic look (Bach, after his phone test: "higher level of realistic, like the Hạ Long one" — game.thienban.vn) | Bright day by default with sun shadows that follow the player and filmic tone mapping; clouds. Facades with brick texture, white-framed windows, shopfronts with sign bands, cornices, gravel roofs; awnings on Queen/Bathurst frontages. Paved sidewalks to the building line, kerbs, textured asphalt, double-yellow centre and dashed lane lines, ladder crosswalks at every main-street intersection, grass yards. Leafy trees, parked cars (walk-around obstacles), people strolling the sidewalks. Settings → Graphics High/Low (Low: no shadows or people, resolution cap 1.25). Dusk/night kept as `?time=` previews. | **Sample built — waiting on Bach's look check** |
+| 2b · Detail pass | Bay-and-gable house fronts on the residential side streets, Lam's Variety storefront at Queen & Bathurst, shop signs with made-up names (no real brands), garages and fences in the laneways, a parked streetcar | After the look check |
 | 2c · Streetcar ride | Board at a stop, auto-steers along the Queen tracks, player controls speed only (controls spec 8) | After 2b |
 
 ## Stack
@@ -167,3 +168,8 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - 2026-11-17 — PR #1 merged (Step 1). Step 2a built: the real Queen & Bathurst → Augusta block from City massing +
   OSM, in the pitch's dusk style. Marker walks verified in the iOS Simulator (Rush Lane in 8.8 s). Skyline thinned to
   the 4 tallest towers per 0.75° of bearing (70k → 34k triangles) after a headless fps drop.
+- 2026-11-17 — Bach's phone test of 2a: "graphic was blinking" and "I want higher level of realistic — like the Hạ Long one".
+  Blinking: the adaptive resolution oscillated (11 canvas resizes on a one-minute walk, now 3 at start-up then
+  steady); building fades now hold 0.6 s. Look: rebuilt as a bright realistic-stylised day scene (see 2a+).
+  Headless software-GL fps dropped (~27 vs ~47) with shadows and street life; added Graphics High/Low.
+  Real-phone fps still to measure.

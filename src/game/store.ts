@@ -32,12 +32,15 @@ export function useStore<T extends object>(store: Store<T>): T {
 // ---------- settings (persisted) ----------
 
 export type TextSize = 's' | 'm' | 'l'
+export type Graphics = 'high' | 'low'
 export type Settings = {
   leftHanded: boolean
   reduceMotion: boolean
   textSize: TextSize
   joystick: boolean
   showPerf: boolean
+  /** high: sun shadows, people on the sidewalks; low: neither, and a lower resolution cap (older phones) */
+  graphics: Graphics
 }
 
 const KEY = 'sq.settings.v1'
@@ -50,6 +53,7 @@ function readSettings(): Settings {
     reduceMotion: prefersReduced,
     textSize: 'm',
     joystick: true,
+    graphics: 'high',
     showPerf: typeof location !== 'undefined' && /[?&]debug\b/.test(location.search),
   }
   try {
@@ -68,6 +72,9 @@ export const settings = createStore<Settings>(readSettings(), (s) => {
     /* ignore */
   }
 })
+
+/** Graphics level for this session: read once at start, because shadows and scene contents are set up then. */
+export const GRAPHICS: Graphics = settings.get().graphics
 
 // ---------- one-time hints ----------
 

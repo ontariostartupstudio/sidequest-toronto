@@ -332,6 +332,30 @@ function SettingsSheet() {
           ))}
         </span>
       </div>
+      <div className="seg" role="group" aria-label="Graphics">
+        <b>Graphics</b>
+        <span>
+          {(
+            [
+              ['high', 'High'],
+              ['low', 'Low'],
+            ] as const
+          ).map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={s.graphics === k}
+              onClick={() => {
+                if (s.graphics === k) return
+                settings.set({ graphics: k })
+                location.reload() // shadows and scene contents are set up at start
+              }}
+            >
+              {l}
+            </button>
+          ))}
+        </span>
+      </div>
       <p className="credits">
         Map data © OpenStreetMap contributors (ODbL). Buildings: contains information licensed under the Open
         Government Licence – Toronto (City of Toronto 3D Massing).

@@ -13,7 +13,11 @@ export type Footprint = {
   /** base height (props on a kerb, etc.) */
   y?: number
   kind: 'building' | 'prop'
-  prop?: 'lamp' | 'tree'
+  prop?: 'lamp' | 'tree' | 'car'
+  /** facing on the ground plane, radians from +x (cars) */
+  heading?: number
+  /** palette index (cars) */
+  tint?: number
 }
 
 export type RoadKind = 'primary' | 'secondary' | 'tertiary' | 'residential' | 'unclassified' | 'living_street' | 'service' | 'pedestrian'
@@ -65,20 +69,21 @@ const square = (x: number, z: number, r: number): Ring => [
  * Street lamps and trees along the main streets (Queen, Bathurst): one row on each sidewalk, a metre in from
  * the kerb, skipped where a side street crosses or a building comes too close.
  */
+const CROSSING = ROADS.filter((r) => r.w >= 7)
+/** Within `margin` of a different street (OSM splits one street into several ways; those don't count). */
+const nearRoad = (x: number, z: number, self: Road, margin: number) =>
+  CROSSING.some(
+    (r) =>
+      r !== self &&
+      !(self.name && r.name === self.name) &&
+      r.line.some((_, i) => i > 0 && segDist(x, z, r.line[i - 1], r.line[i]) < r.w / 2 + margin),
+  )
+const clearOfBuildings = (x: number, z: number, margin: number) =>
+  BUILDINGS.every((b) => !pointInRing(x, z, b.poly) && distToRingEdges(x, z, b.poly) > margin)
+const inCore = (x: number, z: number) => x > BOUNDS.minX + 2 && x < BOUNDS.maxX - 2 && z > BOUNDS.minZ + 2 && z < BOUNDS.maxZ - 2
+
 function streetFurniture(): Footprint[] {
   const out: Footprint[] = []
-  const crossing = ROADS.filter((r) => r.w >= 7)
-  // OSM splits one street into several ways; only a different street counts as a crossing
-  const nearRoad = (x: number, z: number, self: Road) =>
-    crossing.some(
-      (r) =>
-        r !== self &&
-        !(self.name && r.name === self.name) &&
-        r.line.some((_, i) => i > 0 && segDist(x, z, r.line[i - 1], r.line[i]) < r.w / 2 + 1.2),
-    )
-  const clearOfBuildings = (x: number, z: number) =>
-    BUILDINGS.every((b) => !pointInRing(x, z, b.poly) && distToRingEdges(x, z, b.poly) > 1.4)
-  const inCore = (x: number, z: number) => x > BOUNDS.minX + 2 && x < BOUNDS.maxX - 2 && z > BOUNDS.minZ + 2 && z < BOUNDS.maxZ - 2
   const taken: Pt[] = []
   const free = (x: number, z: number) => taken.every(([tx, tz]) => Math.hypot(tx - x, tz - z) > 3)
   for (const road of ROADS) {
@@ -100,7 +105,7 @@ function streetFurniture(): Footprint[] {
           const off = road.w / 2 + 1.0
           const x = ax + tx * s - tz * off * side
           const z = az + tz * s + tx * off * side
-          if (!inCore(x, z) || !free(x, z) || nearRoad(x, z, road) || !clearOfBuildings(x, z)) continue
+          if (!inCore(x, z) || !free(x, z) || nearRoad(x, z, road, 1.2) || !clearOfBuildings(x, z, 1.4)) continue
           taken.push([x, z])
           const id = `${isLamp ? 'lamp' : 'tree'}${out.length}`
           out.push(
@@ -118,7 +123,54 @@ function streetFurniture(): Footprint[] {
 
 const segDist = (px: number, pz: number, a: Pt, b: Pt) => Math.sqrt(distSqPointSeg(px, pz, a[0], a[1], b[0], b[1]))
 
-export const PROPS: Footprint[] = streetFurniture()
+/** Cars parked in the kerb lane of the main streets, nose to tail with gaps, kept clear of intersections. */
+function parkedCars(): Footprint[] {
+  const out: Footprint[] = []
+  let seed = 9
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  const L = 2.2 // half length
+  const W = 0.95 // half width
+  for (const road of ROADS) {
+    if (road.kind !== 'secondary') continue
+    for (const side of [1, -1]) {
+      let gap = 2 + rnd() * 8
+      for (let i = 1; i < road.line.length; i++) {
+        const [ax, az] = road.line[i - 1]
+        const [bx, bz] = road.line[i]
+        const len = Math.hypot(bx - ax, bz - az)
+        if (len < 0.01) continue
+        const tx = (bx - ax) / len
+        const tz = (bz - az) / len
+        const off = road.w / 2 - 1.25
+        for (let s = gap; s < len - L; ) {
+          const x = ax + tx * s - tz * off * side
+          const z = az + tz * s + tx * off * side
+          const ok = inCore(x, z) && !nearRoad(x, z, road, 7) && clearOfBuildings(x, z, 2)
+          if (ok && rnd() < 0.75) {
+            const heading = Math.atan2(tz, tx) + (side > 0 ? 0 : Math.PI)
+            const c = Math.cos(heading)
+            const n = Math.sin(heading)
+            const corner = (lx: number, lz: number): Pt => [x + lx * c - lz * n, z + lx * n + lz * c]
+            out.push({
+              id: `car${out.length}`,
+              poly: [corner(-L, -W), corner(L, -W), corner(L, W), corner(-L, W)],
+              h: 1.5,
+              kind: 'prop',
+              prop: 'car',
+              heading,
+              tint: Math.floor(rnd() * 8),
+            })
+          }
+          s += L * 2 + 1.2 + rnd() * 5
+        }
+        gap = 2
+      }
+    }
+  }
+  return out
+}
+
+export const PROPS: Footprint[] = [...streetFurniture(), ...parkedCars()]
 export const OBSTACLES: Footprint[] = [...BUILDINGS, ...PROPS]
 
 export const MARKERS: MarkerDef[] = [

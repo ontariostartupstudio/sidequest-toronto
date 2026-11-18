@@ -1,5 +1,6 @@
-// Lighting presets, taken from the pitch's style sample. Step 3 drives this from Toronto time; until then
-// it is dusk (the pitch default), and `?time=day|dusk|night` previews the others.
+// Lighting presets. Day is the default look (bright, sun shadows, like the reference game Bach picked);
+// dusk and night come from the pitch's style sample. Step 3 drives this from Toronto time; until then
+// `?time=day|dusk|night` previews them.
 
 export type TimeKey = 'day' | 'dusk' | 'night'
 
@@ -15,18 +16,27 @@ export type TimePreset = {
   skyline: number
   /** tint of the distant skyline silhouettes */
   haze: number
+  shadows: boolean
+  clouds: boolean
+  cloud: number
+  /** exposure for the filmic tone mapping */
+  exposure: number
 }
 
 export const PRESETS: Record<TimeKey, TimePreset> = {
   day: {
-    sky: 'linear-gradient(#a9c6de, #e6eef5 70%)',
-    fog: 0xdde7ef,
-    hemi: [0xdfeaf5, 0x8a8f99, 1.05],
-    sun: [0xfff3df, 1.15, [-40, 60, 30]],
-    windows: 0.05,
-    lamps: 0.15,
+    sky: 'linear-gradient(#6fa6dc, #b9d6ef 55%, #e9f1f7)',
+    fog: 0xd2e2ef,
+    hemi: [0xdcecff, 0xb3a68f, 1.15],
+    sun: [0xfff0d8, 2.7, [-38, 62, 26]],
+    windows: 0.03,
+    lamps: 0.1,
     skyline: 0,
-    haze: 0xb7c3d0,
+    haze: 0xa7b9cc,
+    shadows: true,
+    clouds: true,
+    cloud: 0xffffff,
+    exposure: 1.0,
   },
   dusk: {
     sky: 'linear-gradient(#2c3a5e, #b98a8a 62%, #efc6a0)',
@@ -37,6 +47,10 @@ export const PRESETS: Record<TimeKey, TimePreset> = {
     lamps: 1,
     skyline: 0.35,
     haze: 0x8e8aa3,
+    shadows: true,
+    clouds: true,
+    cloud: 0xe6b8a8,
+    exposure: 1.1,
   },
   night: {
     sky: 'linear-gradient(#070c18, #18253f 70%, #263a5c)',
@@ -47,13 +61,17 @@ export const PRESETS: Record<TimeKey, TimePreset> = {
     lamps: 1.6,
     skyline: 1,
     haze: 0x2a3550,
+    shadows: false,
+    clouds: false,
+    cloud: 0x3a4660,
+    exposure: 1.2,
   },
 }
 
 function initial(): TimeKey {
-  if (typeof location === 'undefined') return 'dusk'
+  if (typeof location === 'undefined') return 'day'
   const m = /[?&]time=(day|dusk|night)\b/.exec(location.search)
-  return (m?.[1] as TimeKey) ?? 'dusk'
+  return (m?.[1] as TimeKey) ?? 'day'
 }
 
 export const TIME: TimeKey = initial()

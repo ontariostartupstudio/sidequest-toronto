@@ -153,3 +153,34 @@ function mergeAlongSharedEdge(a: number[], b: number[]): number[] | null {
   }
   return null
 }
+
+/** Ring grown outward by d metres (mitred corners, miter length capped at 3·d). */
+export function offsetRing(r: Ring, d: number): Ring {
+  const n = r.length
+  const normals: Pt[] = []
+  for (let i = 0; i < n; i++) {
+    const a = r[i]
+    const b = r[(i + 1) % n]
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+    let nx = (b[1] - a[1]) / len
+    let nz = -(b[0] - a[0]) / len
+    if (pointInRing((a[0] + b[0]) / 2 + nx * 0.05, (a[1] + b[1]) / 2 + nz * 0.05, r)) {
+      nx = -nx
+      nz = -nz
+    }
+    normals.push([nx, nz])
+  }
+  return r.map((p, i) => {
+    const n0 = normals[(i + n - 1) % n]
+    const n1 = normals[i]
+    let mx = n0[0] + n1[0]
+    let mz = n0[1] + n1[1]
+    const ml = Math.hypot(mx, mz)
+    if (ml < 1e-6) return [p[0] + n1[0] * d, p[1] + n1[1] * d]
+    mx /= ml
+    mz /= ml
+    const cos = mx * n1[0] + mz * n1[1]
+    const k = Math.min(3, 1 / Math.max(cos, 1e-3)) * d
+    return [p[0] + mx * k, p[1] + mz * k]
+  })
+}

@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { MARKERS } from './level'
 import { markerScreen } from './Markers'
 import { cam, feedback, perf, player } from './runtime'
-import { ui } from './store'
+import { GRAPHICS, ui } from './store'
 
 const MAX_DOTS = 80
 
@@ -87,7 +87,7 @@ export function TapFeedback() {
 export function AdaptiveDpr() {
   const setDpr = useThree((s) => s.setDpr)
   const st = useRef({ frames: 0, t0: performance.now(), good: 0, bad: 0, ceiling: Infinity, start: performance.now() })
-  const maxDpr = Math.min(window.devicePixelRatio || 1, 2)
+  const maxDpr = Math.min(window.devicePixelRatio || 1, GRAPHICS === 'high' ? 2 : 1.25)
   const minDpr = Math.min(0.6, maxDpr)
   useEffect(() => {
     perf.dpr = maxDpr
