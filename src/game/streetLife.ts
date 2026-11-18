@@ -114,13 +114,16 @@ export function placeSigns(buildings: Footprint[], roads: Road[]): ShopSign[] {
   const streets = roads.filter((r) => r.w >= 7)
   type Hit = { name: string; cat: ShopCat; b: Footprint; i: number; s: number; d: number }
   const groups = new Map<string, Hit[]>()
+  const boxes = buildings.map((b) => bbox(b.poly))
   for (const shop of shopsInGame()) {
     const near = nearestRoad(shop.x, shop.z, streets)
     const tx = (near.q[0] - shop.x) / (near.d || 1)
     const tz = (near.q[1] - shop.z) / (near.d || 1)
     let best: Hit | null = null
-    for (const b of buildings) {
-      if (b.h < 3) continue
+    for (let bi = 0; bi < buildings.length; bi++) {
+      const b = buildings[bi]
+      const bb = boxes[bi]
+      if (b.h < 3 || shop.x < bb.minX - 14 || shop.x > bb.maxX + 14 || shop.z < bb.minZ - 14 || shop.z > bb.maxZ + 14) continue
       const r = b.poly
       for (let i = 0; i < r.length; i++) {
         const a = r[i]
@@ -210,7 +213,11 @@ export function placeFurniture(buildings: Footprint[], roads: Road[], signs: Sho
   const streets = roads.filter((r) => r.w >= 7)
   const out: Footprint[] = []
   const clearOfBuildings = (x: number, z: number, m: number) =>
-    buildings.every((b) => !pointInRing(x, z, b.poly) && distToRingEdges(x, z, b.poly) > m)
+    buildings.every((b) => {
+      const bb = boxOf(b.poly)
+      if (x < bb.minX - m || x > bb.maxX + m || z < bb.minZ - m || z > bb.maxZ + m) return true
+      return !pointInRing(x, z, b.poly) && distToRingEdges(x, z, b.poly) > m
+    })
   const onCarriageway = (x: number, z: number) => {
     const near = nearestRoad(x, z, streets)
     return near.d < near.road.w / 2 + 0.2
@@ -298,9 +305,20 @@ export function placeFurniture(buildings: Footprint[], roads: Road[], signs: Sho
 }
 
 /** True when two rings are at least `margin` apart (neither inside the other, no edges closer than that). */
+const boxCache = new WeakMap<Ring, ReturnType<typeof bbox>>()
+/** Bounding box of a ring, computed once per ring (placement tests the same footprints thousands of times). */
+function boxOf(r: Ring) {
+  let b = boxCache.get(r)
+  if (!b) {
+    b = bbox(r)
+    boxCache.set(r, b)
+  }
+  return b
+}
+
 function ringsApart(p: Ring, q: Ring, margin: number) {
-  const bp = bbox(p)
-  const bq = bbox(q)
+  const bp = boxOf(p)
+  const bq = boxOf(q)
   if (bp.minX > bq.maxX + margin || bq.minX > bp.maxX + margin || bp.minZ > bq.maxZ + margin || bq.minZ > bp.maxZ + margin) return true
   if (p.some(([x, z]) => pointInRing(x, z, q)) || q.some(([x, z]) => pointInRing(x, z, p))) return false
   for (let i = 0; i < p.length; i++)
@@ -327,6 +345,7 @@ export function placeLaneStructures(
   let seed = 41
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
   const near = buildings.map((b) => ({ poly: b.poly }))
+  const roadBoxes = roads.map((r) => ({ r, b: bbox(r.line) }))
   const clear = (ring: Ring, lane: Road, laneGap: number, margin: number) => {
     if (!ring.every(([x, z]) => inCore(x, z))) return false
     if (!near.every((b) => ringsApart(ring, b.poly, margin))) return false
@@ -337,15 +356,17 @@ export function placeLaneStructures(
       const q = ring[(i + 1) % ring.length]
       return [p, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] as Pt]
     })
-    return roads.every((r) => {
+    const rb = bbox(ring)
+    return roadBoxes.every(({ r, b }) => {
       const need = r === lane ? r.w / 2 + laneGap : r.w / 2 + (r.w >= 7 ? 4.5 : 1.2)
+      if (rb.minX > b.maxX + need || rb.maxX < b.minX - need || rb.minZ > b.maxZ + need || rb.maxZ < b.minZ - need) return true
       return probes.every(([x, z]) => r.line.every((_, i) => i === 0 || distSqPointSeg(x, z, r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]) >= need * need))
     })
   }
   const push = (k: 'garage' | 'fence', x: number, z: number, heading: number, ring: Ring) =>
     out.push({ id: `${k}${out.length}`, poly: ring, h: SIZE[k].h, kind: 'prop', prop: k, heading, x, z, solid: true, tint: Math.floor(rnd() * 6) })
   for (const lane of roads) {
-    if (lane.kind !== 'service') continue
+    if (lane.kind !== 'service' || !lane.line.some(([x, z]) => inCore(x, z))) continue
     // the lane resampled every 0.5 m, with its direction
     const pts: { p: Pt; t: Pt }[] = []
     for (let i = 1; i < lane.line.length; i++) {

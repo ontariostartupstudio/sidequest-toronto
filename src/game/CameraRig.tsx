@@ -7,14 +7,14 @@ import * as THREE from 'three'
 import { RUN } from './constants'
 import { cam, input, perf, player } from './runtime'
 import { settings, ui } from './store'
-import { occluders } from './World'
+import { buildingAt, buildingFade } from './World'
 
 export const ZOOM_NEAR = 5.5
 export const ZOOM_FAR = 90
 const LOOK_RAD_PER_PX = 0.0065
 const FADED = 0.16
 const FADE_HOLD_MS = 600
-const fadedNow = new Set<object>()
+const fadedNow = new Set<number>()
 const EASE_BACK_AFTER_MS = 2000
 
 import { camQuery as query } from './camQuery'
@@ -133,47 +133,44 @@ export function CameraRig() {
     // ---- fade buildings between the camera and the player ----
     // A building fades when a sight line to the player touches it and stays faded until the line has been clear
     // for FADE_HOLD_MS; without the hold, a wall right beside the sidewalk flickers as the camera moves.
+    const F = buildingFade
     const wasFaded = fadedNow
     wasFaded.clear()
-    for (const o of occluders) {
-      if (o.target < 1) wasFaded.add(o)
-      o.target = now < o.holdUntil ? FADED : 1
+    for (let i = 0; i < F.n; i++) {
+      if (F.target[i] < 1) wasFaded.add(i)
+      F.target[i] = now < F.hold[i] ? FADED : 1
     }
     const pts = [
       new THREE.Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z),
       new THREE.Vector3(player.pos.x, player.pos.y - 0.6, player.pos.z),
       look,
     ]
-    const meshes = occluders.map((o) => o.mesh)
     for (const p of pts) {
       const to = p.clone().sub(pc.position)
       const len = to.length()
       ray.set(pc.position, to.normalize())
       ray.far = Math.max(0, len - 0.2)
-      for (const h of ray.intersectObjects(meshes, false)) {
-        const o = occluders.find((q) => q.mesh === h.object)
-        if (o) {
-          o.target = FADED
-          o.holdUntil = now + FADE_HOLD_MS
+      for (const h of ray.intersectObjects(F.meshes, false)) {
+        const b = buildingAt(h)
+        if (b >= 0) {
+          F.target[b] = FADED
+          F.hold[b] = now + FADE_HOLD_MS
         }
       }
     }
-    for (const o of occluders) if (o.target < 1 && !wasFaded.has(o)) perf.fadeStarts++
+    for (let i = 0; i < F.n; i++) if (F.target[i] < 1 && !wasFaded.has(i)) perf.fadeStarts++
+    // the batched building material reads each building's fade from one texel of F.tex
     const fk = 1 - Math.exp(-dt * (reduce ? 40 : 10))
-    for (const o of occluders) {
-      if (Math.abs(o.fade - o.target) < 0.002) continue
-      o.fade += (o.target - o.fade) * fk
-      if (Math.abs(o.fade - o.target) < 0.01) o.fade = o.target
-      const transparent = o.fade < 0.999
-      for (const m of o.mats) {
-        if (m.transparent !== transparent) {
-          m.transparent = transparent
-          m.needsUpdate = true
-        }
-        m.opacity = o.fade
-        m.depthWrite = !transparent
-      }
+    const texel = F.tex?.image.data as Uint8Array | undefined
+    let changed = false
+    for (let i = 0; i < F.n; i++) {
+      if (Math.abs(F.fade[i] - F.target[i]) < 0.002) continue
+      F.fade[i] += (F.target[i] - F.fade[i]) * fk
+      if (Math.abs(F.fade[i] - F.target[i]) < 0.01) F.fade[i] = F.target[i]
+      if (texel) texel[i * 4] = Math.round(F.fade[i] * 255)
+      changed = true
     }
+    if (changed && F.tex) F.tex.needsUpdate = true
   }, -1)
 
   return null

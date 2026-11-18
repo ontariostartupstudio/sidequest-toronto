@@ -153,8 +153,10 @@ declare global {
 
 /** Read-only hooks for the Playwright smoke test and the performance overlay. */
 export function TestHooks() {
-  const { camera, size, gl } = useThree()
+  const { camera, size, gl, scene } = useThree()
   useEffect(() => {
+    // dev builds only: the scene graph, for poking at in the console
+    if (import.meta.env.DEV) (window as unknown as { __scene: THREE.Scene }).__scene = scene
     window.__sq = {
       state: () => ({
         ready: ui.get().ready,
@@ -180,6 +182,6 @@ export function TestHooks() {
         return p && r ? { x: p.x + r.left, y: p.y + r.top } : null
       },
     }
-  }, [camera, size, gl])
+  }, [camera, size, gl, scene])
   return null
 }

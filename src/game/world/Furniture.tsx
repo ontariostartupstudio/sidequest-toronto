@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FURNITURE, type Footprint } from '../level'
 import type { FurnitureKind } from '../streetLife'
 import { GRAPHICS } from '../store'
+import { useDistanceCull } from './cull'
 
 // ---------- model building: every model faces +x, sits on y = 0 ----------
 type Part = THREE.BufferGeometry
@@ -236,6 +237,7 @@ function Kind({ kind, items }: { kind: FurnitureKind; items: Footprint[] }) {
       m.computeBoundingSphere()
     }
   }, [items])
+  useDistanceCull(() => [solid.current, glass.current], [items])
   const shadow = GRAPHICS === 'high' && TALL.includes(kind)
   return (
     <group>
@@ -245,7 +247,7 @@ function Kind({ kind, items }: { kind: FurnitureKind; items: Footprint[] }) {
   )
 }
 
-const TILE = 64
+const TILE = 128
 
 export function Furniture() {
   const groups = useMemo(() => {

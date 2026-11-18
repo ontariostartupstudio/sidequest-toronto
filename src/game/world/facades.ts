@@ -27,8 +27,9 @@ export function paletteFor(kind: FacadeKind) {
   return kind === 'brick' ? BRICK : kind === 'stucco' ? STUCCO : kind === 'house' ? HOUSE : TOWER
 }
 
-const W = 256
-const H = 512
+export const FACADE_PX = [256, 512] as const
+const W = FACADE_PX[0]
+const H = FACADE_PX[1]
 
 function rng(seed: number) {
   let s = seed
@@ -54,7 +55,7 @@ function drawWindow(m: CanvasRenderingContext2D, x: number, y: number, w: number
   m.fillRect(x - 4, y + h + 3, w + 8, 3)
 }
 
-function facadeCanvas(kind: FacadeKind, wallHex: number, seed: number) {
+export function facadeCanvas(kind: FacadeKind, wallHex: number, seed: number) {
   const cv = document.createElement('canvas')
   cv.width = W
   cv.height = H
@@ -129,7 +130,7 @@ function facadeCanvas(kind: FacadeKind, wallHex: number, seed: number) {
   return cv
 }
 
-function emissiveCanvas(kind: FacadeKind) {
+export function emissiveCanvas(kind: FacadeKind) {
   const cv = document.createElement('canvas')
   cv.width = W
   cv.height = H

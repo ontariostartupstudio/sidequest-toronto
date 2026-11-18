@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Builds src/game/data/queen-west.json: the playable Queen St W block (Bathurst → Augusta) from open data.
+// Builds src/game/data/queen-west.json: the playable stretch of Queen St W (Bathurst → University, where Osgoode
+// station is) from open data.
 //
 //   Building footprints + heights: City of Toronto "3D Massing" (Open Government Licence – Toronto)
 //     https://open.toronto.ca/dataset/3d-massing/  → 3DMassingShapefile_2025_WGS84.zip (unzip anywhere)
@@ -21,11 +22,12 @@ if (!shpPath) {
 }
 
 // --- regions in the local frame ---
-const CORE = { minX: -40, maxX: 400, minZ: -78, maxZ: 66 } // playable: physics, nav, fading
-const CONTEXT = { minX: -230, maxX: 600, minZ: -240, maxZ: 230 } // drawn around the block, no physics
+const CORE = { minX: -40, maxX: 1500, minZ: -78, maxZ: 66 } // playable: physics, nav, fading
+const CONTEXT = { minX: -230, maxX: 1700, minZ: -240, maxZ: 230 } // drawn around the block, no physics
+const CENTRE = [(CORE.minX + CORE.maxX) / 2, 0] // skyline distances are measured from here
 const SKYLINE_R = 3200 // tall buildings this far out become the skyline
 const SKYLINE_MIN_H = 35
-const OSM_BBOX = [43.6405, -79.4135, 43.6555, -79.3905] // s, w, n, e
+const OSM_BBOX = [43.6405, -79.4135, 43.6565, -79.38] // s, w, n, e
 
 // --- OpenStreetMap ---
 async function overpass(query) {
@@ -141,7 +143,7 @@ for (;;) {
   if (done) break
   const p = value.properties
   const [cx, cz] = local(p.LONGITUDE, p.LATITUDE)
-  const d = Math.hypot(cx - 180, cz)
+  const d = Math.hypot(cx - CENTRE[0], cz - CENTRE[1])
   const h = +(p.AVG_HEIGHT || 0).toFixed(1)
   if (h < 2) continue
   const inCore = inRegion(CORE, cx, cz)
@@ -176,7 +178,10 @@ for (const w of ways) {
   if (!WIDTH[kind] || w.tags.service === 'parking_aisle' || w.tags.area === 'yes') continue
   const line = w.geometry.map((q) => local(q.lon, q.lat))
   if (!line.some(([x, z]) => inRegion(CONTEXT, x, z, 20))) continue
-  roads.push({ kind, name: w.tags.name ?? null, w: WIDTH[kind], line })
+  // wide avenues (University, Spadina) are wider than their class: use the lane count when OSM has it
+  const lanes = +(w.tags.lanes ?? 0)
+  const wid = lanes ? Math.max(WIDTH[kind], lanes * 3.2 + 1) : WIDTH[kind]
+  roads.push({ kind, name: w.tags.name ?? null, w: +wid.toFixed(1), line })
 }
 const tracks = []
 for (const w of ways) {
@@ -203,6 +208,7 @@ const out = {
   },
   core: CORE,
   context: CONTEXT,
+  centre: CENTRE,
   buildings,
   contextBuildings: context,
   skyline,

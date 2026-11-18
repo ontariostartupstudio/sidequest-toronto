@@ -4,13 +4,14 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { type Pt } from '../geom'
-import { DATA } from '../level'
+import { CENTRE, DATA, HALF_LENGTH } from '../level'
 import { TOD } from '../timeOfDay'
 
 // ---------- skyline + CN Tower: true angular size from the block, pulled in so they sit inside the camera range ----------
-const SKY_C: Pt = [180, 0]
-const SHELL_IN = 560
-const SHELL_OUT = 690
+const SKY_C: Pt = CENTRE
+/** the shell the far towers are pulled into: beyond both ends of the playable stretch and its surroundings */
+const SHELL_IN = HALF_LENGTH + 380
+const SHELL_OUT = SHELL_IN + 130
 const SKY_MAX_D = 3300
 
 /** Where a far-away point is drawn, and how much it is scaled, so it looks the same size from the block. */

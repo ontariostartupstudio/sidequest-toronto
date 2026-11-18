@@ -6,10 +6,11 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { type Pt } from '../geom'
-import { PROPS, ROADS, SPAWN, type Footprint } from '../level'
+import { BOUNDS, PROPS, ROADS, SPAWN, type Footprint } from '../level'
 import { nav } from '../runtime'
 import { GRAPHICS, settings } from '../store'
 import { TOD } from '../timeOfDay'
+import { useDistanceCull } from './cull'
 import { hash } from './registry'
 
 const centre = (p: Footprint): Pt => {
@@ -56,8 +57,7 @@ function useInstances(ref: React.RefObject<THREE.InstancedMesh | null>, set: (m:
 const POLE = new THREE.MeshStandardMaterial({ color: 0x3a4352, roughness: 0.6, metalness: 0.3 })
 const BULB = new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xffd58a, emissiveIntensity: TOD.lamps })
 
-function Lamps() {
-  const lamps = useMemo(() => PROPS.filter((p) => p.prop === 'lamp'), [])
+function Lamps({ items: lamps }: { items: Footprint[] }) {
   const pole = useRef<THREE.InstancedMesh>(null)
   const arm = useRef<THREE.InstancedMesh>(null)
   const head = useRef<THREE.InstancedMesh>(null)
@@ -78,6 +78,7 @@ function Lamps() {
     })
   useInstances(arm, (m, o) => place(m, o, 0.6, 5.35), [lamps])
   useInstances(head, (m, o) => place(m, o, 1.15, 5.22), [lamps])
+  useDistanceCull(() => [pole.current, arm.current, head.current], [lamps])
   return (
     <group>
       <instancedMesh ref={pole} args={[undefined, POLE, lamps.length]} castShadow>
@@ -121,9 +122,10 @@ function canopyGeometry() {
   return g
 }
 
-function Trees() {
-  const trees = useMemo(() => PROPS.filter((p) => p.prop === 'tree'), [])
-  const canopy = useMemo(canopyGeometry, [])
+let canopy: THREE.BufferGeometry | null = null
+
+function Trees({ items: trees }: { items: Footprint[] }) {
+  canopy ??= canopyGeometry()
   const trunk = useRef<THREE.InstancedMesh>(null)
   const crown = useRef<THREE.InstancedMesh>(null)
   useInstances(trunk, (m, o) => trees.forEach((p, i) => {
@@ -142,6 +144,7 @@ function Trees() {
     m.setMatrixAt(i, o.matrix)
     m.setColorAt(i, c.setHex(LEAF_TONES[Math.floor(hash(p.id + 'c') * LEAF_TONES.length)]))
   }), [trees])
+  useDistanceCull(() => [trunk.current, crown.current], [trees])
   return (
     <group>
       <instancedMesh ref={trunk} args={[undefined, BARK, trees.length]} castShadow>
@@ -183,7 +186,7 @@ function wheelsGeometry() {
   const parts: THREE.BufferGeometry[] = []
   for (const x of [-1.35, 1.35])
     for (const z of [-0.82, 0.82]) {
-      const w = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 12)
+      const w = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 8)
       w.rotateX(Math.PI / 2)
       w.translate(x, 0.34, z)
       parts.push(w)
@@ -191,9 +194,10 @@ function wheelsGeometry() {
   return mergeGeometries(parts)!
 }
 
-function Cars() {
-  const cars = useMemo(() => PROPS.filter((p) => p.prop === 'car'), [])
-  const geos = useMemo(() => ({ body: carBodyGeometry(), cabin: cabinGeometry(), wheels: wheelsGeometry() }), [])
+let carGeos: { body: THREE.BufferGeometry; cabin: THREE.BufferGeometry; wheels: THREE.BufferGeometry } | null = null
+
+function Cars({ items: cars }: { items: Footprint[] }) {
+  const geos = (carGeos ??= { body: carBodyGeometry(), cabin: cabinGeometry(), wheels: wheelsGeometry() })
   const body = useRef<THREE.InstancedMesh>(null)
   const cabin = useRef<THREE.InstancedMesh>(null)
   const wheels = useRef<THREE.InstancedMesh>(null)
@@ -209,6 +213,7 @@ function Cars() {
   useInstances(body, (m, o, c) => place(m, o, c), [cars])
   useInstances(cabin, (m, o) => place(m, o), [cars])
   useInstances(wheels, (m, o) => place(m, o), [cars])
+  useDistanceCull(() => [body.current, cabin.current, wheels.current], [cars])
   return (
     <group>
       <instancedMesh ref={body} args={[geos.body, CAR_BODY, cars.length]} castShadow receiveShadow />
@@ -230,7 +235,7 @@ function walkers(count: number): Walker[] {
   const out: Walker[] = []
   let seed = 31
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-  for (let tries = 0; tries < 400 && out.length < count; tries++) {
+  for (let tries = 0; tries < count * 25 && out.length < count; tries++) {
     const r = MAIN[Math.floor(rnd() * MAIN.length)]
     const i = 1 + Math.floor(rnd() * (r.line.length - 1))
     const [ax, az] = r.line[i - 1]
@@ -259,7 +264,8 @@ function walkers(count: number): Walker[] {
 }
 
 function People() {
-  const list = useMemo(() => walkers(16), [])
+  // about as busy as the first block was (16 people on 440 m), whatever the length of the playable street
+  const list = useMemo(() => walkers(Math.round((16 * (BOUNDS.maxX - BOUNDS.minX)) / 440)), [])
   const legs = useRef<THREE.InstancedMesh>(null)
   const torso = useRef<THREE.InstancedMesh>(null)
   const head = useRef<THREE.InstancedMesh>(null)
@@ -318,12 +324,31 @@ function People() {
   )
 }
 
+/** Props of one kind, grouped by 128 m map tile, so whole tiles can be culled in the fog. */
+function byTile(kind: Footprint['prop']) {
+  const m = new Map<string, Footprint[]>()
+  for (const p of PROPS) {
+    if (p.prop !== kind) continue
+    const [x, z] = centre(p)
+    const k = `${Math.floor(x / 128)}:${Math.floor(z / 128)}`
+    m.set(k, [...(m.get(k) ?? []), p])
+  }
+  return [...m.entries()]
+}
+
 export function Street() {
+  const tiles = useMemo(() => ({ lamps: byTile('lamp'), trees: byTile('tree'), cars: byTile('car') }), [])
   return (
     <group>
-      <Lamps />
-      <Trees />
-      <Cars />
+      {tiles.lamps.map(([k, items]) => (
+        <Lamps key={k} items={items} />
+      ))}
+      {tiles.trees.map(([k, items]) => (
+        <Trees key={k} items={items} />
+      ))}
+      {tiles.cars.map(([k, items]) => (
+        <Cars key={k} items={items} />
+      ))}
       {GRAPHICS === 'high' && <People />}
     </group>
   )

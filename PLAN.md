@@ -63,7 +63,10 @@ this stretch, so benches come with the transit shelters and the café patio tabl
 | 2a+ · Realistic look (Bach, after his phone test: "higher level of realistic, like the Hạ Long one" — game.thienban.vn) | Bright day by default with sun shadows that follow the player and filmic tone mapping; clouds. Facades with brick texture, white-framed windows, shopfronts with sign bands, cornices, gravel roofs; awnings on Queen/Bathurst frontages. Paved sidewalks to the building line, kerbs, textured asphalt, double-yellow centre and dashed lane lines, ladder crosswalks at every main-street intersection, grass yards. Leafy trees, parked cars (walk-around obstacles), people strolling the sidewalks. Settings → Graphics High/Low (Low: no shadows or people, resolution cap 1.25). Dusk/night kept as `?time=` previews. | **Built** — Bach then defined realism as real places (next row) |
 | 2a++ · Real places (Bach: "realism here mean having actual store, attraction, benches, etc.") | 91 of the block's 96 real shops signed on their own facade (plain lettering, lit at night). Graffiti Alley (Rush Lane east of Portland) painted with original murals floor to roof. City street furniture at its real positions: 9 bins, 3 shelters with benches, 51 bike rings, a bike-share dock, 5 hydrants, traffic-signal poles at each signalised corner, café patio tables at the 5 cafés. Solid pieces block the player and feed the nav grid; bike rings don't. Laneways and main-street frontages paved, not lawn. | **Built — waiting on Bach's check** |
 | 2b · Detail pass (Bach: "Yes, do 2b") | Bay-and-gable houses on the side streets: a steep painted gable per house, a canted two-storey bay, a porch, Victorian brick facades (5 terraces in the playable block on Wolseley, 35 around it); every other low building on a side street drawn as housing, not shops. Lam's Variety on the Queen & Bathurst north-east corner, signed on both street walls, with a fruit stand and an ice chest. 63 garages and about 490 m of board fence along the laneways (not in Graffiti Alley). A five-section streetcar waiting at the real westbound Bathurst stop; overhead wire above every track. Centre and lane lines now stop at intersections. | **Built — waiting on Bach's check** |
-| 2c · Real transit (Bach: "per commute, I want real life level methods. like trams, subway, bus, exact lines") | Was "streetcar ride on Queen". Now: real routes, stops and vehicles from the TTC's published GTFS timetable data (shapes, stops, trips), with no operator logos. In the block that means the 501 Queen and 511 Bathurst streetcars at their real stops; subway and bus lines reach beyond the block, so scope (ride between real stations vs. a bigger playable area) is Bach's call before building. | **Plan for Bach** |
+| 2c · Real transit (Bach: "per commute, I want real life level methods. like trams, subway, bus, exact lines"; then "Reach the subway") | Real routes, stops and vehicles from the TTC's published GTFS timetable data (City open data, monthly), with no operator logos. In the block per the Nov 2026 data: 501 Queen, 504 King (diverted onto Queen) and 511 Bathurst streetcars, night 301/304 cars and the 307 Bathurst bus. Nearest subway: Osgoode (Line 1) at Queen & University, 1.3 km east of spawn. | Split in three, below |
+| 2c-1 · Reach University Ave | Playable street extended east from Augusta to University Ave (Osgoode station): 440 m → 1.54 km, 320 playable + 670 surrounding buildings, 277 real shops signed, City street furniture re-imported, test marker 4 at Osgoode. To keep it fast: all buildings batched per map tile with one facade-atlas material (dithered per-building fades instead of per-building meshes); buildings, furniture, trees, lamps and cars culled per tile in the fog; placement and pathfinding made to scale (load-time placement 2 s → 0.45 s; a 1.2 km path plans in about 11 ms). | **Built — waiting on Bach's check** |
+| 2c-2 · Ride the real streetcars | GTFS-driven 501/504 cars running Queen on their real schedule, stopping at the real stops; board at a stop, ride (speed only, per controls spec 8), get off at University. | Next |
+| 2c-3 · Osgoode station | Entrances at their real positions, down to the platform, Line 1 trains on their real schedule. Where a ride goes beyond Osgoode is Bach's call. | After 2c-2 |
 
 ## Stack
 
@@ -167,6 +170,11 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   300 garage/fence instances every frame and cost 3 fps). Placement at load ≈ 275 ms on this Mac (was 146).
   Preview smoke limits raised (test 180 s, laneway walk 150 s, job 25 min): GitHub's runners render in software at
   1–2 fps and the laneway walk had reached 102 s of its 120 s. The gates themselves are in game time and unchanged.
+- Step 2c-1 (1.54 km street), same method, previous build (f9a5c03, 440 m) vs new: walking Queen at Low 17–22 → 14–21
+  fps with the same triangle count (≈ 104k) and fewer draw calls (131 → 92); the spawn view looking down the whole
+  street Low 15 → 11, High 11 → 8 (≈ 139k triangles: half a kilometre of Queen in view before the fog). Start-up
+  ≈ +1 s in software GL (bigger nav grid, placement, atlas). Pathfinding is weighted A* (h × 1.05) plus string
+  pulling: paths can be up to ~1 % longer than optimal and have a few more waypoints.
 - Known follow-up: per-frame vector allocations in the player/camera loop (GC hitches risk on low-end Android) —
   the edge-pill layout is done; player/camera still to do.
 
@@ -205,3 +213,8 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   fixed (camera could enter the streetcar; gables over notched footprints; per-candidate array copies), 2 left with
   reasons. Bach also asked for real transit ("trams, subway, bus, exact lines"): 2c re-scoped to TTC GTFS data,
   scope question open.
+- 2026-11-18 — Bach chose "Reach the subway": 2c split into 2c-1 (reach University Ave), 2c-2 (ride the real
+  streetcars), 2c-3 (Osgoode station). 2c-1 built: City massing re-imported out to University (road widths now from
+  OSM lane counts), buildings re-architected as tile batches with an atlas material and dithered fades, fog-distance
+  culling, faster placement and pathfinding, chain list extended for the new shops. Dev builds expose
+  `window.__scene`.

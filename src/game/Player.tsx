@@ -12,7 +12,7 @@ import { cam, feedback, input, nav, perf, physicsReady, player, PLAYER_HALF_HEIG
 import { MARKERS } from './level'
 import { markHintSeen, settings, ui } from './store'
 import { G_PLAYER, groups, RUN, WALK } from './constants'
-import { occluders, tapTargets } from './World'
+import { buildingAt, buildingFade, tapTargets } from './World'
 
 const ACCEL = 38 // m/s² — reaches full run in ~0.16 s, so the first frame after input already moves
 const DECEL = 30
@@ -107,8 +107,10 @@ export function Player() {
     ndc.set((x / size.width) * 2 - 1, -(y / size.height) * 2 + 1)
     ray.setFromCamera(ndc, camera)
     // tapping a building walks to the nearest reachable spot in front of it; faded buildings are see-through
-    const meshes = [...occluders.filter((o) => o.fade > 0.6).map((o) => o.mesh), ...tapTargets]
-    const hits = ray.intersectObjects(meshes, false)
+    const hits = ray.intersectObjects([...buildingFade.meshes, ...tapTargets], false).filter((h) => {
+      const b = buildingAt(h)
+      return b < 0 || buildingFade.fade[b] > 0.6
+    })
     let gx: number
     let gz: number
     if (hits.length) {

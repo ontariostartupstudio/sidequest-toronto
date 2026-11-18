@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { distToRingEdges, pointInRing } from './geom'
+import { bbox, distToRingEdges, pointInRing } from './geom'
 import { BUILDINGS, FURNITURE, HOUSES, PROPS, ROADS, SIGNS } from './level'
 import { nearestRoad, STREET_LIFE } from './streetLife'
 
@@ -65,10 +65,15 @@ describe('step 2b: houses, lanes, streetcar', () => {
   it('keeps garages and fences off every lane and street, clear of buildings', () => {
     const lane = FURNITURE.filter((f) => f.prop === 'garage' || f.prop === 'fence')
     expect(lane.filter((f) => f.prop === 'garage').length).toBeGreaterThan(20)
+    const boxes = ROADS.map((r) => ({ r, b: bbox(r.line) }))
+    const blds = BUILDINGS.map((b) => ({ b, box: bbox(b.poly) }))
     for (const f of lane)
       for (const [x, z] of f.poly) {
-        for (const b of BUILDINGS) expect(pointInRing(x, z, b.poly), `${f.id} corner inside ${b.id}`).toBe(false)
-        for (const r of ROADS) {
+        for (const { b, box } of blds)
+          if (x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ)
+            expect(pointInRing(x, z, b.poly), `${f.id} corner inside ${b.id}`).toBe(false)
+        for (const { r, b } of boxes) {
+          if (x < b.minX - r.w || x > b.maxX + r.w || z < b.minZ - r.w || z > b.maxZ + r.w) continue
           const near = nearestRoad(x, z, [r])
           expect(near.d, `${f.id} on ${r.name ?? 'a lane'}`).toBeGreaterThan(r.w / 2)
         }

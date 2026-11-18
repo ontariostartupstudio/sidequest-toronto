@@ -10,6 +10,11 @@ import { Hud } from './hud/Hud'
 import { TOD } from './game/timeOfDay'
 import { Clouds, SkyLights } from './game/Sky'
 import { GRAPHICS } from './game/store'
+import { HALF_LENGTH } from './game/level'
+import { FOG_FAR } from './game/world/cull'
+
+/** Far enough to see the skyline shell from either end of the playable stretch. */
+const CAMERA_FAR = Math.ceil(HALF_LENGTH * 2 + 600)
 
 const PhysicsLayer = lazy(() => import('./game/PhysicsLayer'))
 
@@ -35,8 +40,8 @@ export function App() {
           shadows={TOD.shadows && GRAPHICS === 'high'}
           dpr={1}
           gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: TOD.exposure }}
-          camera={{ fov: 50, near: 0.3, far: 800, position: startPos }}
-          scene={{ fog: new THREE.Fog(TOD.fog, 120, 520) }}
+          camera={{ fov: 50, near: 0.3, far: CAMERA_FAR, position: startPos }}
+          scene={{ fog: new THREE.Fog(TOD.fog, 120, FOG_FAR) }}
         >
           <SkyLights />
           <Clouds />

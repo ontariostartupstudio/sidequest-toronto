@@ -4,7 +4,7 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { bbox, distSqPointSeg, triangulate, type Pt } from '../geom'
-import { DATA, ROADS, type Road } from '../level'
+import { CENTRE, DATA, HALF_LENGTH, ROADS, type Road } from '../level'
 import { GRAPHICS } from '../store'
 import { tiledTexture } from './facades'
 
@@ -119,6 +119,8 @@ function dashes(out: Buf, line: Pt[], width: number, y: number, dash: number, pe
 }
 
 const MAIN = ROADS.filter((r) => r.kind === 'secondary')
+/** the lawn under everything reaches past the skyline shell */
+const LAWN = Math.ceil((HALF_LENGTH + 700) * 2)
 
 /** Whether a point is within `pad(r)` metres of any of `roads` (bounding boxes first, then the segments). */
 function nearAny(roads: Road[], pad: (r: Road) => number) {
@@ -161,7 +163,23 @@ function runs(line: Pt[], keep: (p: Pt) => boolean): Pt[][] {
     }
   }
   if (cur.length > 1) runs.push(cur)
-  return runs
+  return runs.map(straighten)
+}
+
+/** Drop the resampled points that lie on a straight stretch (keeps the ribbons' triangle count down). */
+function straighten(line: Pt[]): Pt[] {
+  if (line.length < 3) return line
+  const out: Pt[] = [line[0]]
+  for (let i = 1; i < line.length - 1; i++) {
+    const a = out[out.length - 1]
+    const b = line[i]
+    const c = line[i + 1]
+    const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    const ac = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1
+    if (Math.abs(cross) / ac > 0.05) out.push(b)
+  }
+  out.push(line[line.length - 1])
+  return out
 }
 
 function segIntersect(a: Pt, b: Pt, c: Pt, d: Pt): Pt | null {
@@ -300,17 +318,18 @@ export function Ground() {
   }, [])
   const grassMat = useMemo(() => {
     const t = textures().grass
-    t.repeat.set(2400 / 6, 2400 / 6)
-    return new THREE.MeshStandardMaterial({ map: t, roughness: 1 })
+    t.repeat.set(LAWN / 6, LAWN / 6)
+    // pushed back in depth as well as down: paving 1 cm above it must always win
+    return new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 })
   }, [])
   return (
     <group>
-      {/* the lawn sits a few cm below the paved layers: one 2.4 km quad has too little depth precision to lose to
-          a sidewalk 1 cm above it, so at low camera angles it used to show through as grass strips */}
+      {/* the lawn sits below the paved layers, in small triangles and pushed back in depth: one huge quad has too
+          little depth precision to lose to a sidewalk 1 cm above it, and showed through as grass strips */}
       {/* drawn after everything else opaque, so the depth test throws away the lawn wherever paving, roads or
           buildings already cover it instead of shading it and then painting over it */}
-      <mesh rotation-x={-Math.PI / 2} position={[180, -0.04, 0]} material={grassMat} receiveShadow renderOrder={1}>
-        <planeGeometry args={[2400, 2400]} />
+      <mesh rotation-x={-Math.PI / 2} position={[CENTRE[0], -0.04, CENTRE[1]]} material={grassMat} receiveShadow renderOrder={1}>
+        <planeGeometry args={[LAWN, LAWN, 48, 48]} />
       </mesh>
       {meshes.map((m, i) => (
         <mesh key={i} geometry={m.geo} material={m.mat} receiveShadow />

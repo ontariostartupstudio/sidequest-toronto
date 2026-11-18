@@ -101,7 +101,13 @@ const SKIP_SHOP = new Set(['cannabis', 'headshop', 'magic_mushrooms', 'e-cigaret
 const SKIP_NAME = /sex|cabaret/i
 const AMENITY_SIGNS = new Set(['restaurant', 'cafe', 'fast_food', 'bar', 'pub', 'ice_cream', 'bank', 'pharmacy', 'food_court', 'events_venue', 'theatre', 'post_office', 'clinic', 'social_facility', 'community_centre', 'library'])
 // chains OSM doesn't tag with a brand
-const UNTAGGED_CHAINS = new Set(['CB2'])
+const UNTAGGED_CHAINS = new Set([
+  'CB2', 'Moscot', 'Paris Saint Germain', 'Knix', 'Club Med', 'Timbuk2', 'Icebreaker', 'Ollie Quinn', 'Reigning Champ',
+  'Umbra', 'Clearly', 'Planta Queen', 'Big Way Hot Pot', 'Cotti Coffee', 'Atomy', 'QB House', 'Penguin Pickup',
+  'Kinton Ramen', 'Getoutside Shoes',
+])
+// names that aren't a sign (placeholder text in the source data)
+const NOT_A_NAME = new Set(['te koop'])
 // typos in the source data
 const FIX = { 'The Paddock Traven': 'The Paddock Tavern' }
 
@@ -158,7 +164,7 @@ for (const el of osm.elements) {
     continue
   }
   const isShop = !!t.shop || !!t.craft || t.leisure === 'fitness_centre' || AMENITY_SIGNS.has(t.amenity)
-  if (!isShop || SKIP_SHOP.has(t.shop) || !t.name || SKIP_NAME.test(t.name)) continue
+  if (!isShop || SKIP_SHOP.has(t.shop) || !t.name || SKIP_NAME.test(t.name) || NOT_A_NAME.has(t.name)) continue
   let name = FIX[t.name] ?? t.name
   if (t.shop === 'vacant') name = 'For Lease'
   else if (t.brand || t['brand:wikidata'] || UNTAGGED_CHAINS.has(t.name)) {

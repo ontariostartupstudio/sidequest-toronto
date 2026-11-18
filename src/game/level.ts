@@ -3,7 +3,7 @@
 // The same footprints feed the physics colliders and the nav grid, so they can never disagree.
 
 import raw from './data/queen-west.json'
-import { distSqPointSeg, distToRingEdges, pointInRing, type Pt, type Ring } from './geom'
+import { bbox, distSqPointSeg, distToRingEdges, pointInRing, type Pt, type Ring } from './geom'
 import { houseFor } from './houses'
 import { placeFurniture, placeLaneStructures, placeSigns, rect, type FurnitureKind } from './streetLife'
 
@@ -44,11 +44,16 @@ type BlockData = {
   tracks: Pt[][]
   parks: { name: string | null; poly: Ring }[]
   landmarks: { cnTower: Pt }
+  /** middle of the playable stretch (skyline and sky are laid out around it) */
+  centre: Pt
 }
 
 export const DATA = raw as unknown as BlockData
 export const BOUNDS: Region = DATA.core
 export const ROADS = DATA.roads
+export const CENTRE: Pt = DATA.centre
+/** Half the playable stretch's length: anything meant to stay beyond it (skyline, clouds) starts further out. */
+export const HALF_LENGTH = (BOUNDS.maxX - BOUNDS.minX) / 2
 
 export type MarkerKind = 'city' | 'nb' | 'sp'
 
@@ -98,8 +103,13 @@ const nearRoad = (x: number, z: number, self: Road, margin: number) =>
       !(self.name && r.name === self.name) &&
       r.line.some((_, i) => i > 0 && segDist(x, z, r.line[i - 1], r.line[i]) < r.w / 2 + margin),
   )
+const BUILDING_BOXES = BUILDINGS.map((b) => bbox(b.poly))
 const clearOfBuildings = (x: number, z: number, margin: number) =>
-  BUILDINGS.every((b) => !pointInRing(x, z, b.poly) && distToRingEdges(x, z, b.poly) > margin)
+  BUILDINGS.every((b, i) => {
+    const bb = BUILDING_BOXES[i]
+    if (x < bb.minX - margin || x > bb.maxX + margin || z < bb.minZ - margin || z > bb.maxZ + margin) return true
+    return !pointInRing(x, z, b.poly) && distToRingEdges(x, z, b.poly) > margin
+  })
 const inCore = (x: number, z: number) => x > BOUNDS.minX + 2 && x < BOUNDS.maxX - 2 && z > BOUNDS.minZ + 2 && z < BOUNDS.maxZ - 2
 
 /** Real shop signs and street furniture (see streetLife.ts). */
@@ -265,5 +275,14 @@ export const MARKERS: MarkerDef[] = [
     desc: "The north-east corner, outside Lam's Variety. Try the map view on the way: it's a long walk.",
     x: 10,
     z: -8,
+  },
+  {
+    id: 'osgoode',
+    kind: 'city',
+    glyph: '4',
+    title: 'Test marker · Osgoode station, 1.3 km',
+    desc: 'Queen & University, where Line 1 runs underneath. The streetcar ride and the station come next; for now, walk it.',
+    x: 1430,
+    z: 14,
   },
 ]

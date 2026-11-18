@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { CENTRE, HALF_LENGTH } from './level'
 import { player } from './runtime'
 import { GRAPHICS } from './store'
 import { TOD } from './timeOfDay'
@@ -62,8 +63,8 @@ export function Clouds() {
     const out: { p: [number, number, number]; s: [number, number, number] }[] = []
     for (let c = 0; c < 14; c++) {
       const ang = rnd() * Math.PI * 2
-      const r = 220 + rnd() * 330
-      const cx = 180 + Math.cos(ang) * r
+      const r = HALF_LENGTH * 0.4 + rnd() * (HALF_LENGTH + 330)
+      const cx = CENTRE[0] + Math.cos(ang) * r
       const cz = Math.sin(ang) * r
       const cy = 110 + rnd() * 70
       const n = 4 + Math.floor(rnd() * 4)

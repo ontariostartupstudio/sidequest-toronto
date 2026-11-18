@@ -17,6 +17,11 @@ export class NavGrid {
   readonly blocked: Uint8Array
   private readonly obstacles: Prepared[]
   private readonly inflate: number
+  private gScore = new Float32Array(0)
+  private came = new Int32Array(0)
+  private seen = new Uint32Array(0)
+  private done = new Uint32Array(0)
+  private epoch = 0
 
   constructor(bounds: Bounds, obstacles: Obstacle[], inflate: number, cell = 0.5) {
     this.cell = cell
@@ -140,14 +145,25 @@ export class NavGrid {
     if (this.lineClear(s, g)) return [g]
     const [sc, sr] = this.toCell(s)
     const [gc, gr] = this.toCell(g)
+    // search buffers are reused: a cell's entries only count if it was touched in this search (stamp === epoch),
+    // so a long walk doesn't pay for clearing three grid-sized arrays every time
     const N = this.cols * this.rows
-    const gScore = new Float32Array(N).fill(Infinity)
-    const came = new Int32Array(N).fill(-1)
-    const closed = new Uint8Array(N)
+    if (this.gScore.length !== N) {
+      this.gScore = new Float32Array(N)
+      this.came = new Int32Array(N)
+      this.seen = new Uint32Array(N)
+      this.done = new Uint32Array(N)
+      this.epoch = 0
+    }
+    const epoch = ++this.epoch
+    const { gScore, came, seen, done } = this
+    const G = (i: number) => (seen[i] === epoch ? gScore[i] : Infinity)
     const heap = new MinHeap()
     const si = sr * this.cols + sc
     const gi = gr * this.cols + gc
     gScore[si] = 0
+    came[si] = -1
+    seen[si] = epoch
     heap.push(si, octile(sc, sr, gc, gr))
     const D = [
       [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
@@ -160,8 +176,8 @@ export class NavGrid {
         found = true
         break
       }
-      if (closed[cur]) continue
-      closed[cur] = 1
+      if (done[cur] === epoch) continue
+      done[cur] = epoch
       const cc = cur % this.cols
       const cr = (cur - cc) / this.cols
       for (const [dc, dr, cost] of D) {
@@ -170,12 +186,16 @@ export class NavGrid {
         if (!this.walkable(nc, nr)) continue
         if (dc && dr && (!this.walkable(cc + dc, cr) || !this.walkable(cc, cr + dr))) continue
         const ni = nr * this.cols + nc
-        if (closed[ni]) continue
+        if (done[ni] === epoch) continue
         const t = gScore[cur] + cost
-        if (t < gScore[ni]) {
+        if (t < G(ni)) {
           gScore[ni] = t
           came[ni] = cur
-          heap.push(ni, t + octile(nc, nr, gc, gr))
+          seen[ni] = epoch
+          // heuristic weighted 5 % over 1: on a long open street plain A* expands a wide band of equally good cells
+          // (50 ms for a 1.2 km walk); this keeps it to a narrow one (about 10 ms), and the two straightening passes
+          // below remove the small zigzags it leaves
+          heap.push(ni, t + octile(nc, nr, gc, gr) * 1.05)
         }
       }
     }
@@ -187,18 +207,35 @@ export class NavGrid {
     }
     cells.reverse()
     cells[cells.length - 1] = g
-    // string pulling: from each anchor, go as far along the cell path as the straight line stays clear
+    // string pulling: from each anchor, go as far along the cell path as the straight line stays clear. Galloping
+    // (doubling the stride while the line is clear, halving it when it isn't) keeps a 1 km walk to a few dozen
+    // sight-line checks instead of one per cell; every accepted segment is still checked clear.
     const out: Vec2[] = []
     let anchor = s
     let i = 0
     while (i < cells.length) {
       let j = i
-      while (j + 1 < cells.length && this.lineClear(anchor, cells[j + 1])) j++
+      let step = 1
+      while (step >= 1) {
+        const k = Math.min(cells.length - 1, j + step)
+        if (k > j && this.lineClear(anchor, cells[k])) {
+          j = k
+          step *= 2
+        } else step = step === 1 ? 0 : step >> 1
+      }
       out.push(cells[j])
       anchor = cells[j]
       i = j + 1
     }
-    return out
+    // second pass: drop any waypoint the previous one can already see past
+    const straight: Vec2[] = []
+    let from = s
+    for (let k = 0; k < out.length; k++) {
+      if (k + 1 < out.length && this.lineClear(from, out[k + 1])) continue
+      straight.push(out[k])
+      from = out[k]
+    }
+    return straight
   }
 }
 
