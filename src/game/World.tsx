@@ -1,6 +1,7 @@
 // The block's visible world. Rendered immediately; physics colliders mount separately once Rapier loads.
 
 import { Buildings } from './world/Buildings'
+import { Furniture } from './world/Furniture'
 import { Ground } from './world/Ground'
 import { Skyline } from './world/Skyline'
 import { Street } from './world/Street'
@@ -13,6 +14,7 @@ export function WorldVisuals() {
       <Ground />
       <Buildings />
       <Street />
+      <Furniture />
       <Skyline />
     </group>
   )

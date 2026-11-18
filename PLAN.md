@@ -49,11 +49,20 @@ footprints and heights from the City of Toronto 3D Massing 2025 (mostly lidar he
 tracks and parks from OpenStreetMap. Local frame: origin at Queen & Bathurst, rotated 15.6° so Queen runs along x.
 Both sources are credited in Settings (ODbL and OGL-Toronto require it).
 
+**Street life** (`scripts/import-street-life.mjs` → `src/game/data/street-life.json`): the block's real shops,
+cafés and restaurants (OSM) and the City's street furniture where it actually stands: litter bins, transit
+shelters, post-and-ring bike stands, poster columns, newspaper boxes (City of Toronto Street furniture datasets,
+OGL-Toronto), plus bike-share docks, hydrants and traffic signals (OSM). Independent businesses keep their real name
+on the sign; chains get a plain description ("Pharmacy", "Grocery", "Coffee") and no name or logo; cannabis, vape,
+liquor and adult venues are left as unlabelled shopfronts; vacant units say "For Lease". The City lists no benches on
+this stretch, so benches come with the transit shelters and the café patio tables.
+
 | Sub-step | What | Status |
 |---|---|---|
 | 2a · Real block, base look | Real footprints and heights, real streets, laneways and rails, skyline + CN Tower. Physics = convex pieces of each footprint; nav grid rasterises the real polygons. | **Built** |
-| 2a+ · Realistic look (Bach, after his phone test: "higher level of realistic, like the Hạ Long one" — game.thienban.vn) | Bright day by default with sun shadows that follow the player and filmic tone mapping; clouds. Facades with brick texture, white-framed windows, shopfronts with sign bands, cornices, gravel roofs; awnings on Queen/Bathurst frontages. Paved sidewalks to the building line, kerbs, textured asphalt, double-yellow centre and dashed lane lines, ladder crosswalks at every main-street intersection, grass yards. Leafy trees, parked cars (walk-around obstacles), people strolling the sidewalks. Settings → Graphics High/Low (Low: no shadows or people, resolution cap 1.25). Dusk/night kept as `?time=` previews. | **Sample built — waiting on Bach's look check** |
-| 2b · Detail pass | Bay-and-gable house fronts on the residential side streets, Lam's Variety storefront at Queen & Bathurst, shop signs with made-up names (no real brands), garages and fences in the laneways, a parked streetcar | After the look check |
+| 2a+ · Realistic look (Bach, after his phone test: "higher level of realistic, like the Hạ Long one" — game.thienban.vn) | Bright day by default with sun shadows that follow the player and filmic tone mapping; clouds. Facades with brick texture, white-framed windows, shopfronts with sign bands, cornices, gravel roofs; awnings on Queen/Bathurst frontages. Paved sidewalks to the building line, kerbs, textured asphalt, double-yellow centre and dashed lane lines, ladder crosswalks at every main-street intersection, grass yards. Leafy trees, parked cars (walk-around obstacles), people strolling the sidewalks. Settings → Graphics High/Low (Low: no shadows or people, resolution cap 1.25). Dusk/night kept as `?time=` previews. | **Built** — Bach then defined realism as real places (next row) |
+| 2a++ · Real places (Bach: "realism here mean having actual store, attraction, benches, etc.") | 91 of the block's 96 real shops signed on their own facade (plain lettering, lit at night). Graffiti Alley (Rush Lane east of Portland) painted with original murals floor to roof. City street furniture at its real positions: 9 bins, 3 shelters with benches, 51 bike rings, a bike-share dock, 5 hydrants, traffic-signal poles at each signalised corner, café patio tables at the 5 cafés. Solid pieces block the player and feed the nav grid; bike rings don't. Laneways and main-street frontages paved, not lawn. | **Built — waiting on Bach's check** |
+| 2b · Detail pass | Bay-and-gable house fronts on the residential side streets, Lam's Variety storefront at Queen & Bathurst, garages and fences in the laneways, a parked streetcar | After Bach's check |
 | 2c · Streetcar ride | Board at a stop, auto-steers along the Queen tracks, player controls speed only (controls spec 8) | After 2b |
 
 ## Stack
@@ -125,7 +134,8 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 
 ## Guardrails
 
-- No real brand logos (TTC, PRESTO, chains). Real place names are fine.
+- No real brand logos (TTC, PRESTO, chains). Real place names are fine: independent shops keep their names, chains
+  are shown by what they sell.
 - English only.
 
 ## Known limits
@@ -135,6 +145,8 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 2. The preview smoke job is pinned to `ubuntu-24.04`: `ubuntu-latest` is 26.04, which Playwright 1.56 can't install
    browsers on. Unpin when Playwright is upgraded.
 3. CI fps is software-rendered (about 6 fps in GitHub Actions), so it is logged, not gated. Real fps comes from phones.
+4. Lam's Variety (Step 3) goes on the Queen & Bathurst north-east corner, which today carries the real shop there
+   ("Convenience Canada"). Step 3 replaces that one sign with the mission's store.
 
 ## Measured so far (local, headless Chromium, software GL)
 
@@ -145,6 +157,10 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - Step 2a (real block): Rush Lane walk 8.8 s of game time (iPhone Simulator and Playwright). Scene ≈ 34k triangles,
   ~100 draw calls. Headless software-GL fps 40–47 locally, 2–6 on GitHub's runners (no GPU; logged, not gated).
   Real-phone fps still to measure (Settings → Performance) — it decides whether 2b needs a lighter context ring.
+- Step 2a++ (real places): headless software-GL fps on a walk down Queen ≈ 14–17 vs 16–19 for the previous build
+  (same machine, same run); +22 draw calls (sign and mural layers on the buildings that have them), ≈ 99k triangles.
+  The first try was 17 % slower: a second paving layer under the sidewalk cost fill rate, so main-street sidewalks
+  were widened instead.
 - Known follow-up: per-frame vector allocations in the player/camera loop (GC hitches risk on low-end Android) —
   the edge-pill layout is done; player/camera still to do.
 
@@ -173,3 +189,8 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   steady); building fades now hold 0.6 s. Look: rebuilt as a bright realistic-stylised day scene (see 2a+).
   Headless software-GL fps dropped (~27 vs ~47) with shadows and street life; added Graphics High/Low.
   Real-phone fps still to measure.
+- 2026-11-18 — Bach: "realism here mean having actual store, attraction, benches, etc." Built 2a++ from open data:
+  real shop signs, Graffiti Alley murals, City street furniture at real positions (see Step 2 detail). Also fixed a
+  pre-existing bug where the lawn plane showed through sidewalks as grass strips at low camera angles (one 2.4 km
+  quad lost the depth test to a sidewalk 1 cm above it; now 4 cm below). `/code-review`: 9 findings, all fixed;
+  new unit tests pin sign readability/overlap and furniture placement.

@@ -357,8 +357,9 @@ function SettingsSheet() {
         </span>
       </div>
       <p className="credits">
-        Map data © OpenStreetMap contributors (ODbL). Buildings: contains information licensed under the Open
-        Government Licence – Toronto (City of Toronto 3D Massing).
+        Map, shops and places © OpenStreetMap contributors (ODbL). Buildings and street furniture: contains
+        information licensed under the Open Government Licence – Toronto (City of Toronto 3D Massing, Street
+        furniture).
       </p>
       <div className="row">
         <button className="primary" type="button" onClick={() => ui.set({ settingsOpen: false })}>

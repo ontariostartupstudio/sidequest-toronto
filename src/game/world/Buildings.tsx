@@ -5,11 +5,13 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { distSqPointSeg, offsetRing, pointInRing, triangulate, type Ring } from '../geom'
-import { BUILDINGS, DATA, ROADS, type Footprint } from '../level'
+import { distSqPointSeg, offsetRing, pointInRing, triangulate, type Pt, type Ring } from '../geom'
+import { BUILDINGS, DATA, ROADS, SIGNS, type Footprint } from '../level'
+import { nearestRoad, readable } from '../streetLife'
 import { TOD } from '../timeOfDay'
 import { facadeEmissive, facadeKind, facadeMap, paletteFor, TILE_H, TILE_W, type FacadeKind } from './facades'
 import { hash, occluders, tapTargets, type Occluder } from './registry'
+import { MURAL_TILE, muralTexture, signAtlas } from './signs'
 
 const ROOF = new THREE.Color(0xb7b3ab)
 const TRIM_LIGHT = new THREE.Color(0xeee7d9)
@@ -42,6 +44,25 @@ class PrismBuilder {
   private pp: number[] = []
   private pn: number[] = []
   private pc: number[] = []
+  /** flat quads on the walls: [0] shop signs, [1] murals */
+  private dp: number[][] = [[], []]
+  private dn: number[][] = [[], []]
+  private duv: number[][] = [[], []]
+
+  /** A vertical quad from a to b (ground plane), y0..y1, facing n, with its own UV rectangle. */
+  decal(layer: 0 | 1, a: Pt, b: Pt, n: Pt, y0: number, y1: number, [u0, v0, u1, v1]: [number, number, number, number]) {
+    const q = [
+      [a[0], y0, a[1], u0, v1],
+      [b[0], y0, b[1], u1, v1],
+      [b[0], y1, b[1], u1, v0],
+      [a[0], y1, a[1], u0, v0],
+    ]
+    for (const [i0, i1, i2] of [
+      [0, 1, 2],
+      [0, 2, 3],
+    ])
+      this.tri(this.dp[layer], this.dn[layer], this.duv[layer], null, q[i0], q[i1], q[i2], [n[0], 0, n[1]])
+  }
 
   building(poly: Ring, h: number, u0: number, trim: THREE.Color) {
     this.walls(poly, 0, h, u0, true)
@@ -117,19 +138,67 @@ class PrismBuilder {
     }
   }
 
+  get hasDecals() {
+    return [this.dp[0].length > 0, this.dp[1].length > 0] as const
+  }
+
   build() {
     const g = new THREE.BufferGeometry()
     const nw = this.wp.length / 3
     const np = this.pp.length / 3
-    g.setAttribute('position', new THREE.Float32BufferAttribute([...this.wp, ...this.pp], 3))
-    g.setAttribute('normal', new THREE.Float32BufferAttribute([...this.wn, ...this.pn], 3))
-    g.setAttribute('uv', new THREE.Float32BufferAttribute([...this.wuv, ...new Array(np * 2).fill(0)], 2))
-    g.setAttribute('color', new THREE.Float32BufferAttribute([...new Array(nw * 3).fill(1), ...this.pc], 3))
+    const nd = this.dp.map((d) => d.length / 3)
+    const ones = (n: number) => new Array(n * 3).fill(1)
+    g.setAttribute('position', new THREE.Float32BufferAttribute([...this.wp, ...this.pp, ...this.dp[0], ...this.dp[1]], 3))
+    g.setAttribute('normal', new THREE.Float32BufferAttribute([...this.wn, ...this.pn, ...this.dn[0], ...this.dn[1]], 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([...this.wuv, ...new Array(np * 2).fill(0), ...this.duv[0], ...this.duv[1]], 2))
+    g.setAttribute('color', new THREE.Float32BufferAttribute([...ones(nw), ...this.pc, ...ones(nd[0] + nd[1])], 3))
     g.addGroup(0, nw, 0)
     g.addGroup(nw, np, 1)
+    if (nd[0]) g.addGroup(nw + np, nd[0], 2)
+    if (nd[1]) g.addGroup(nw + np + nd[0], nd[1], 3)
     g.computeBoundingSphere()
     return g
   }
+}
+
+// ---------- shop signs and Graffiti Alley murals ----------
+let atlas: ReturnType<typeof signAtlas> | null = null
+let mural: THREE.Texture | null = null
+const signTextures = () => (atlas ??= signAtlas(SIGNS))
+const muralMap = () => (mural ??= muralTexture())
+
+// decals sit a few centimetres off the wall; polygonOffset keeps them from flickering against it at a distance
+const decalMaterial = (opts: THREE.MeshStandardMaterialParameters) =>
+  new THREE.MeshStandardMaterial({ roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, ...opts })
+
+/** Rush Lane east of Portland is Graffiti Alley: its walls are painted floor to roof. */
+const ALLEY = ROADS.filter((r) => r.name === 'Rush Lane' || r.name === 'Graffiti Alley')
+const ALLEY_FROM_X = 160
+
+function muralWalls(b: Footprint) {
+  const out: { a: Pt; c: Pt; n: Pt; len: number }[] = []
+  if (b.h < 2.5 || !ALLEY.length) return out
+  const r = b.poly
+  for (let i = 0; i < r.length; i++) {
+    const a = r[i]
+    const c = r[(i + 1) % r.length]
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1])
+    if (len < 1.5) continue
+    const mx = (a[0] + c[0]) / 2
+    const mz = (a[1] + c[1]) / 2
+    if (mx < ALLEY_FROM_X) continue
+    const near = nearestRoad(mx, mz, ALLEY)
+    if (near.d > near.road.w / 2 + 4.5) continue
+    let nx = (c[1] - a[1]) / len
+    let nz = -(c[0] - a[0]) / len
+    if (pointInRing(mx + nx * 0.05, mz + nz * 0.05, r)) {
+      nx = -nx
+      nz = -nz
+    }
+    if ((nx * (near.q[0] - mx) + nz * (near.q[1] - mz)) / (near.d || 1) < 0.5) continue
+    out.push({ a, c, n: [nx, nz], len })
+  }
+  return out
 }
 
 function Building({ b }: { b: Footprint }) {
@@ -138,7 +207,24 @@ function Building({ b }: { b: Footprint }) {
     const { kind, wall } = look(b, b.id)
     const pb = new PrismBuilder()
     pb.building(b.poly, b.h, Math.floor(hash(b.id + 'u') * 4) * 3, kind === 'brick' ? TRIM_LIGHT : TRIM_DARK)
-    return { geo: pb.build(), mats: [wallMaterial(kind, wall), plainMaterial()] }
+    SIGNS.forEach((s, i) => {
+      if (s.building === b.id) pb.decal(0, s.a, s.b, s.n, s.y0, s.y1, signTextures().uv[i])
+    })
+    for (const w of muralWalls(b)) {
+      const top = Math.min(b.h - 0.4, 7)
+      const u0 = Math.floor(hash(b.id + w.a[0]) * 4) / 4
+      const off = (p: Pt): Pt => [p[0] + w.n[0] * 0.04, p[1] + w.n[1] * 0.04]
+      const [l, r] = readable(off(w.a), off(w.c), w.n)
+      pb.decal(1, l, r, w.n, 0, top, [u0, top / MURAL_TILE, u0 + w.len / MURAL_TILE / 4, 0])
+    }
+    const [signs, murals] = pb.hasDecals
+    const mats: THREE.MeshStandardMaterial[] = [wallMaterial(kind, wall), plainMaterial()]
+    if (signs || murals) {
+      const t = signTextures()
+      mats.push(decalMaterial({ map: t.map, emissive: 0xffffff, emissiveMap: t.glow, emissiveIntensity: TOD.windows * 1.4 }))
+      mats.push(decalMaterial({ map: muralMap(), roughness: 0.85 }))
+    }
+    return { geo: pb.build(), mats }
   }, [b])
   useEffect(() => {
     const mesh = ref.current

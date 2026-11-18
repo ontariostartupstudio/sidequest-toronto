@@ -3,7 +3,7 @@
 
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { triangulate, type Pt } from '../geom'
+import { bbox, distSqPointSeg, triangulate, type Pt } from '../geom'
 import { DATA, ROADS, type Road } from '../level'
 import { tiledTexture } from './facades'
 
@@ -115,6 +115,41 @@ function dashes(out: Buf, line: Pt[], width: number, y: number, dash: number, pe
   }
 }
 
+const MAIN = ROADS.filter((r) => r.kind === 'secondary')
+
+/** The parts of `line` (resampled every 2 m) that lie within `d` metres of one of `roads`. */
+function runsNear(line: Pt[], roads: Road[], d: number): Pt[][] {
+  const boxes = roads.map((r) => ({ r, b: bbox(r.line) }))
+  const near = ([x, z]: Pt) =>
+    boxes.some(
+      ({ r, b }) =>
+        x > b.minX - d &&
+        x < b.maxX + d &&
+        z > b.minZ - d &&
+        z < b.maxZ + d &&
+        r.line.some((_, i) => i > 0 && distSqPointSeg(x, z, r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]) < d * d),
+    )
+  const lb = bbox(line)
+  if (!boxes.some(({ b }) => lb.minX < b.maxX + d && lb.maxX > b.minX - d && lb.minZ < b.maxZ + d && lb.maxZ > b.minZ - d)) return []
+  const runs: Pt[][] = []
+  let cur: Pt[] = []
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1]
+    const [bx, bz] = line[i]
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2))
+    for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+      const p: Pt = [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]
+      if (near(p)) cur.push(p)
+      else if (cur.length) {
+        if (cur.length > 1) runs.push(cur)
+        cur = []
+      }
+    }
+  }
+  if (cur.length > 1) runs.push(cur)
+  return runs
+}
+
 function segIntersect(a: Pt, b: Pt, c: Pt, d: Pt): Pt | null {
   const r = [b[0] - a[0], b[1] - a[1]]
   const s = [d[0] - c[0], d[1] - c[1]]
@@ -184,12 +219,18 @@ export function Ground() {
     const yellow: Buf = { pos: [] }
     const rail: Buf = { pos: [] }
     const park: Buf = { pos: [] }
+    const apron: Buf = { pos: [] }
     for (const r of ROADS) {
       if (r.kind === 'service' || r.kind === 'pedestrian') {
+        // laneways: garage pads and back lots of concrete either side, not lawn
+        ribbon(apron, r.line, r.w + 7, 0.008)
         ribbon(lane, r.line, r.w, 0.015)
         continue
       }
-      ribbon(side, r.line, r.w + (r.kind === 'secondary' ? 13 : 7), 0.01)
+      // main streets: the sidewalk runs on into set-back shopfronts, plazas and lots, paved up to the buildings;
+      // side streets get the same where they meet a main street (shops wrap the corner), lawns further along
+      ribbon(side, r.line, r.w + (r.kind === 'secondary' ? 44 : 7), 0.01)
+      if (r.kind !== 'secondary') for (const run of runsNear(r.line, MAIN, 32)) ribbon(side, run, r.w + 20, 0.01)
       ribbon(kerb, r.line, r.w + 0.5, 0.013)
       ribbon(road, r.line, r.w, 0.02)
       if (r.kind === 'secondary') {
@@ -199,10 +240,9 @@ export function Ground() {
       }
     }
     // crosswalks where a main street meets another street
-    const mains = ROADS.filter((r) => r.kind === 'secondary')
     const others = ROADS.filter((r) => r.w >= 7)
     const done: Pt[] = []
-    for (const m of mains)
+    for (const m of MAIN)
       for (const o of others) {
         if (o === m || (o.name && o.name === m.name)) continue
         for (let i = 1; i < m.line.length; i++)
@@ -225,6 +265,7 @@ export function Ground() {
       for (const [a, b, c] of triangulate(p.poly))
         upTri(park, [p.poly[a][0], 0.012, p.poly[a][1]], [p.poly[b][0], 0.012, p.poly[b][1]], [p.poly[c][0], 0.012, p.poly[c][1]])
     const meshes = [
+      { geo: geometry(apron, 4), mat: layer({ map: tex.paving, color: 0xb8b4ae }, 0.5) },
       { geo: geometry(park, 6), mat: layer({ map: tex.grass, color: 0xa8c98a }, 1) },
       { geo: geometry(side, 4), mat: layer({ map: tex.paving }, 1) },
       { geo: geometry(kerb, 4), mat: layer({ color: 0xd9dcdf }, 2) },
@@ -243,7 +284,9 @@ export function Ground() {
   }, [])
   return (
     <group>
-      <mesh rotation-x={-Math.PI / 2} position={[180, 0, 0]} material={grassMat} receiveShadow>
+      {/* the lawn sits a few cm below the paved layers: one 2.4 km quad has too little depth precision to lose to
+          a sidewalk 1 cm above it, so at low camera angles it used to show through as grass strips */}
+      <mesh rotation-x={-Math.PI / 2} position={[180, -0.04, 0]} material={grassMat} receiveShadow>
         <planeGeometry args={[2400, 2400]} />
       </mesh>
       {meshes.map((m, i) => (

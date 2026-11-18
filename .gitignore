@@ -6,3 +6,8 @@ playwright-report
 *.local
 .DS_Store
 .env*
+
+# importer caches and build info
+osm-queen-west.json
+street-life-cache/
+*.tsbuildinfo

@@ -4,6 +4,7 @@
 
 import raw from './data/queen-west.json'
 import { distSqPointSeg, distToRingEdges, pointInRing, type Pt, type Ring } from './geom'
+import { placeFurniture, placeSigns, type FurnitureKind } from './streetLife'
 
 export type Footprint = {
   id: string
@@ -13,11 +14,16 @@ export type Footprint = {
   /** base height (props on a kerb, etc.) */
   y?: number
   kind: 'building' | 'prop'
-  prop?: 'lamp' | 'tree' | 'car'
-  /** facing on the ground plane, radians from +x (cars) */
+  prop?: 'lamp' | 'tree' | 'car' | FurnitureKind
+  /** facing on the ground plane, radians from +x (cars, furniture) */
   heading?: number
   /** palette index (cars) */
   tint?: number
+  /** centre (furniture) */
+  x?: number
+  z?: number
+  /** false: drawn, but the player walks through it (bike rings) */
+  solid?: boolean
 }
 
 export type RoadKind = 'primary' | 'secondary' | 'tertiary' | 'residential' | 'unclassified' | 'living_street' | 'service' | 'pedestrian'
@@ -82,10 +88,20 @@ const clearOfBuildings = (x: number, z: number, margin: number) =>
   BUILDINGS.every((b) => !pointInRing(x, z, b.poly) && distToRingEdges(x, z, b.poly) > margin)
 const inCore = (x: number, z: number) => x > BOUNDS.minX + 2 && x < BOUNDS.maxX - 2 && z > BOUNDS.minZ + 2 && z < BOUNDS.maxZ - 2
 
+/** Real shop signs and street furniture (see streetLife.ts). */
+export const SIGNS = placeSigns(BUILDINGS, ROADS)
+export const FURNITURE = placeFurniture(BUILDINGS, ROADS, SIGNS, inCore)
+/** Within `d` metres of a piece of furniture's footprint (not its centre: a shelter is 3.8 m long, a dock 6.8 m). */
+const nearFurniture = (x: number, z: number, d: number, kinds?: FurnitureKind[]) =>
+  FURNITURE.some(
+    (f) => (!kinds || kinds.includes(f.prop as FurnitureKind)) && (pointInRing(x, z, f.poly) || distToRingEdges(x, z, f.poly) < d),
+  )
+
+/** Lamps and trees fill the gaps the real furniture leaves. */
 function streetFurniture(): Footprint[] {
   const out: Footprint[] = []
   const taken: Pt[] = []
-  const free = (x: number, z: number) => taken.every(([tx, tz]) => Math.hypot(tx - x, tz - z) > 3)
+  const free = (x: number, z: number) => taken.every(([tx, tz]) => Math.hypot(tx - x, tz - z) > 3) && !nearFurniture(x, z, 1.2)
   for (const road of ROADS) {
     if (road.kind !== 'secondary') continue
     let along = 0
@@ -145,7 +161,12 @@ function parkedCars(): Footprint[] {
         for (let s = gap; s < len - L; ) {
           const x = ax + tx * s - tz * off * side
           const z = az + tz * s + tx * off * side
-          const ok = inCore(x, z) && !nearRoad(x, z, road, 7) && clearOfBuildings(x, z, 2)
+          // no parking at transit stops, bike-share docks, hydrants or signals
+          const ok =
+            inCore(x, z) &&
+            !nearRoad(x, z, road, 7) &&
+            clearOfBuildings(x, z, 2) &&
+            !nearFurniture(x, z, 5, ['shelter', 'bikeshare', 'hydrant', 'signal'])
           if (ok && rnd() < 0.75) {
             const heading = Math.atan2(tz, tx) + (side > 0 ? 0 : Math.PI)
             const c = Math.cos(heading)
@@ -170,8 +191,8 @@ function parkedCars(): Footprint[] {
   return out
 }
 
-export const PROPS: Footprint[] = [...streetFurniture(), ...parkedCars()]
-export const OBSTACLES: Footprint[] = [...BUILDINGS, ...PROPS]
+export const PROPS: Footprint[] = [...FURNITURE, ...streetFurniture(), ...parkedCars()]
+export const OBSTACLES: Footprint[] = [...BUILDINGS, ...PROPS.filter((p) => p.solid !== false)]
 
 export const MARKERS: MarkerDef[] = [
   {
@@ -187,8 +208,8 @@ export const MARKERS: MarkerDef[] = [
     id: 'lane',
     kind: 'nb',
     glyph: '2',
-    title: 'Test marker · Rush Lane, 50 m',
-    desc: 'Down Portland and into the laneway behind the shops. This one tests pathfinding and the camera in a real lane.',
+    title: 'Test marker · Graffiti Alley, 50 m',
+    desc: 'Down Portland and into Rush Lane, the painted laneway behind the shops. This one tests pathfinding and the camera in a real lane.',
     x: 226,
     z: 43.2,
   },
