@@ -1,14 +1,15 @@
 // Everything that needs the physics engine. Loaded lazily so the scene and input are live before the WASM arrives.
 
-import { useEffect } from 'react'
-import { useMemo } from 'react'
-import { ConvexHullCollider, CuboidCollider, Physics, RigidBody, useAfterPhysicsStep, useRapier } from '@react-three/rapier'
+import { useEffect, useMemo, useRef } from 'react'
+import { ConvexHullCollider, CuboidCollider, Physics, RigidBody, useAfterPhysicsStep, useBeforePhysicsStep, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import { camQuery as query } from './camQuery'
 import { CAM_QUERY_GROUPS, G_BUILDING, G_GROUND, G_PROP, groups } from './constants'
 import { convexPieces, signedArea } from './geom'
 import { BOUNDS, OBSTACLES } from './level'
 import { Player } from './Player'
-import { physicsReady } from './runtime'
+import { traffic } from './world/Traffic'
+import type { VehicleType } from './traffic'
+import { physicsReady, player } from './runtime'
 
 /** Scene queries before the world's first step panic inside Rapier and poison every later call. */
 function FirstStep() {
@@ -28,6 +29,7 @@ export default function PhysicsLayer() {
   return (
     <Physics timeStep="vary" interpolate={false} gravity={[0, -20, 0]}>
       <WorldColliders />
+      <TrafficBodies />
       <FirstStep />
       <CameraCollision />
       <Player />
@@ -110,5 +112,59 @@ function WorldColliders() {
         <ConvexHullCollider key={h.key} args={[h.points]} collisionGroups={h.groups} />
       ))}
     </RigidBody>
+  )
+}
+
+/**
+ * Moving vehicles near the player get kinematic colliders so the player can't walk through them: a few pooled
+ * bodies per vehicle size, handed to the nearest vehicles each step and parked under the ground when unused.
+ * Buses and streetcars also keep the camera out, like buildings.
+ */
+const POOLS: { types: VehicleType[]; n: number; half: [number, number, number]; camera: boolean }[] = [
+  { types: ['car', 'taxi'], n: 8, half: [2.15, 0.75, 0.9], camera: false },
+  { types: ['bus'], n: 2, half: [6, 1.6, 1.28], camera: true },
+  { types: ['streetcar'], n: 3, half: [15.1, 1.8, 1.27], camera: true },
+]
+const PARKED = { x: 0, y: -60, z: 0 }
+
+function TrafficBodies() {
+  const bodies = useRef<(RapierRigidBody | null)[][]>(POOLS.map(() => []))
+  useBeforePhysicsStep(() => {
+    const p = player.pos
+    POOLS.forEach((pool, k) => {
+      const near = traffic.vehicles
+        .filter((v) => v.active && pool.types.includes(v.type) && Math.hypot(v.x - p.x, v.z - p.z) < 45)
+        .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))
+      bodies.current[k].forEach((b, i) => {
+        if (!b) return
+        const v = near[i]
+        if (!v) {
+          b.setNextKinematicTranslation(PARKED)
+          return
+        }
+        b.setNextKinematicTranslation({ x: v.x, y: pool.half[1], z: v.z })
+        const h = -v.heading / 2
+        b.setNextKinematicRotation({ x: 0, y: Math.sin(h), z: 0, w: Math.cos(h) })
+      })
+    })
+  })
+  return (
+    <>
+      {POOLS.map((pool, k) =>
+        Array.from({ length: pool.n }, (_, i) => (
+          <RigidBody
+            key={`${k}-${i}`}
+            ref={(b) => {
+              bodies.current[k][i] = b
+            }}
+            type="kinematicPosition"
+            colliders={false}
+            position={[PARKED.x, PARKED.y, PARKED.z]}
+          >
+            <CuboidCollider args={pool.half} collisionGroups={groups([pool.camera ? G_BUILDING : G_PROP])} />
+          </RigidBody>
+        )),
+      )}
+    </>
   )
 }

@@ -5,7 +5,7 @@
 import raw from './data/queen-west.json'
 import { bbox, distSqPointSeg, distToRingEdges, pointInRing, type Pt, type Ring } from './geom'
 import { houseFor } from './houses'
-import { placeFurniture, placeLaneStructures, placeSigns, rect, type FurnitureKind } from './streetLife'
+import { placeFurniture, placeLaneStructures, placeSigns, type FurnitureKind } from './streetLife'
 
 export type Footprint = {
   id: string
@@ -30,7 +30,7 @@ export type Footprint = {
 }
 
 export type RoadKind = 'primary' | 'secondary' | 'tertiary' | 'residential' | 'unclassified' | 'living_street' | 'service' | 'pedestrian'
-export type Road = { kind: RoadKind; name: string | null; w: number; line: Pt[] }
+export type Road = { kind: RoadKind; name: string | null; w: number; line: Pt[]; /** one-way: 1 along the line, -1 against it */ oneway?: 1 | -1 }
 type Region = { minX: number; maxX: number; minZ: number; maxZ: number }
 
 type BlockData = {
@@ -220,32 +220,7 @@ function parkedCars(): Footprint[] {
   return out
 }
 
-/** Westbound Queen car stop just east of Bathurst (OSM stop position). */
-const BATHURST_WB_STOP: Pt = [21.6, -1.6]
-const STREETCAR_HALF = 15.1 // a 30 m, five-section low-floor car
-
-/** A streetcar waiting at the stop: its front at the stop position, its body along the track behind it. */
-function parkedStreetcar(): Footprint[] {
-  let best: { d: number; dir: Pt } | null = null
-  for (const t of DATA.tracks)
-    for (let i = 1; i < t.length; i++) {
-      const [ax, az] = t[i - 1]
-      const [bx, bz] = t[i]
-      const d = segDist(BATHURST_WB_STOP[0], BATHURST_WB_STOP[1], t[i - 1], t[i])
-      const len = Math.hypot(bx - ax, bz - az)
-      if (len > 0.5 && (!best || d < best.d)) best = { d, dir: [(bx - ax) / len, (bz - az) / len] }
-    }
-  if (!best || best.d > 1) return []
-  const [dx, dz] = best.dir
-  const x = BATHURST_WB_STOP[0] - dx * STREETCAR_HALF
-  const z = BATHURST_WB_STOP[1] - dz * STREETCAR_HALF
-  const heading = Math.atan2(dz, dx)
-  return [
-    { id: 'streetcar0', poly: rect(x, z, heading, STREETCAR_HALF, 1.32), h: 3.6, kind: 'prop', prop: 'streetcar', heading, x, z, blocksCamera: true },
-  ]
-}
-
-export const PROPS: Footprint[] = [...FURNITURE, ...parkedStreetcar(), ...streetFurniture(), ...parkedCars()]
+export const PROPS: Footprint[] = [...FURNITURE, ...streetFurniture(), ...parkedCars()]
 export const OBSTACLES: Footprint[] = [...BUILDINGS, ...BAYS, ...PROPS.filter((p) => p.solid !== false)]
 
 export const MARKERS: MarkerDef[] = [

@@ -181,7 +181,9 @@ for (const w of ways) {
   // wide avenues (University, Spadina) are wider than their class: use the lane count when OSM has it
   const lanes = +(w.tags.lanes ?? 0)
   const wid = lanes ? Math.max(WIDTH[kind], lanes * 3.2 + 1) : WIDTH[kind]
-  roads.push({ kind, name: w.tags.name ?? null, w: +wid.toFixed(1), line })
+  // one-way streets (Richmond, Adelaide…): 1 = along the line's direction, -1 = against it
+  const oneway = w.tags.oneway === 'yes' || w.tags.oneway === '1' ? 1 : w.tags.oneway === '-1' ? -1 : undefined
+  roads.push({ kind, name: w.tags.name ?? null, w: +wid.toFixed(1), line, ...(oneway ? { oneway } : {}) })
 }
 const tracks = []
 for (const w of ways) {

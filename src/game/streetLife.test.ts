@@ -87,11 +87,4 @@ describe('step 2b: houses, lanes, streetcar', () => {
     for (const s of lams) expect(Math.hypot(s.a[0], s.a[1])).toBeLessThan(25)
   })
 
-  it('parks the streetcar on the track at the westbound Bathurst stop, clear of buildings', () => {
-    const car = PROPS.find((p) => p.prop === 'streetcar')!
-    expect(car).toBeDefined()
-    for (const [x, z] of car.poly) for (const b of BUILDINGS) expect(pointInRing(x, z, b.poly)).toBe(false)
-    const front = [car.x! + Math.cos(car.heading!) * 15.1, car.z! + Math.sin(car.heading!) * 15.1]
-    expect(Math.hypot(front[0] - 21.6, front[1] + 1.6)).toBeLessThan(0.5)
-  })
 })

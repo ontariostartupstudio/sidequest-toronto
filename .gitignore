@@ -11,3 +11,4 @@ playwright-report
 osm-queen-west.json
 street-life-cache/
 *.tsbuildinfo
+transit-cache/

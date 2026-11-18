@@ -1,11 +1,10 @@
-// Streetcar infrastructure: the overhead wire above every track, and a five-section low-floor streetcar waiting
-// at the westbound Bathurst stop (red, black and white; no operator branding).
+// Streetcar infrastructure: the overhead wire above every track, and the five-section low-floor streetcar model the
+// traffic uses (red, black and white; no operator branding).
 
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { DATA, PROPS } from '../level'
-import { GRAPHICS } from '../store'
+import { DATA } from '../level'
 
 const WIRE_Y = 5.7
 
@@ -46,7 +45,7 @@ const WHITE = 0xe9ecef
 const GREY = 0x8c939a
 
 /** Facing +x, 30.2 m long, 2.54 m wide, floor 0.36 m above the rail. */
-function streetcarGeometry() {
+export function streetcarGeometry() {
   const L = 30.2
   const W = 2.54
   const parts: Part[] = [
@@ -86,25 +85,11 @@ function streetcarGeometry() {
   return g
 }
 
-const BODY = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.2 })
-
-function Streetcars() {
-  const cars = useMemo(() => PROPS.filter((p) => p.prop === 'streetcar'), [])
-  const geo = useMemo(streetcarGeometry, [])
-  return (
-    <group>
-      {cars.map((c) => (
-        <mesh key={c.id} geometry={geo} material={BODY} position={[c.x!, 0.02, c.z!]} rotation-y={-(c.heading ?? 0)} castShadow={GRAPHICS === 'high'} receiveShadow />
-      ))}
-    </group>
-  )
-}
 
 export function Transit() {
   return (
     <group>
       <Wires />
-      <Streetcars />
     </group>
   )
 }

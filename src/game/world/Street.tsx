@@ -156,12 +156,12 @@ function Trees({ items: trees }: { items: Footprint[] }) {
 }
 
 // ---------- parked cars ----------
-const CAR_COLORS = [0xd9dde2, 0x2b2f36, 0x9aa3ad, 0xb03a2e, 0x2e5a8a, 0xe8e6e0, 0x4a5a3a, 0x7a7f86]
-const CAR_BODY = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.45 })
-const CAR_GLASS = new THREE.MeshStandardMaterial({ color: 0x2a3440, roughness: 0.15, metalness: 0.6 })
-const TYRE = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.9 })
+export const CAR_COLORS = [0xd9dde2, 0x2b2f36, 0x9aa3ad, 0xb03a2e, 0x2e5a8a, 0xe8e6e0, 0x4a5a3a, 0x7a7f86]
+export const CAR_BODY = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.45 })
+export const CAR_GLASS = new THREE.MeshStandardMaterial({ color: 0x2a3440, roughness: 0.15, metalness: 0.6 })
+export const TYRE = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.9 })
 
-function carBodyGeometry() {
+export function carBodyGeometry() {
   // a low body with a rounded-ish nose: box with the top edges pulled in
   const g = new THREE.BoxGeometry(4.3, 0.75, 1.8, 4, 1, 1)
   const p = g.attributes.position
@@ -174,7 +174,7 @@ function carBodyGeometry() {
   g.translate(0, 0.62, 0)
   return g
 }
-function cabinGeometry() {
+export function cabinGeometry() {
   const g = new THREE.BoxGeometry(2.3, 0.62, 1.62, 2, 1, 1)
   const p = g.attributes.position
   for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setX(i, p.getX(i) * 0.78)
@@ -182,7 +182,7 @@ function cabinGeometry() {
   g.translate(-0.25, 1.28, 0)
   return g
 }
-function wheelsGeometry() {
+export function wheelsGeometry() {
   const parts: THREE.BufferGeometry[] = []
   for (const x of [-1.35, 1.35])
     for (const z of [-0.82, 0.82]) {

@@ -6,6 +6,7 @@ import { Ground } from './world/Ground'
 import { Skyline } from './world/Skyline'
 import { Street } from './world/Street'
 import { Transit } from './world/Transit'
+import { TrafficVisuals } from './world/Traffic'
 import { DistanceCull } from './world/cull'
 
 export { buildingAt, buildingFade, tapTargets } from './world/registry'
@@ -19,6 +20,7 @@ export function WorldVisuals() {
       <Street />
       <Furniture />
       <Transit />
+      <TrafficVisuals />
       <Skyline />
     </group>
   )
