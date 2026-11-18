@@ -157,10 +157,11 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - Step 2a (real block): Rush Lane walk 8.8 s of game time (iPhone Simulator and Playwright). Scene ≈ 34k triangles,
   ~100 draw calls. Headless software-GL fps 40–47 locally, 2–6 on GitHub's runners (no GPU; logged, not gated).
   Real-phone fps still to measure (Settings → Performance) — it decides whether 2b needs a lighter context ring.
-- Step 2a++ (real places): headless software-GL fps on a walk down Queen ≈ 14–17 vs 16–19 for the previous build
-  (same machine, same run); +22 draw calls (sign and mural layers on the buildings that have them), ≈ 99k triangles.
-  The first try was 17 % slower: a second paving layer under the sidewalk cost fill rate, so main-street sidewalks
-  were widened instead.
+- Step 2a++ (real places), headless software GL, same machine, old vs new production build: Graphics Low 18 → 16
+  fps, High 14 → 11 fps, ≈ 99k triangles (+12k), +10 draw calls, start-up +1 s (the sign-and-mural texture upload
+  in software GL; tens of ms on a phone GPU). The first push timed out the preview smoke check on GitHub's runner
+  (0 fps there): per-building sign layers cost 47 draw calls (now one merged mesh, one texture, one call) and the
+  wider paved frontages made 8× anisotropic ground filtering expensive (now 4× on High, 1× on Low).
 - Known follow-up: per-frame vector allocations in the player/camera loop (GC hitches risk on low-end Android) —
   the edge-pill layout is done; player/camera still to do.
 

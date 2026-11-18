@@ -1,5 +1,5 @@
-// Shop-sign atlas (every real shop name on the block, drawn once into one texture) and the Graffiti Alley
-// mural texture. Signs show plain lettering only: no logos.
+// One texture for everything painted on the block's walls: a slot per real shop sign (plain lettering, no logos)
+// and, along the bottom, four Graffiti Alley murals. One texture means one material and one draw call for all of it.
 
 import * as THREE from 'three'
 import type { ShopCat, ShopSign } from '../streetLife'
@@ -52,12 +52,25 @@ function hashStr(s: string) {
   return (h >>> 0) / 4294967296
 }
 
-export type SignAtlas = { map: THREE.Texture; glow: THREE.Texture; uv: [number, number, number, number][] }
+type UV = [number, number, number, number]
+export type DecalAtlas = {
+  map: THREE.Texture
+  /** lettering only, for night; null when the signs aren't lit */
+  glow: THREE.Texture | null
+  /** per sign, in SIGNS order: u0, v0 (top), u1, v1 (bottom) */
+  uv: UV[]
+  /** mural tile k (0–3), `len` metres wide and `h` metres tall from its bottom edge (both ≤ MURAL_TILE) */
+  mural: (k: number, len: number, h: number) => UV
+}
+
+/** Metres of wall one mural tile covers (square). */
+export const MURAL_TILE = 8
+const MURAL_PX = 512
 
 /** One slot per sign; a sign only uses as much of its slot as its own shape needs, so lettering never stretches. */
-export function signAtlas(signs: ShopSign[]): SignAtlas {
+export function decalAtlas(signs: ShopSign[], lit: boolean): DecalAtlas {
   const rows = Math.max(1, Math.ceil(signs.length / COLS))
-  const H = 2 ** Math.ceil(Math.log2(rows * SLOT_H))
+  const H = 2 ** Math.ceil(Math.log2(rows * SLOT_H + MURAL_PX))
   const W = SLOT_W * COLS
   const mk = () => {
     const c = document.createElement('canvas')
@@ -66,12 +79,15 @@ export function signAtlas(signs: ShopSign[]): SignAtlas {
     return c
   }
   const base = mk()
-  const glow = mk()
+  // a canvas this size costs real start-up time on slow phones: only draw the night glow layer when it's used
+  const glow = lit ? mk() : document.createElement('canvas')
   const m = base.getContext('2d')!
   const g = glow.getContext('2d')!
-  g.fillStyle = '#000'
-  g.fillRect(0, 0, W, H)
-  const uv: SignAtlas['uv'] = []
+  if (lit) {
+    g.fillStyle = '#000'
+    g.fillRect(0, 0, W, H)
+  }
+  const uv: UV[] = []
   signs.forEach((s, i) => {
     // each sign sits inside a gutter of its own background colour, so mipmaps of a distant sign never pick up the
     // neighbouring slot's colours at its edges
@@ -99,10 +115,8 @@ export function signAtlas(signs: ShopSign[]): SignAtlas {
     const font = (n: number) => st.font.replace(/\d+px/, `${n}px`)
     m.font = font(size)
     while (size > 12 && m.measureText(label).width > px - 26) m.font = font(--size)
-    for (const [ctx, color] of [
-      [m, st.fg],
-      [g, st.fg],
-    ] as const) {
+    for (const ctx of lit ? [m, g] : [m]) {
+      const color = st.fg
       ctx.font = font(size)
       ctx.fillStyle = color
       ctx.textAlign = 'center'
@@ -112,6 +126,13 @@ export function signAtlas(signs: ShopSign[]): SignAtlas {
     // flipY is off below, so v runs down the canvas
     uv.push([x0 / W, y0 / H, (x0 + px) / W, (y0 + inH) / H])
   })
+  drawMurals(m, H - MURAL_PX)
+  const mural = (k: number, len: number, h: number): UV => {
+    const x0 = k * MURAL_PX
+    const px = MURAL_PX / MURAL_TILE
+    // half a texel in from the tile's edges so neighbouring tiles don't bleed in
+    return [(x0 + 0.5) / W, (H - h * px) / H, (x0 + len * px - 0.5) / W, (H - 0.5) / H]
+  }
   const tex = (c: HTMLCanvasElement) => {
     const t = new THREE.CanvasTexture(c)
     t.flipY = false
@@ -120,22 +141,17 @@ export function signAtlas(signs: ShopSign[]): SignAtlas {
     t.generateMipmaps = true
     return t
   }
-  return { map: tex(base), glow: tex(glow), uv }
+  return { map: tex(base), glow: lit ? tex(glow) : null, uv, mural }
 }
-
-/** Metres of wall one mural tile covers (square). The texture holds four different murals side by side. */
-export const MURAL_TILE = 8
 
 const WORDS = ['QUEEN W', 'RUSH', '416', 'HELLO', 'T.O.', 'SIDE', 'QUEST', 'ALLEY']
 const PAINT = ['#ff4f6d', '#ffb627', '#2ec4b6', '#3a86ff', '#8338ec', '#fb5607', '#06d6a0', '#ffe66d', '#f15bb5', '#00bbf9']
 
-/** Original procedural murals: bubble letters, blobs, stripes, faces and drips over painted brick. */
-export function muralTexture() {
-  const T = 512
-  const c = document.createElement('canvas')
-  c.width = T * 4
-  c.height = T
-  const m = c.getContext('2d')!
+/** Four original procedural murals side by side at canvas row `oy`: bubble letters, blobs, stripes, faces, drips. */
+function drawMurals(m: CanvasRenderingContext2D, oy: number) {
+  const T = MURAL_PX
+  m.save()
+  m.translate(0, oy)
   let seed = 77
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
   const pick = <V,>(a: V[]) => a[Math.floor(rnd() * a.length)]
@@ -236,9 +252,5 @@ export function muralTexture() {
   for (let y = 0; y < T; y += 16) for (let x = (y / 16) % 2 ? 0 : 20; x < T * 4; x += 40) m.fillRect(x, y, 2, 16)
   for (let y = 0; y < T; y += 16) m.fillRect(0, y, T * 4, 2)
   m.globalAlpha = 1
-  const t = new THREE.CanvasTexture(c)
-  t.wrapS = THREE.RepeatWrapping
-  t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 8
-  return t
+  m.restore()
 }

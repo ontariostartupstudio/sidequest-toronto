@@ -5,6 +5,7 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { bbox, distSqPointSeg, triangulate, type Pt } from '../geom'
 import { DATA, ROADS, type Road } from '../level'
+import { GRAPHICS } from '../store'
 import { tiledTexture } from './facades'
 
 // ---------- textures ----------
@@ -37,6 +38,8 @@ function textures() {
       c.fillRect(rnd() * 128, rnd() * 128, 1, 1)
     }
   }, 7)
+  // sharp ground at grazing angles costs fill rate: worth it on High, not on Low (or on GPU-less test runners)
+  for (const t of [grass, paving, asphalt]) t.anisotropy = GRAPHICS === 'high' ? 4 : 1
   return { grass, paving, asphalt }
 }
 
@@ -286,7 +289,9 @@ export function Ground() {
     <group>
       {/* the lawn sits a few cm below the paved layers: one 2.4 km quad has too little depth precision to lose to
           a sidewalk 1 cm above it, so at low camera angles it used to show through as grass strips */}
-      <mesh rotation-x={-Math.PI / 2} position={[180, -0.04, 0]} material={grassMat} receiveShadow>
+      {/* drawn after everything else opaque, so the depth test throws away the lawn wherever paving, roads or
+          buildings already cover it instead of shading it and then painting over it */}
+      <mesh rotation-x={-Math.PI / 2} position={[180, -0.04, 0]} material={grassMat} receiveShadow renderOrder={1}>
         <planeGeometry args={[2400, 2400]} />
       </mesh>
       {meshes.map((m, i) => (

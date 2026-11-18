@@ -11,7 +11,7 @@ import { nearestRoad, readable } from '../streetLife'
 import { TOD } from '../timeOfDay'
 import { facadeEmissive, facadeKind, facadeMap, paletteFor, TILE_H, TILE_W, type FacadeKind } from './facades'
 import { hash, occluders, tapTargets, type Occluder } from './registry'
-import { MURAL_TILE, muralTexture, signAtlas } from './signs'
+import { decalAtlas, MURAL_TILE } from './signs'
 
 const ROOF = new THREE.Color(0xb7b3ab)
 const TRIM_LIGHT = new THREE.Color(0xeee7d9)
@@ -44,26 +44,6 @@ class PrismBuilder {
   private pp: number[] = []
   private pn: number[] = []
   private pc: number[] = []
-  /** flat quads on the walls: [0] shop signs, [1] murals */
-  private dp: number[][] = [[], []]
-  private dn: number[][] = [[], []]
-  private duv: number[][] = [[], []]
-
-  /** A vertical quad from a to b (ground plane), y0..y1, facing n, with its own UV rectangle. */
-  decal(layer: 0 | 1, a: Pt, b: Pt, n: Pt, y0: number, y1: number, [u0, v0, u1, v1]: [number, number, number, number]) {
-    const q = [
-      [a[0], y0, a[1], u0, v1],
-      [b[0], y0, b[1], u1, v1],
-      [b[0], y1, b[1], u1, v0],
-      [a[0], y1, a[1], u0, v0],
-    ]
-    for (const [i0, i1, i2] of [
-      [0, 1, 2],
-      [0, 2, 3],
-    ])
-      this.tri(this.dp[layer], this.dn[layer], this.duv[layer], null, q[i0], q[i1], q[i2], [n[0], 0, n[1]])
-  }
-
   building(poly: Ring, h: number, u0: number, trim: THREE.Color) {
     this.walls(poly, 0, h, u0, true)
     const corniceH = h > 6 ? 0.45 : 0
@@ -138,38 +118,20 @@ class PrismBuilder {
     }
   }
 
-  get hasDecals() {
-    return [this.dp[0].length > 0, this.dp[1].length > 0] as const
-  }
-
   build() {
     const g = new THREE.BufferGeometry()
     const nw = this.wp.length / 3
     const np = this.pp.length / 3
-    const nd = this.dp.map((d) => d.length / 3)
-    const ones = (n: number) => new Array(n * 3).fill(1)
-    g.setAttribute('position', new THREE.Float32BufferAttribute([...this.wp, ...this.pp, ...this.dp[0], ...this.dp[1]], 3))
-    g.setAttribute('normal', new THREE.Float32BufferAttribute([...this.wn, ...this.pn, ...this.dn[0], ...this.dn[1]], 3))
-    g.setAttribute('uv', new THREE.Float32BufferAttribute([...this.wuv, ...new Array(np * 2).fill(0), ...this.duv[0], ...this.duv[1]], 2))
-    g.setAttribute('color', new THREE.Float32BufferAttribute([...ones(nw), ...this.pc, ...ones(nd[0] + nd[1])], 3))
+    g.setAttribute('position', new THREE.Float32BufferAttribute([...this.wp, ...this.pp], 3))
+    g.setAttribute('normal', new THREE.Float32BufferAttribute([...this.wn, ...this.pn], 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([...this.wuv, ...new Array(np * 2).fill(0)], 2))
+    g.setAttribute('color', new THREE.Float32BufferAttribute([...new Array(nw * 3).fill(1), ...this.pc], 3))
     g.addGroup(0, nw, 0)
     g.addGroup(nw, np, 1)
-    if (nd[0]) g.addGroup(nw + np, nd[0], 2)
-    if (nd[1]) g.addGroup(nw + np + nd[0], nd[1], 3)
     g.computeBoundingSphere()
     return g
   }
 }
-
-// ---------- shop signs and Graffiti Alley murals ----------
-let atlas: ReturnType<typeof signAtlas> | null = null
-let mural: THREE.Texture | null = null
-const signTextures = () => (atlas ??= signAtlas(SIGNS))
-const muralMap = () => (mural ??= muralTexture())
-
-// decals sit a few centimetres off the wall; polygonOffset keeps them from flickering against it at a distance
-const decalMaterial = (opts: THREE.MeshStandardMaterialParameters) =>
-  new THREE.MeshStandardMaterial({ roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, ...opts })
 
 /** Rush Lane east of Portland is Graffiti Alley: its walls are painted floor to roof. */
 const ALLEY = ROADS.filter((r) => r.name === 'Rush Lane' || r.name === 'Graffiti Alley')
@@ -207,24 +169,7 @@ function Building({ b }: { b: Footprint }) {
     const { kind, wall } = look(b, b.id)
     const pb = new PrismBuilder()
     pb.building(b.poly, b.h, Math.floor(hash(b.id + 'u') * 4) * 3, kind === 'brick' ? TRIM_LIGHT : TRIM_DARK)
-    SIGNS.forEach((s, i) => {
-      if (s.building === b.id) pb.decal(0, s.a, s.b, s.n, s.y0, s.y1, signTextures().uv[i])
-    })
-    for (const w of muralWalls(b)) {
-      const top = Math.min(b.h - 0.4, 7)
-      const u0 = Math.floor(hash(b.id + w.a[0]) * 4) / 4
-      const off = (p: Pt): Pt => [p[0] + w.n[0] * 0.04, p[1] + w.n[1] * 0.04]
-      const [l, r] = readable(off(w.a), off(w.c), w.n)
-      pb.decal(1, l, r, w.n, 0, top, [u0, top / MURAL_TILE, u0 + w.len / MURAL_TILE / 4, 0])
-    }
-    const [signs, murals] = pb.hasDecals
-    const mats: THREE.MeshStandardMaterial[] = [wallMaterial(kind, wall), plainMaterial()]
-    if (signs || murals) {
-      const t = signTextures()
-      mats.push(decalMaterial({ map: t.map, emissive: 0xffffff, emissiveMap: t.glow, emissiveIntensity: TOD.windows * 1.4 }))
-      mats.push(decalMaterial({ map: muralMap(), roughness: 0.85 }))
-    }
-    return { geo: pb.build(), mats }
+    return { geo: pb.build(), mats: [wallMaterial(kind, wall), plainMaterial()] }
   }, [b])
   useEffect(() => {
     const mesh = ref.current
@@ -239,6 +184,102 @@ function Building({ b }: { b: Footprint }) {
     }
   }, [geo, mats])
   return <mesh ref={ref} geometry={geo} material={mats} castShadow receiveShadow userData={{ building: b.id }} />
+}
+
+// ---------- shop signs and Graffiti Alley murals: one mesh, one texture, one draw call ----------
+function Decals() {
+  const { geo, mat, ranges, rest } = useMemo(() => {
+    const lit = TOD.windows > 0.2
+    const atlas = decalAtlas(SIGNS, lit)
+    const pos: number[] = []
+    const uv: number[] = []
+    const nrm: number[] = []
+    const ranges = new Map<string, [number, number]>() // building id -> [first float, end float) in `pos`
+    const quad = (a: Pt, b: Pt, n: Pt, y0: number, y1: number, [u0, v0, u1, v1]: number[]) => {
+      // a is left, b right for someone facing the wall (readable): counter-clockwise seen from outside
+      const vs = [
+        [a[0], y0, a[1], u0, v1],
+        [b[0], y0, b[1], u1, v1],
+        [b[0], y1, b[1], u1, v0],
+        [a[0], y0, a[1], u0, v1],
+        [b[0], y1, b[1], u1, v0],
+        [a[0], y1, a[1], u0, v0],
+      ]
+      for (const v of vs) {
+        pos.push(v[0], v[1], v[2])
+        uv.push(v[3], v[4])
+        nrm.push(n[0], 0, n[1])
+      }
+    }
+    for (const b of BUILDINGS) {
+      const start = pos.length
+      SIGNS.forEach((s, i) => {
+        if (s.building === b.id) quad(s.a, s.b, s.n, s.y0, s.y1, atlas.uv[i])
+      })
+      for (const w of muralWalls(b)) {
+        // painted in 8 m panels, cycling through the four murals
+        const top = Math.min(b.h - 0.4, 7)
+        const off = (p: Pt): Pt => [p[0] + w.n[0] * 0.04, p[1] + w.n[1] * 0.04]
+        const [l, r] = readable(off(w.a), off(w.c), w.n)
+        const panels = Math.ceil(w.len / MURAL_TILE)
+        const k0 = Math.floor(hash(b.id + w.a[0]) * 4)
+        for (let k = 0; k < panels; k++) {
+          const t0 = (k * MURAL_TILE) / w.len
+          const t1 = Math.min(1, ((k + 1) * MURAL_TILE) / w.len)
+          const at = (t: number): Pt => [l[0] + (r[0] - l[0]) * t, l[1] + (r[1] - l[1]) * t]
+          quad(at(t0), at(t1), w.n, 0, top, atlas.mural((k0 + k) % 4, (t1 - t0) * w.len, top))
+        }
+      }
+      if (pos.length > start) ranges.set(b.id, [start, pos.length])
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    geo.computeBoundingSphere()
+    // decals sit a few centimetres off the wall; polygonOffset keeps them from flickering against it at a distance
+    const mat = new THREE.MeshStandardMaterial({
+      map: atlas.map,
+      ...(atlas.glow ? { emissive: 0xffffff, emissiveMap: atlas.glow, emissiveIntensity: TOD.windows * 1.4 } : {}),
+      roughness: 0.75,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4,
+    })
+    return { geo, mat, ranges, rest: Float32Array.from(pos) }
+  }, [])
+  // a building faded out of the camera's way takes its signs and murals with it (collapsed to nothing)
+  const hidden = useMemo(() => new Set<string>(), [])
+  useFrame(() => {
+    let changed = false
+    for (const o of occluders) {
+      const id = o.mesh.userData.building as string
+      const range = ranges.get(id)
+      if (!range) continue
+      const hide = o.fade < 0.98
+      if (hide === hidden.has(id)) continue
+      changed = true
+      const arr = geo.attributes.position.array as Float32Array
+      if (hide) {
+        hidden.add(id)
+        arr.fill(0, range[0], range[1])
+      } else {
+        hidden.delete(id)
+        arr.set(rest.subarray(range[0], range[1]), range[0])
+      }
+    }
+    if (changed) geo.attributes.position.needsUpdate = true
+  })
+  useEffect(
+    () => () => {
+      geo.dispose()
+      mat.dispose()
+      mat.map?.dispose()
+      mat.emissiveMap?.dispose()
+    },
+    [geo, mat],
+  )
+  return <mesh geometry={geo} material={mat} receiveShadow frustumCulled={false} />
 }
 
 /** The blocks around the playable area: one merged mesh per facade colour, no fading, no physics. */
@@ -399,6 +440,7 @@ export function Buildings() {
       {BUILDINGS.map((b) => (
         <Building key={b.id} b={b} />
       ))}
+      <Decals />
       <Awnings />
     </group>
   )
