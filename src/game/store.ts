@@ -56,13 +56,16 @@ function readSettings(): Settings {
     graphics: 'high',
     showPerf: typeof location !== 'undefined' && /[?&]debug\b/.test(location.search),
   }
+  // URL overrides beat saved settings: ?debug shows the overlay, ?graphics=low|high picks the level
+  const g = typeof location !== 'undefined' ? /[?&]graphics=(low|high)\b/.exec(location.search)?.[1] : undefined
+  const overrides: Partial<Settings> = { ...(base.showPerf ? { showPerf: true } : {}), ...(g ? { graphics: g as Graphics } : {}) }
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...base, ...JSON.parse(raw), ...(base.showPerf ? { showPerf: true } : {}) }
+    if (raw) return { ...base, ...JSON.parse(raw), ...overrides }
   } catch {
     /* storage blocked: defaults are fine */
   }
-  return base
+  return { ...base, ...overrides }
 }
 
 export const settings = createStore<Settings>(readSettings(), (s) => {

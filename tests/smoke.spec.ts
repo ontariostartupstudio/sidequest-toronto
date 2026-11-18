@@ -24,8 +24,12 @@ function watchErrors(page: Page) {
   return errors
 }
 
-async function load(page: Page) {
-  await page.goto('/')
+/**
+ * CI runners have no GPU, so shadows and street life make the scene crawl (about 1 fps). Gameplay checks run at
+ * Graphics Low; the page-load check runs the default (High) so a broken high-quality scene still fails the gate.
+ */
+async function load(page: Page, graphics: 'low' | 'high' = 'low') {
+  await page.goto(`/?graphics=${graphics}`)
   await page.waitForFunction(() => {
     const s = window.__sq?.state() as { ready?: boolean } | undefined
     return !!s?.ready
@@ -75,7 +79,7 @@ async function walkToMarker(page: Page, info: TestInfo, id: string, budgetMs: nu
 
 test('page loads, keeps page zoom, no errors', async ({ page }) => {
   const errors = watchErrors(page)
-  await load(page)
+  await load(page, 'high')
   const viewport = await page.locator('meta[name="viewport"]').getAttribute('content')
   expect(viewport).not.toMatch(/user-scalable\s*=\s*(no|0)/i)
   expect(viewport).not.toMatch(/maximum-scale/i)
