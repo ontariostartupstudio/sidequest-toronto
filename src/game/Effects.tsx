@@ -79,10 +79,14 @@ export function TapFeedback() {
   )
 }
 
-/** Steps the pixel ratio down when fps drops below 50 and back up when it holds 58+. */
+/**
+ * Steps the pixel ratio down when fps stays below 50, and back up only when it holds 58+ for a while — and never
+ * back up to a level that already proved too slow. Every change resizes the canvas, which can flash, so it has to
+ * settle rather than oscillate.
+ */
 export function AdaptiveDpr() {
   const setDpr = useThree((s) => s.setDpr)
-  const st = useRef({ frames: 0, t0: performance.now(), good: 0 })
+  const st = useRef({ frames: 0, t0: performance.now(), good: 0, bad: 0, ceiling: Infinity, start: performance.now() })
   const maxDpr = Math.min(window.devicePixelRatio || 1, 2)
   const minDpr = Math.min(0.6, maxDpr)
   useEffect(() => {
@@ -106,17 +110,34 @@ export function AdaptiveDpr() {
     perf.fps = Math.round(fps)
     s.frames = 0
     s.t0 = now
-    if (fps < 50 && perf.dpr > minDpr) {
-      perf.dpr = Math.max(minDpr, +(perf.dpr * 0.85).toFixed(2))
-      setDpr(perf.dpr)
+    // the first seconds are loading and shader compiling: fps there says nothing about the steady state
+    if (now - s.start < 3000) return
+    const change = (next: number) => {
+      perf.dpr = next
+      perf.dprChanges++
+      setDpr(next)
       s.good = 0
-    } else if (fps >= 58 && perf.dpr < maxDpr) {
-      if (++s.good >= 2) {
-        perf.dpr = Math.min(maxDpr, +(perf.dpr * 1.12).toFixed(2))
-        setDpr(perf.dpr)
-        s.good = 0
+      s.bad = 0
+    }
+    if (fps < 50) {
+      s.good = 0
+      // two slow seconds in a row before stepping down; remember this level was too much
+      if (++s.bad >= 2 && perf.dpr > minDpr) {
+        s.ceiling = perf.dpr
+        // fps scales with pixel count (dpr²): jump straight to the ratio that should hold ~55 fps, so the canvas
+        // resizes once instead of stepping down several times
+        const target = perf.dpr * Math.sqrt(Math.max(fps, 1) / 55)
+        change(Math.max(minDpr, +Math.min(perf.dpr * 0.85, target).toFixed(2)))
       }
-    } else s.good = 0
+    } else if (fps >= 58) {
+      s.bad = 0
+      // one step back up, to just under the level that proved too slow (or +12% if nothing has failed yet)
+      const up = Math.min(maxDpr, +(Number.isFinite(s.ceiling) ? s.ceiling * 0.9 : perf.dpr * 1.12).toFixed(2))
+      if (up > perf.dpr * 1.03 && ++s.good >= 6) change(up)
+    } else {
+      s.good = 0
+      s.bad = 0
+    }
   })
   return null
 }
@@ -147,6 +168,8 @@ export function TestHooks() {
         dpr: perf.dpr,
         latencyMs: perf.latencies.length ? perf.latencies.slice() : [],
         render: { calls: gl.info.render.calls, triangles: gl.info.render.triangles },
+        dprChanges: perf.dprChanges,
+        fadeStarts: perf.fadeStarts,
       }),
       markerScreen: (id) => {
         const m = MARKERS.find((q) => q.id === id)

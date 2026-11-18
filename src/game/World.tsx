@@ -7,7 +7,14 @@ import { pointInRing, triangulate, type Pt, type Ring } from './geom'
 import { BUILDINGS, DATA, PROPS, ROADS, type Footprint } from './level'
 import { TOD } from './timeOfDay'
 
-export type Occluder = { mesh: THREE.Mesh; mats: THREE.MeshStandardMaterial[]; fade: number; target: number }
+export type Occluder = {
+  mesh: THREE.Mesh
+  mats: THREE.MeshStandardMaterial[]
+  fade: number
+  target: number
+  /** stays faded until this time (ms) even if the camera ray stops touching it, so it can't flicker */
+  holdUntil: number
+}
 export const occluders: Occluder[] = []
 /** Solid-looking meshes a tap should land on but that never fade (the blocks around the playable area). */
 export const tapTargets: THREE.Mesh[] = []
@@ -206,7 +213,7 @@ function Building({ b }: { b: Footprint }) {
   useEffect(() => {
     const mesh = ref.current
     if (!mesh) return
-    const o: Occluder = { mesh, mats, fade: 1, target: 1 }
+    const o: Occluder = { mesh, mats, fade: 1, target: 1, holdUntil: 0 }
     occluders.push(o)
     return () => {
       const i = occluders.indexOf(o)

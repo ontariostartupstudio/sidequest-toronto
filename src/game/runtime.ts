@@ -60,6 +60,10 @@ export const perf = {
   lastLatencyMs: null as number | null,
   latencies: [] as number[],
   frameTimes: [] as number[],
+  /** how often the pixel ratio changed (each change resizes the canvas, which can flash) */
+  dprChanges: 0,
+  /** how often a building started fading out of the way */
+  fadeStarts: 0,
 }
 
 /** Tap feedback rings drawn on the ground */

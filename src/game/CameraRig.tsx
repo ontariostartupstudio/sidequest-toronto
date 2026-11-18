@@ -5,13 +5,16 @@ import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RUN } from './constants'
-import { cam, input, player } from './runtime'
+import { cam, input, perf, player } from './runtime'
 import { settings, ui } from './store'
 import { occluders } from './World'
 
 export const ZOOM_NEAR = 5.5
 export const ZOOM_FAR = 90
 const LOOK_RAD_PER_PX = 0.0065
+const FADED = 0.16
+const FADE_HOLD_MS = 600
+const fadedNow = new Set<object>()
 const EASE_BACK_AFTER_MS = 2000
 
 import { camQuery as query } from './camQuery'
@@ -128,7 +131,14 @@ export function CameraRig() {
     }
 
     // ---- fade buildings between the camera and the player ----
-    for (const o of occluders) o.target = 1
+    // A building fades when a sight line to the player touches it and stays faded until the line has been clear
+    // for FADE_HOLD_MS; without the hold, a wall right beside the sidewalk flickers as the camera moves.
+    const wasFaded = fadedNow
+    wasFaded.clear()
+    for (const o of occluders) {
+      if (o.target < 1) wasFaded.add(o)
+      o.target = now < o.holdUntil ? FADED : 1
+    }
     const pts = [
       new THREE.Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z),
       new THREE.Vector3(player.pos.x, player.pos.y - 0.6, player.pos.z),
@@ -142,9 +152,13 @@ export function CameraRig() {
       ray.far = Math.max(0, len - 0.2)
       for (const h of ray.intersectObjects(meshes, false)) {
         const o = occluders.find((q) => q.mesh === h.object)
-        if (o) o.target = 0.16
+        if (o) {
+          o.target = FADED
+          o.holdUntil = now + FADE_HOLD_MS
+        }
       }
     }
+    for (const o of occluders) if (o.target < 1 && !wasFaded.has(o)) perf.fadeStarts++
     const fk = 1 - Math.exp(-dt * (reduce ? 40 : 10))
     for (const o of occluders) {
       if (Math.abs(o.fade - o.target) < 0.002) continue
