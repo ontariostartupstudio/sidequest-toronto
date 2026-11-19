@@ -515,3 +515,90 @@ body.lefty .actions {
   border-radius: 50%;
   flex: none;
 }
+
+/* riding Line 1: the tunnel, the line strip, then the station you reach */
+.subway {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background: radial-gradient(ellipse at 50% 40%, #1f2933, #07090c 70%);
+  color: #f2f2ee;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: calc(var(--safe-t) + 24px) 24px calc(var(--safe-b) + 24px);
+  gap: 14px;
+  animation: subway-in 0.4s ease-out;
+}
+@keyframes subway-in {
+  from {
+    opacity: 0;
+  }
+}
+.subway .tag {
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.subway .line1 {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #d5c82b;
+  color: #111;
+  font-weight: 800;
+}
+.subway .strip {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  gap: 0;
+  overflow: hidden;
+}
+.subway .strip li {
+  flex: 1;
+  position: relative;
+  padding-top: 18px;
+  font-size: 0.8rem;
+  color: #b8bec5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.subway .strip li::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: #d5c82b;
+}
+.subway .strip li::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid #d5c82b;
+}
+.subway .strip li.from,
+.subway .strip li.to {
+  color: #fff;
+  font-weight: 700;
+}
+.subway h2 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.subway .desc {
+  color: #d8dce0;
+  max-width: 34em;
+}

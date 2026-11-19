@@ -3,7 +3,9 @@
 // action buttons) and carries out the choice; Player.tsx moves the player while riding.
 
 import { BOUNDS, FURNITURE, MARKERS } from './level'
-import { cam, nav, player } from './runtime'
+import { cam, nav, player, setLevel } from './runtime'
+import { at, nextDepartures, PLATFORM_HALF_W, STAIRS, SUBWAY, toStation, TRAIN_LEN, trainAt } from './subway'
+import { ENTRANCES, subwayClock } from './world/Station'
 import { ui, type RideAction } from './store'
 import type { Vehicle } from './traffic'
 import { traffic } from './world/Traffic'
@@ -92,8 +94,32 @@ function endRide(note?: string) {
   ui.set({ ride: null, toast: note ?? null })
 }
 
+const ENTRANCE_REACH = 5
+const STAIRS_REACH = 8
+/** Riding Line 1 (the HUD shows the ride; the player waits on the platform meanwhile). */
+const subwayRide = { dir: null as 'sb' | 'nb' | null, started: 0 }
+
+/** Underground at Osgoode: the stairs, and a train with its doors open on the player's side. */
+function stationActions(): RideAction[] {
+  const out: RideAction[] = []
+  const p = toStation(player.pos.x, player.pos.z)
+  const clock = subwayClock()
+  for (const dir of ['sb', 'nb'] as const) {
+    const t = trainAt(dir, clock)
+    if (!t?.doorsOpen) continue
+    // southbound trains stop on the west side (v < 0), northbound on the east
+    const nearEdge = dir === 'sb' ? p.v < -PLATFORM_HALF_W + 2.5 : p.v > PLATFORM_HALF_W - 2.5
+    const [u0, u1] = dir === 'sb' ? [t.u - TRAIN_LEN, t.u] : [t.u, t.u + TRAIN_LEN]
+    if (nearEdge && p.u > u0 && p.u < u1) out.push({ id: `board-${dir}`, label: `Board Line 1 to ${SUBWAY.towards[dir]}` })
+  }
+  if (STAIRS.some((st) => Math.abs(p.u - st.u) < STAIRS_REACH)) out.push({ id: 'exit-station', label: 'Exit to Queen St W' })
+  return out
+}
+
 /** What the player can do right now, most relevant first. */
 export function availableActions(): RideAction[] {
+  if (ui.get().subway) return []
+  if (player.level === 'under') return stationActions()
   const r = player.ride
   const fast: RideAction = { id: 'fast', label: 'Hold to go faster', secondary: true, hold: true }
   if (r?.kind === 'streetcar') {
@@ -122,14 +148,21 @@ export function availableActions(): RideAction[] {
     const b = besideVehicle(taxi)
     if (b.along < taxi.len / 2 + 1 && b.side < TAXI_REACH) out.push({ id: 'taxi-in', label: 'Get in the taxi' })
   }
+  if (ENTRANCES.some((e) => near(e.x, e.z, ENTRANCE_REACH))) out.push({ id: 'enter-station', label: 'Enter Osgoode station' })
   if (docks.some((d) => near(d.x!, d.z!, DOCK_REACH))) out.push({ id: 'bike', label: 'Take a Bike Share bike' })
   if (lockedBike.at && near(lockedBike.at.x, lockedBike.at.z, DOCK_REACH)) out.push({ id: 'unlock', label: 'Ride your bike' })
   if (!taxi) out.push({ id: 'taxi-call', label: 'Call a taxi', secondary: true })
   return out
 }
 
+const minutes = (s: number | null) => (s === null ? 'no more today' : s < 45 ? 'now' : `${Math.max(1, Math.round(s / 60))} min`)
+
 /** A one-line status for the ride banner. */
 export function rideStatus(): { title: string; sub: string } | null {
+  if (player.level === 'under') {
+    const n = nextDepartures(subwayClock())
+    return { title: 'Osgoode · Line 1', sub: `To ${SUBWAY.towards.sb} ${minutes(n.sb)} · To ${SUBWAY.towards.nb} ${minutes(n.nb)}` }
+  }
   const r = player.ride
   if (r?.kind === 'streetcar') {
     const next = traffic.nextStop(r.v)
@@ -205,6 +238,45 @@ export function doAction(id: string, arg?: string) {
       ui.set({ taxiSheet: true })
       break
     }
+    case 'enter-station': {
+      // down the stairs at the end of the platform nearest the entrance
+      const e = ENTRANCES.reduce((a, b) => (Math.hypot(b.x - player.pos.x, b.z - player.pos.z) < Math.hypot(a.x - player.pos.x, a.z - player.pos.z) ? b : a))
+      const st = STAIRS.reduce((a, b) => {
+        const pa = at(a.u, 0)
+        const pb = at(b.u, 0)
+        return Math.hypot(pb[0] - e.x, pb[1] - e.z) < Math.hypot(pa[0] - e.x, pa[1] - e.z) ? b : a
+      })
+      const [x, z] = at(st.u + (st.end === 'north' ? 4 : -4), 0)
+      if (player.ride?.kind === 'bike') lockedBike.at = { x: player.pos.x, z: player.pos.z }
+      player.ride = null
+      setLevel('under', x, z)
+      break
+    }
+    case 'exit-station': {
+      const p = toStation(player.pos.x, player.pos.z)
+      const st = STAIRS.reduce((a, b) => (Math.abs(b.u - p.u) < Math.abs(a.u - p.u) ? b : a))
+      const [sx, sz] = at(st.u, 0)
+      const e = ENTRANCES.reduce((a, b) => (Math.hypot(b.x - sx, b.z - sz) < Math.hypot(a.x - sx, a.z - sz) ? b : a))
+      setLevel('street', e.x, e.z)
+      const spot = nav.nearestWalkable({ x: e.x + 2, z: e.z }, 10)
+      if (spot) player.pos.set(spot.x, player.pos.y, spot.z)
+      break
+    }
+    case 'board-sb':
+    case 'board-nb': {
+      const dir = id === 'board-sb' ? 'sb' : 'nb'
+      subwayRide.dir = dir
+      subwayRide.started = performance.now()
+      ui.set({ subway: { towards: SUBWAY.towards[dir], next: SUBWAY.next[dir][0] ?? '', arrived: false } })
+      break
+    }
+    case 'subway-back': {
+      subwayRide.dir = null
+      ui.set({ subway: null, toast: 'Back at Osgoode' })
+      const [x, z] = at(0, 0)
+      setLevel('under', x, z)
+      break
+    }
     case 'taxi-where':
       ui.set({ taxiSheet: true })
       break
@@ -227,6 +299,9 @@ const offMap = (v: Vehicle) => v.x < BOUNDS.minX + 4 || v.x > BOUNDS.maxX - 4 ||
 let last = ''
 /** Called every frame by the ride system: rides that end on their own, and the HUD's state. */
 export function refresh(force = false) {
+  // a Line 1 ride reaches the next station after a short trip through the tunnel
+  const sw = ui.get().subway
+  if (sw && !sw.arrived && performance.now() - subwayRide.started > 7000) ui.set({ subway: { ...sw, arrived: true } })
   const r = player.ride
   // a streetcar that's at a stop when the player asked to get off; or at the end of what's mapped
   if (r?.kind === 'streetcar' && r.v.dwell > 0 && r.alightNext) endRide()

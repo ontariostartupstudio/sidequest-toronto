@@ -14,6 +14,7 @@ import { markHintSeen, settings, ui } from './store'
 import { G_PLAYER, groups, RUN, WALK } from './constants'
 import { buildingAt, buildingFade, tapTargets } from './World'
 import { BIKE_SPEED, lockedBike, refresh as refreshRides } from './rides'
+import { UNDER_Y } from './subway'
 
 const ACCEL = 38 // m/s² — reaches full run in ~0.16 s, so the first frame after input already moves
 const DECEL = 30
@@ -94,7 +95,8 @@ export function Player() {
     }
     markHintSeen('walk')
     // markers win: generous screen-space hit radius
-    const m = pickMarker(x, y, camera, size.width, size.height)
+    const under = player.level === 'under'
+    const m = under ? null : pickMarker(x, y, camera, size.width, size.height)
     if (m) {
       const d = Math.hypot(m.x - player.pos.x, m.z - player.pos.z)
       if (d < OPEN_NEAR) {
@@ -110,7 +112,8 @@ export function Player() {
     ndc.set((x / size.width) * 2 - 1, -(y / size.height) * 2 + 1)
     ray.setFromCamera(ndc, camera)
     // tapping a building walks to the nearest reachable spot in front of it; faded buildings are see-through
-    const hits = ray.intersectObjects([...buildingFade.meshes, ...tapTargets], false).filter((h) => {
+    // underground the street's buildings are hidden overhead: taps go to the platform floor
+    const hits = (under ? [] : ray.intersectObjects([...buildingFade.meshes, ...tapTargets], false)).filter((h) => {
       const b = buildingAt(h)
       return b < 0 || buildingFade.fade[b] > 0.6
     })
@@ -119,7 +122,7 @@ export function Player() {
     if (hits.length) {
       gx = hits[0].point.x
       gz = hits[0].point.z
-    } else if (ray.ray.intersectPlane(groundPlane, hitPoint)) {
+    } else if (((groundPlane.constant = under ? -UNDER_Y : 0), ray.ray.intersectPlane(groundPlane, hitPoint))) {
       if (hitPoint.distanceTo(ray.ray.origin) > 400) return // horizon / sky
       gx = hitPoint.x
       gz = hitPoint.z
@@ -248,7 +251,9 @@ export function Player() {
     player.grounded = controller.computedGrounded()
     const before = player.pos.clone()
     player.pos.set(player.pos.x + m.x, player.pos.y + m.y, player.pos.z + m.z)
-    if (player.pos.y < -5) player.pos.set(player.pos.x, 2, player.pos.z) // safety net
+    // safety net: fell through the floor of whichever level they're on
+    const floorY = player.level === 'under' ? UNDER_Y : 0
+    if (player.pos.y < floorY - 5) player.pos.set(player.pos.x, floorY + 2, player.pos.z)
     rb.setNextKinematicTranslation(player.pos)
 
     const moved = Math.hypot(player.pos.x - before.x, player.pos.z - before.z)

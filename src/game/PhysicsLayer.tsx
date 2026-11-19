@@ -8,6 +8,8 @@ import { convexPieces, signedArea } from './geom'
 import { BOUNDS, OBSTACLES } from './level'
 import { Player } from './Player'
 import { traffic } from './world/Traffic'
+import { CEILING, HALF_BOX_L, HALF_BOX_W, PLATFORM_HALF_W, PLATFORM_LEN, PLATFORM_RING, rect, UNDER_Y } from './subway'
+import type { Ring } from './geom'
 import type { VehicleType } from './traffic'
 import { physicsReady, player } from './runtime'
 
@@ -29,6 +31,7 @@ export default function PhysicsLayer() {
   return (
     <Physics timeStep="vary" interpolate={false} gravity={[0, -20, 0]}>
       <WorldColliders />
+      <StationColliders />
       <TrafficBodies />
       <FirstStep />
       <CameraCollision />
@@ -166,5 +169,43 @@ function TrafficBodies() {
         )),
       )}
     </>
+  )
+}
+
+/**
+ * Osgoode station, underground: the island platform's floor, a rail along its edges and ends (no walking onto the
+ * tracks), and the station's walls and ceiling, which also keep the camera inside.
+ */
+function StationColliders() {
+  const pieces = useMemo(() => {
+    const prism = (ring: Ring, y0: number, y1: number) => {
+      const pts = new Float32Array(ring.length * 6)
+      ring.forEach(([x, z], i) => pts.set([x, y0, z, x, y1, z], i * 6))
+      return pts
+    }
+    const l = PLATFORM_LEN / 2
+    const w = PLATFORM_HALF_W
+    const BL = HALF_BOX_L
+    const BW = HALF_BOX_W
+    const top = UNDER_Y + CEILING
+    return [
+      { pts: prism(PLATFORM_RING, UNDER_Y - 1, UNDER_Y), g: G_GROUND },
+      { pts: prism(rect(-l, l, -w - 0.3, -w), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
+      { pts: prism(rect(-l, l, w, w + 0.3), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
+      { pts: prism(rect(-l - 0.3, -l, -w, w), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
+      { pts: prism(rect(l, l + 0.3, -w, w), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
+      { pts: prism(rect(-BL, BL, -BW, BW), top, top + 1), g: G_BUILDING },
+      { pts: prism(rect(-BL, BL, -BW - 1, -BW), UNDER_Y - 3, top), g: G_BUILDING },
+      { pts: prism(rect(-BL, BL, BW, BW + 1), UNDER_Y - 3, top), g: G_BUILDING },
+      { pts: prism(rect(-BL - 1, -BL, -BW - 1, BW + 1), UNDER_Y - 3, top), g: G_BUILDING },
+      { pts: prism(rect(BL, BL + 1, -BW - 1, BW + 1), UNDER_Y - 3, top), g: G_BUILDING },
+    ]
+  }, [])
+  return (
+    <RigidBody type="fixed" colliders={false}>
+      {pieces.map((p, i) => (
+        <ConvexHullCollider key={i} args={[p.pts]} collisionGroups={groups([p.g])} />
+      ))}
+    </RigidBody>
   )
 }

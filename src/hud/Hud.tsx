@@ -9,6 +9,7 @@ import * as THREE from 'three'
 import { MARKER_Y } from '../game/Markers'
 import { cam, input, perf, player, requests } from '../game/runtime'
 import { doAction, setBoost } from '../game/rides'
+import { SUBWAY } from '../game/subway'
 import { hintSeen, settings, ui, useStore, type TextSize } from '../game/store'
 
 const KIND_LABEL = { city: 'City mission', nb: 'Neighbour mission', sp: 'Sponsored' } as const
@@ -53,6 +54,11 @@ const SIDE_L = 0
 const SIDE_R = 1
 const SIDE_T = 2
 const SIDE_B = 3
+
+function OffscreenMarkersOnStreet() {
+  const { level } = useStore(ui)
+  return level === 'street' ? <OffscreenMarkers /> : null
+}
 
 function OffscreenMarkers() {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({})
@@ -442,6 +448,47 @@ function Toast() {
   )
 }
 
+/** Riding Line 1: through the tunnel to the next station, which (for now) is beyond the map. */
+function SubwayRide() {
+  const s = useStore(ui)
+  const r = s.subway
+  if (!r) return null
+  const dir = r.towards === SUBWAY.towards.sb ? 'sb' : 'nb'
+  const stops = ['Osgoode', ...SUBWAY.next[dir].slice(0, 4)]
+  const path = /St Andrew|Union|King|Queen\b/.test(r.next)
+  return (
+    <section className="subway" role="dialog" aria-labelledby="subway-title" data-testid="subway">
+      <p className="tag">
+        <span className="line1">1</span> Line 1 · to {r.towards}
+      </p>
+      <ol className="strip">
+        {stops.map((n, i) => (
+          <li key={n} className={i === 0 ? 'from' : i === 1 ? 'to' : ''}>
+            {n}
+          </li>
+        ))}
+      </ol>
+      {!r.arrived ? (
+        <h2 id="subway-title">Next station: {r.next}</h2>
+      ) : (
+        <>
+          <h2 id="subway-title">{r.next}</h2>
+          <p className="desc">
+            {path
+              ? 'This is where the PATH starts: downtown’s underground walkway, from here to Union and the towers. It opens in Phase 1.'
+              : 'Beyond the map for now: the street grows in later phases.'}
+          </p>
+          <div className="row">
+            <button className="primary" type="button" data-testid="subway-back" onClick={() => doAction('subway-back')}>
+              Ride back to Osgoode
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
 /** Where should the taxi go: the places on the map. */
 function TaxiSheet() {
   const s = useStore(ui)
@@ -489,9 +536,9 @@ export function Hud() {
   return (
     <div className="hud">
       <Joystick />
-      <OffscreenMarkers />
+      <OffscreenMarkersOnStreet />
       <div className="chip top-left">
-        <b>Queen St W</b>
+        <b>{s.level === 'under' ? 'Osgoode station' : 'Queen St W'}</b>
         <span>{s.ready ? 'Feel prototype' : 'Loading the block…'}</span>
       </div>
       <PerfOverlay />
@@ -535,6 +582,7 @@ export function Hud() {
       <Toast />
       <Hint />
       <TaxiSheet />
+      <SubwayRide />
       <MissionSheet />
       <SettingsSheet />
     </div>

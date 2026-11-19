@@ -109,6 +109,10 @@ export type GameUI = {
   taxiSheet: boolean
   /** a short message shown for a few seconds */
   toast: string | null
+  /** on the street, or underground in the station */
+  level: 'street' | 'under'
+  /** riding Line 1: where to, and whether the ride has reached the next station */
+  subway: { towards: string; next: string; arrived: boolean } | null
   openMarker: string | null
   /** seconds from the tap that started the walk to arrival, for the open card */
   arrivedIn: number | null
@@ -124,6 +128,8 @@ export const ui = createStore<GameUI>({
   actions: [],
   taxiSheet: false,
   toast: null,
+  level: 'street',
+  subway: null,
   openMarker: null,
   arrivedIn: null,
   visited: [],

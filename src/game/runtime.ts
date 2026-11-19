@@ -5,11 +5,46 @@ import { InputManager } from './input'
 import { BOUNDS, OBSTACLES, SPAWN } from './level'
 import { NavGrid, type Vec2 } from './nav'
 import { settings, ui } from './store'
+import { HALF_BOX_L, HALF_BOX_W, PLATFORM_HALF_W, PLATFORM_LEN, rect, UNDER_Y } from './subway'
 
 export const PLAYER_RADIUS = 0.35
 export const PLAYER_HALF_HEIGHT = 0.5 // capsule cylinder half height; total height 1.7 m
 
-export const nav = new NavGrid(BOUNDS, OBSTACLES, PLAYER_RADIUS + 0.15, 0.5)
+/** Walkable grids per level: the street, and underground (the Osgoode platform; the PATH later). */
+export const navs = {
+  street: new NavGrid(BOUNDS, OBSTACLES, PLAYER_RADIUS + 0.15, 0.5),
+  under: underNav(),
+}
+/** The grid for the level the player is on (a live binding: importers always see the current one). */
+export let nav = navs.street
+
+export type Level = keyof typeof navs
+
+/** Move the player between levels: the street, or underground at the station. */
+export function setLevel(level: Level, x: number, z: number) {
+  player.level = level
+  nav = navs[level]
+  player.pos.set(x, (level === 'under' ? UNDER_Y : 0) + PLAYER_HALF_HEIGHT + PLAYER_RADIUS + 0.05, z)
+  player.vel.set(0, 0, 0)
+  player.walk = null
+  ui.set({ level, hint: null })
+}
+
+/** Underground the only walkable ground is the island platform: everything around it is blocked. */
+function underNav() {
+  const big = 80
+  const blocked = [
+    rect(-HALF_BOX_L - big, HALF_BOX_L + big, -HALF_BOX_W - big, -PLATFORM_HALF_W),
+    rect(-HALF_BOX_L - big, HALF_BOX_L + big, PLATFORM_HALF_W, HALF_BOX_W + big),
+    rect(-HALF_BOX_L - big, -PLATFORM_LEN / 2, -PLATFORM_HALF_W, PLATFORM_HALF_W),
+    rect(PLATFORM_LEN / 2, HALF_BOX_L + big, -PLATFORM_HALF_W, PLATFORM_HALF_W),
+  ].map((poly) => ({ poly }))
+  const pts = rect(-HALF_BOX_L, HALF_BOX_L, -HALF_BOX_W, HALF_BOX_W)
+  const xs = pts.map((p) => p[0])
+  const zs = pts.map((p) => p[1])
+  const bounds = { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }
+  return new NavGrid(bounds, blocked, PLAYER_RADIUS + 0.15, 0.5)
+}
 
 export const input = new InputManager({
   size: () => {
@@ -46,6 +81,8 @@ export const player = {
   /** 'path' when following a tap, 'stick' for joystick/keys */
   driver: null as 'path' | 'stick' | null,
   grounded: true,
+  /** the street, or underground at the station */
+  level: 'street' as 'street' | 'under',
   /** riding a streetcar, taxi or bike (see rides.ts) */
   ride: null as import('./rides').Ride | null,
 }
