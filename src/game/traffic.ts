@@ -99,6 +99,8 @@ function splitAtJunctions<T>(items: (readonly [T, Pt[]])[], key: (p: Pt) => stri
   return out.filter(([, l]) => l.length >= 2)
 }
 
+const byS = (a: Vehicle, b: Vehicle) => a.s - b.s
+
 function makeLane(id: number, line: Pt[], kind: Lane['kind'], name: string | null, w: number, oneway?: 1 | -1): Lane {
   const cum = [0]
   for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]))
@@ -158,6 +160,7 @@ export class Traffic {
   time = 0
   /** how much faster the vehicle the player rides runs (the "hold to go faster" button) */
   boost = 1
+  private queues = new Map<number, Vehicle[]>()
 
   constructor(opts: TrafficOptions) {
     let seed = opts.seed ?? 12345
@@ -460,16 +463,18 @@ export class Traffic {
         this.place(v, player.x, player.z, range * 0.55, range)
     }
     // leaders: vehicles on the same lane in the same direction, by distance travelled
-    const groups = new Map<string, Vehicle[]>()
+    // queues reused across frames (no per-frame garbage): emptied, refilled, sorted
+    const groups = this.queues
+    for (const g of groups.values()) g.length = 0
     for (const v of this.vehicles) {
       if (!v.active) continue
       // bikes share the lane with cars (no room to pass on Queen): one queue per lane and direction
-      const k = `${v.lane.id}:${v.dir}`
-      const g = groups.get(k) ?? []
+      const k = v.lane.id * 2 + (v.dir > 0 ? 1 : 0)
+      let g = groups.get(k)
+      if (!g) groups.set(k, (g = []))
       g.push(v)
-      groups.set(k, g)
     }
-    for (const g of groups.values()) g.sort((a, b) => a.s - b.s)
+    for (const g of groups.values()) if (g.length > 1) g.sort(byS)
     for (const g of groups.values())
       for (let i = 0; i < g.length; i++) {
         const v = g[i]

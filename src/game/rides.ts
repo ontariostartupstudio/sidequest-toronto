@@ -190,7 +190,12 @@ export function doAction(id: string, arg?: string) {
   const r = player.ride
   switch (id) {
     case 'board': {
-      const v = traffic.vehicles.find((q) => q.type === 'streetcar' && q.active && q.dwell > 0.6 && besideVehicle(q).side < BOARD_REACH && traffic.nextStop(q))
+      // the same car the button was offered for: beside the player along its length, waiting, with a next stop
+      const v = traffic.vehicles.find((q) => {
+        if (q.type !== 'streetcar' || !q.active || q.dwell <= 0.6 || !traffic.nextStop(q)) return false
+        const b = besideVehicle(q)
+        return b.along < q.len / 2 && b.side < BOARD_REACH
+      })
       if (!v) return
       v.ridden = true
       player.walk = null
@@ -273,7 +278,8 @@ export function doAction(id: string, arg?: string) {
     case 'subway-back': {
       subwayRide.dir = null
       ui.set({ subway: null, toast: 'Back at Osgoode' })
-      const [x, z] = at(0, 0)
+      // between two of the centre-line columns (they stand every 10 m)
+      const [x, z] = at(5, 0)
       setLevel('under', x, z)
       break
     }
@@ -284,10 +290,14 @@ export function doAction(id: string, arg?: string) {
       if (r?.kind !== 'taxi' || !arg) return
       const m = MARKERS.find((q) => q.id === arg)
       if (!m) return
+      ui.set({ taxiSheet: false })
+      // route first: with no way there the taxi stays put and the player can pick somewhere else
+      if (traffic.routeTo(r.v, m.x, m.z) === false) {
+        ui.set({ toast: 'The taxi can’t get there' })
+        break
+      }
       r.dest = m.id
       r.v.hold = false
-      if (!traffic.routeTo(r.v, m.x, m.z)) ui.set({ toast: 'The taxi can’t get there' })
-      ui.set({ taxiSheet: false })
       break
     }
   }

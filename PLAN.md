@@ -241,3 +241,7 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   Osgoode departures by direction and day — 343/346 on weekdays — and the stations each way), `subway.ts` (station
   frame, trains by time), `world/Station.tsx` (entrances, platform hall, trains), levels in `runtime.ts` (`setLevel`,
   per-level nav grids — the PATH will be another underground level). The street is hidden while underground.
+- 2026-11-19 — `/code-review` (high) over everything since 2b (2c-1, 2c-2, 2c-3): 6 findings, all fixed — traffic stopped
+  for a player who was underground (jamming Queen & University), a taxi with no route to the chosen place drove off
+  aimlessly with the rider, "Board" could pick a different streetcar than the one offered, "Ride back" set the player
+  inside a platform column, a flaky 2 ms timing assertion, and per-frame allocations in the traffic step.

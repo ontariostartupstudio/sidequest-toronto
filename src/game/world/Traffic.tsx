@@ -213,7 +213,8 @@ export function TrafficVisuals() {
   const bus = useMemo(() => [{ geo: geos.bus, mat: VC }], [geos])
   const bike = useMemo(() => [{ geo: geos.bike, mat: VC }], [geos])
   const streetcars = useMemo(() => traffic.vehicles.filter((v) => v.type === 'streetcar'), [])
-  useFrame((_, dt) => traffic.update(Math.min(dt, 0.1), player.pos, undefined, !!player.ride && player.ride.kind !== 'bike'))
+  // vehicles stop for the player only when they're actually on the street (not aboard something, not underground)
+  useFrame((_, dt) => traffic.update(Math.min(dt, 0.1), player.pos, undefined, (!!player.ride && player.ride.kind !== 'bike') || player.level !== 'street'))
   return (
     <group>
       <Fleet types={CAR_TYPES} parts={cars} />
