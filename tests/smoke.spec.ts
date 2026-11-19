@@ -69,7 +69,8 @@ async function walkToMarker(page: Page, info: TestInfo, id: string, budgetMs: nu
   if (onScreen) await tapAt(page, p!.x, p!.y, touch)
   else if (touch) await page.getByTestId(`edge-${id}`).tap()
   else await page.getByTestId(`edge-${id}`).click()
-  await expect.poll(async () => (await state(page)).walking || (await state(page)).openMarker === id, { timeout: 5_000 }).toBe(true)
+  // wall time, not game time: on a GPU-less runner a frame can take over a second
+  await expect.poll(async () => (await state(page)).walking || (await state(page)).openMarker === id, { timeout: 30_000 }).toBe(true)
   await expect.poll(async () => (await state(page)).openMarker, { timeout: budgetMs }).toBe(id)
   await expect(page.getByTestId('mission-card')).toBeVisible()
   const s = await state(page)
