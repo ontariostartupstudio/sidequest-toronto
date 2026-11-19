@@ -8,13 +8,12 @@ import * as THREE from 'three'
 import { JOY_RUN } from './input'
 import { pickMarker } from './Markers'
 import { pathLength } from './nav'
-import { cam, feedback, input, nav, perf, physicsReady, player, PLAYER_HALF_HEIGHT, PLAYER_RADIUS, requests } from './runtime'
+import { cam, feedback, input, LEVEL_Y, nav, perf, physicsReady, player, PLAYER_HALF_HEIGHT, PLAYER_RADIUS, requests } from './runtime'
 import { MARKERS } from './level'
 import { markHintSeen, settings, ui } from './store'
 import { G_PLAYER, groups, RUN, WALK } from './constants'
 import { buildingAt, buildingFade, tapTargets } from './World'
 import { BIKE_SPEED, lockedBike, refresh as refreshRides } from './rides'
-import { UNDER_Y } from './subway'
 
 const ACCEL = 38 // m/s² — reaches full run in ~0.16 s, so the first frame after input already moves
 const DECEL = 30
@@ -95,7 +94,7 @@ export function Player() {
     }
     markHintSeen('walk')
     // markers win: generous screen-space hit radius
-    const under = player.level === 'under'
+    const under = player.level !== 'street'
     const m = under ? null : pickMarker(x, y, camera, size.width, size.height)
     if (m) {
       const d = Math.hypot(m.x - player.pos.x, m.z - player.pos.z)
@@ -122,7 +121,7 @@ export function Player() {
     if (hits.length) {
       gx = hits[0].point.x
       gz = hits[0].point.z
-    } else if (((groundPlane.constant = under ? -UNDER_Y : 0), ray.ray.intersectPlane(groundPlane, hitPoint))) {
+    } else if (((groundPlane.constant = -LEVEL_Y[player.level]), ray.ray.intersectPlane(groundPlane, hitPoint))) {
       if (hitPoint.distanceTo(ray.ray.origin) > 400) return // horizon / sky
       gx = hitPoint.x
       gz = hitPoint.z
@@ -252,7 +251,7 @@ export function Player() {
     const before = player.pos.clone()
     player.pos.set(player.pos.x + m.x, player.pos.y + m.y, player.pos.z + m.z)
     // safety net: fell through the floor of whichever level they're on
-    const floorY = player.level === 'under' ? UNDER_Y : 0
+    const floorY = LEVEL_Y[player.level]
     if (player.pos.y < floorY - 5) player.pos.set(player.pos.x, floorY + 2, player.pos.z)
     rb.setNextKinematicTranslation(player.pos)
 

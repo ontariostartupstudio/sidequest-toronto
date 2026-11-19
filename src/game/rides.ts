@@ -3,8 +3,9 @@
 // action buttons) and carries out the choice; Player.tsx moves the player while riding.
 
 import { BOUNDS, FURNITURE, MARKERS } from './level'
-import { cam, nav, player, setLevel } from './runtime'
-import { at, nextDepartures, PLATFORM_HALF_W, STAIRS, SUBWAY, toStation, TRAIN_LEN, trainAt } from './subway'
+import { floorOfLevel, LANDMARKS, pathWorld, placeName } from './path'
+import { cam, nav, player, setLevel, type Level } from './runtime'
+import { arrivalAt, nextDepartures, OSGOODE, ST_ANDREW, SUBWAY, TRAIN_LEN, trainAt, type Dir, type Station } from './subway'
 import { ENTRANCES, subwayClock } from './world/Station'
 import { ui, type RideAction } from './store'
 import type { Vehicle } from './traffic'
@@ -96,30 +97,50 @@ function endRide(note?: string) {
 
 const ENTRANCE_REACH = 5
 const STAIRS_REACH = 8
-/** Riding Line 1 (the HUD shows the ride; the player waits on the platform meanwhile). */
-const subwayRide = { dir: null as 'sb' | 'nb' | null, started: 0 }
+const LINK_REACH = 5
 
-/** Underground at Osgoode: the stairs, and a train with its doors open on the player's side. */
-function stationActions(): RideAction[] {
+const stationOf = (level: Level) => (level === 'osgoode' ? OSGOODE : level === 'standrew' ? ST_ANDREW : null)
+const levelOf = (st: Station): Level => (st === OSGOODE ? 'osgoode' : 'standrew')
+/** The next station a Line 1 train reaches from `st` going `dir`, when the game has it. */
+const nextBuilt = (st: Station, dir: Dir) => (st === OSGOODE && dir === 'sb' ? ST_ANDREW : st === ST_ANDREW && dir === 'nb' ? OSGOODE : null)
+
+/** A few steps onto the platform from the stairs at `u`, between two of the centre-line columns (every 10 m). */
+const clearOfColumns = (u: number) => Math.sign(u) * (Math.floor(Math.abs(u) / 10 - 0.5) * 10 + 5)
+
+/** Riding Line 1 (the HUD shows the ride; the player waits on the platform meanwhile). */
+const subwayRide = { dir: null as Dir | null, from: OSGOODE, to: null as Station | null, arriveAt: 0 }
+
+/** On a platform: a train with its doors open on the player's side, and the stairs. */
+function stationActions(st: Station): RideAction[] {
   const out: RideAction[] = []
-  const p = toStation(player.pos.x, player.pos.z)
+  const p = st.toStation(player.pos.x, player.pos.z)
   const clock = subwayClock()
   for (const dir of ['sb', 'nb'] as const) {
-    const t = trainAt(dir, clock)
+    const t = trainAt(dir, clock, st)
     if (!t?.doorsOpen) continue
     // southbound trains stop on the west side (v < 0), northbound on the east
-    const nearEdge = dir === 'sb' ? p.v < -PLATFORM_HALF_W + 2.5 : p.v > PLATFORM_HALF_W - 2.5
+    const nearEdge = dir === 'sb' ? p.v < -st.halfW + 2.5 : p.v > st.halfW - 2.5
     const [u0, u1] = dir === 'sb' ? [t.u - TRAIN_LEN, t.u] : [t.u, t.u + TRAIN_LEN]
     if (nearEdge && p.u > u0 && p.u < u1) out.push({ id: `board-${dir}`, label: `Board Line 1 to ${SUBWAY.towards[dir]}` })
   }
-  if (STAIRS.some((st) => Math.abs(p.u - st.u) < STAIRS_REACH)) out.push({ id: 'exit-station', label: 'Exit to Queen St W' })
+  if (st === OSGOODE && st.stairs.some((s) => Math.abs(p.u - s.u) < STAIRS_REACH)) out.push({ id: 'exit-station', label: 'Exit to Queen St W' })
+  if (st === ST_ANDREW && pathWorld().standrewUp.some((s) => Math.abs(p.u - s.u) < STAIRS_REACH)) out.push({ id: 'station-up', label: 'Up to the PATH' })
   return out
+}
+
+/** In the PATH: stairs to the other floor or down to the platform. */
+function pathActions(level: Level): RideAction[] {
+  const f = floorOfLevel(level)
+  if (!f) return []
+  return f.links.flatMap((l, i) => (near(l.x, l.z, LINK_REACH) ? [{ id: `link-${i}`, label: l.label }] : []))
 }
 
 /** What the player can do right now, most relevant first. */
 export function availableActions(): RideAction[] {
   if (ui.get().subway) return []
-  if (player.level === 'under') return stationActions()
+  const st = stationOf(player.level)
+  if (st) return stationActions(st)
+  if (player.level !== 'street') return pathActions(player.level)
   const r = player.ride
   const fast: RideAction = { id: 'fast', label: 'Hold to go faster', secondary: true, hold: true }
   if (r?.kind === 'streetcar') {
@@ -159,9 +180,17 @@ const minutes = (s: number | null) => (s === null ? 'no more today' : s < 45 ? '
 
 /** A one-line status for the ride banner. */
 export function rideStatus(): { title: string; sub: string } | null {
-  if (player.level === 'under') {
-    const n = nextDepartures(subwayClock())
-    return { title: 'Osgoode · Line 1', sub: `To ${SUBWAY.towards.sb} ${minutes(n.sb)} · To ${SUBWAY.towards.nb} ${minutes(n.nb)}` }
+  const st = stationOf(player.level)
+  if (st) {
+    const n = nextDepartures(subwayClock(), st)
+    return { title: `${st.name} · Line 1`, sub: `To ${SUBWAY.towards.sb} ${minutes(n.sb)} · To ${SUBWAY.towards.nb} ${minutes(n.nb)}` }
+  }
+  const f = floorOfLevel(player.level)
+  if (f) {
+    const { x, z } = player.pos
+    // tens of metres, as the crow flies: the PATH's own signs give direction, not distance
+    const far = (l: (typeof LANDMARKS)[number]) => `${l.name} ${Math.max(10, Math.round(Math.hypot(l.x - x, l.z - z) / 10) * 10)} m`
+    return { title: placeName(f, x, z), sub: LANDMARKS.map(far).join(' · ') }
   }
   const r = player.ride
   if (r?.kind === 'streetcar') {
@@ -246,41 +275,54 @@ export function doAction(id: string, arg?: string) {
     case 'enter-station': {
       // down the stairs at the end of the platform nearest the entrance
       const e = ENTRANCES.reduce((a, b) => (Math.hypot(b.x - player.pos.x, b.z - player.pos.z) < Math.hypot(a.x - player.pos.x, a.z - player.pos.z) ? b : a))
-      const st = STAIRS.reduce((a, b) => {
-        const pa = at(a.u, 0)
-        const pb = at(b.u, 0)
+      const st = OSGOODE.stairs.reduce((a, b) => {
+        const pa = OSGOODE.at(a.u, 0)
+        const pb = OSGOODE.at(b.u, 0)
         return Math.hypot(pb[0] - e.x, pb[1] - e.z) < Math.hypot(pa[0] - e.x, pa[1] - e.z) ? b : a
       })
-      const [x, z] = at(st.u + (st.end === 'north' ? 4 : -4), 0)
+      const [x, z] = OSGOODE.at(clearOfColumns(st.u), 0)
       if (player.ride?.kind === 'bike') lockedBike.at = { x: player.pos.x, z: player.pos.z }
       player.ride = null
-      setLevel('under', x, z)
+      setLevel('osgoode', x, z)
       break
     }
     case 'exit-station': {
-      const p = toStation(player.pos.x, player.pos.z)
-      const st = STAIRS.reduce((a, b) => (Math.abs(b.u - p.u) < Math.abs(a.u - p.u) ? b : a))
-      const [sx, sz] = at(st.u, 0)
+      const p = OSGOODE.toStation(player.pos.x, player.pos.z)
+      const st = OSGOODE.stairs.reduce((a, b) => (Math.abs(b.u - p.u) < Math.abs(a.u - p.u) ? b : a))
+      const [sx, sz] = OSGOODE.at(st.u, 0)
       const e = ENTRANCES.reduce((a, b) => (Math.hypot(b.x - sx, b.z - sz) < Math.hypot(a.x - sx, a.z - sz) ? b : a))
       setLevel('street', e.x, e.z)
       const spot = nav.nearestWalkable({ x: e.x + 2, z: e.z }, 10)
       if (spot) player.pos.set(spot.x, player.pos.y, spot.z)
       break
     }
+    case 'station-up': {
+      const p = ST_ANDREW.toStation(player.pos.x, player.pos.z)
+      const up = pathWorld().standrewUp.reduce((a, b) => (Math.abs(b.u - p.u) < Math.abs(a.u - p.u) ? b : a))
+      setLevel('path', up.x, up.z)
+      break
+    }
     case 'board-sb':
     case 'board-nb': {
+      const from = stationOf(player.level)
+      if (!from) return
       const dir = id === 'board-sb' ? 'sb' : 'nb'
-      subwayRide.dir = dir
-      subwayRide.started = performance.now()
-      ui.set({ subway: { towards: SUBWAY.towards[dir], next: SUBWAY.next[dir][0] ?? '', arrived: false } })
+      const clock = subwayClock()
+      const t = trainAt(dir, clock, from)
+      const to = nextBuilt(from, dir)
+      // to a station the game has, the ride takes as long as the real trip: the same train pulls in there on time
+      const secs = to && t ? arrivalAt(dir, clock.secs + t.departsIn, clock, to) : null
+      Object.assign(subwayRide, { dir, from, to: secs === null ? null : to, arriveAt: performance.now() + Math.max(5, secs ?? 7) * 1000 })
+      ui.set({ subway: { from: from.name, stops: [from.name, ...from.next[dir].slice(0, 4)], towards: SUBWAY.towards[dir], next: from.next[dir][0] ?? '', arrived: false, arriveAt: subwayRide.arriveAt } })
       break
     }
     case 'subway-back': {
       subwayRide.dir = null
-      ui.set({ subway: null, toast: 'Back at Osgoode' })
+      const from = subwayRide.from
+      ui.set({ subway: null, toast: `Back at ${from.name}` })
       // between two of the centre-line columns (they stand every 10 m)
-      const [x, z] = at(5, 0)
-      setLevel('under', x, z)
+      const [x, z] = from.at(5, 0)
+      setLevel(levelOf(from), x, z)
       break
     }
     case 'taxi-where':
@@ -300,6 +342,18 @@ export function doAction(id: string, arg?: string) {
       r.v.hold = false
       break
     }
+    default: {
+      // stairs in the PATH: to the other floor, or down to St Andrew's platform
+      const m = /^link-(\d+)$/.exec(id)
+      const l = m ? floorOfLevel(player.level)?.links[+m[1]] : null
+      if (!l) return
+      if (l.to.level === 'standrew') {
+        // down the stairs at that end of the platform, a few steps onto it
+        const [x, z] = ST_ANDREW.at(clearOfColumns(ST_ANDREW.toStation(l.to.x, l.to.z).u), 0)
+        setLevel('standrew', x, z)
+      } else setLevel(l.to.level, l.to.x, l.to.z)
+      break
+    }
   }
   refresh(true)
 }
@@ -309,9 +363,19 @@ const offMap = (v: Vehicle) => v.x < BOUNDS.minX + 4 || v.x > BOUNDS.maxX - 4 ||
 let last = ''
 /** Called every frame by the ride system: rides that end on their own, and the HUD's state. */
 export function refresh(force = false) {
-  // a Line 1 ride reaches the next station after a short trip through the tunnel
+  // a Line 1 ride reaches the next station: onto its platform beside the train, or (a station the game doesn't have
+  // yet) the HUD says so and offers the ride back
   const sw = ui.get().subway
-  if (sw && !sw.arrived && performance.now() - subwayRide.started > 7000) ui.set({ subway: { ...sw, arrived: true } })
+  if (sw && !sw.arrived && performance.now() >= subwayRide.arriveAt) {
+    const to = subwayRide.to
+    if (to && subwayRide.dir) {
+      const v = subwayRide.dir === 'sb' ? -to.halfW + 1.2 : to.halfW - 1.2
+      const [x, z] = to.at(5, v)
+      subwayRide.dir = null
+      setLevel(levelOf(to), x, z)
+      ui.set({ subway: null, toast: to.name })
+    } else ui.set({ subway: { ...sw, arrived: true } })
+  }
   const r = player.ride
   // a streetcar that's at a stop when the player asked to get off; or at the end of what's mapped
   if (r?.kind === 'streetcar' && r.v.dwell > 0 && r.alightNext) endRide()

@@ -5,41 +5,55 @@ import { InputManager } from './input'
 import { BOUNDS, OBSTACLES, SPAWN } from './level'
 import { NavGrid, type Vec2 } from './nav'
 import { settings, ui } from './store'
-import { HALF_BOX_L, HALF_BOX_W, PLATFORM_HALF_W, PLATFORM_LEN, rect, UNDER_Y } from './subway'
+import { PATH_CEILING, PATH_Y, pathWorld } from './path'
+import { CEILING, OSGOODE, PLATFORM_LEN, ST_ANDREW, UNDER_Y, type Station } from './subway'
 
 export const PLAYER_RADIUS = 0.35
 export const PLAYER_HALF_HEIGHT = 0.5 // capsule cylinder half height; total height 1.7 m
 
-/** Walkable grids per level: the street, and underground (the Osgoode platform; the PATH later). */
+/** Walkable grids per level: the street, the two station platforms, and the PATH's two floors. */
 export const navs = {
   street: new NavGrid(BOUNDS, OBSTACLES, PLAYER_RADIUS + 0.15, 0.5),
-  under: underNav(),
+  osgoode: stationNav(OSGOODE),
+  standrew: stationNav(ST_ANDREW),
+  // the PATH's floors are built the first time they're needed
+  get path() {
+    return pathWorld().floors[-1].nav
+  },
+  get pathLower() {
+    return pathWorld().floors[-2].nav
+  },
 }
 /** The grid for the level the player is on (a live binding: importers always see the current one). */
 export let nav = navs.street
 
 export type Level = keyof typeof navs
+/** Floor height of each level. */
+export const LEVEL_Y: Record<Level, number> = { street: 0, osgoode: UNDER_Y, standrew: UNDER_Y, path: PATH_Y[-1], pathLower: PATH_Y[-2] }
+/** Ceiling height above each level's floor (the camera stays under it). */
+export const LEVEL_CEILING: Record<Level, number> = { street: Infinity, osgoode: CEILING, standrew: CEILING, path: PATH_CEILING, pathLower: PATH_CEILING }
 
-/** Move the player between levels: the street, or underground at the station. */
+/** Move the player between levels: the street, a station platform, or the PATH. */
 export function setLevel(level: Level, x: number, z: number) {
   player.level = level
   nav = navs[level]
-  player.pos.set(x, (level === 'under' ? UNDER_Y : 0) + PLAYER_HALF_HEIGHT + PLAYER_RADIUS + 0.05, z)
+  player.pos.set(x, LEVEL_Y[level] + PLAYER_HALF_HEIGHT + PLAYER_RADIUS + 0.05, z)
   player.vel.set(0, 0, 0)
   player.walk = null
   ui.set({ level, hint: null })
 }
 
-/** Underground the only walkable ground is the island platform: everything around it is blocked. */
-function underNav() {
+/** On a station's platform the only walkable ground is the island: everything around it is blocked. */
+function stationNav(st: Station) {
   const big = 80
+  const { rect, halfBoxL: BL, halfBoxW: BW, halfW: W } = st
   const blocked = [
-    rect(-HALF_BOX_L - big, HALF_BOX_L + big, -HALF_BOX_W - big, -PLATFORM_HALF_W),
-    rect(-HALF_BOX_L - big, HALF_BOX_L + big, PLATFORM_HALF_W, HALF_BOX_W + big),
-    rect(-HALF_BOX_L - big, -PLATFORM_LEN / 2, -PLATFORM_HALF_W, PLATFORM_HALF_W),
-    rect(PLATFORM_LEN / 2, HALF_BOX_L + big, -PLATFORM_HALF_W, PLATFORM_HALF_W),
+    rect(-BL - big, BL + big, -BW - big, -W),
+    rect(-BL - big, BL + big, W, BW + big),
+    rect(-BL - big, -PLATFORM_LEN / 2, -W, W),
+    rect(PLATFORM_LEN / 2, BL + big, -W, W),
   ].map((poly) => ({ poly }))
-  const pts = rect(-HALF_BOX_L, HALF_BOX_L, -HALF_BOX_W, HALF_BOX_W)
+  const pts = rect(-BL, BL, -BW, BW)
   const xs = pts.map((p) => p[0])
   const zs = pts.map((p) => p[1])
   const bounds = { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }
@@ -69,6 +83,9 @@ export type Walk = {
 /** Dev builds only: `?at=x,z[,yaw]` starts somewhere else (for looking at a spot without walking there). */
 const AT = import.meta.env.DEV && typeof location !== 'undefined' ? /[?&]at=(-?[\d.]+),(-?[\d.]+)(?:,(-?[\d.]+))?/.exec(location.search) : null
 const START = AT ? { x: +AT[1], z: +AT[2], yaw: AT[3] ? +AT[3] : SPAWN.yaw } : SPAWN
+/** Dev builds only: `&level=path` (or osgoode, standrew, pathLower) starts underground at `at`. */
+const LEVEL = import.meta.env.DEV && typeof location !== 'undefined' ? /[?&]level=(\w+)/.exec(location.search)?.[1] : null
+if (AT && LEVEL && LEVEL in navs) queueMicrotask(() => setLevel(LEVEL as Level, START.x, START.z))
 
 export const player = {
   pos: new THREE.Vector3(START.x, 0.85, START.z),
@@ -81,8 +98,8 @@ export const player = {
   /** 'path' when following a tap, 'stick' for joystick/keys */
   driver: null as 'path' | 'stick' | null,
   grounded: true,
-  /** the street, or underground at the station */
-  level: 'street' as 'street' | 'under',
+  /** the street, or underground: a station platform or the PATH */
+  level: 'street' as Level,
   /** riding a streetcar, taxi or bike (see rides.ts) */
   ride: null as import('./rides').Ride | null,
 }

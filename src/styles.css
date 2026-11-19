@@ -484,6 +484,16 @@ body.lefty .actions {
   text-align: center;
   max-width: calc(100% - 200px);
 }
+/* phones: the banner sits under the place chip rather than beside it, and the toast under both */
+@media (max-width: 520px) {
+  .ride-banner {
+    top: calc(var(--safe-t) + 58px);
+    max-width: calc(100% - 32px);
+  }
+  .ride-banner ~ .toast {
+    top: calc(var(--safe-t) + 124px);
+  }
+}
 .toast {
   top: calc(var(--safe-t) + 64px);
   left: 50%;

@@ -7,9 +7,8 @@ import { CHARACTER_ZONE, THUMB_ZONE } from './layout'
 import { KIND_COLOR } from '../game/Markers'
 import * as THREE from 'three'
 import { MARKER_Y } from '../game/Markers'
-import { cam, input, perf, player, requests } from '../game/runtime'
+import { cam, input, perf, player, requests, type Level } from '../game/runtime'
 import { doAction, setBoost } from '../game/rides'
-import { SUBWAY } from '../game/subway'
 import { hintSeen, settings, ui, useStore, type TextSize } from '../game/store'
 
 const KIND_LABEL = { city: 'City mission', nb: 'Neighbour mission', sp: 'Sponsored' } as const
@@ -249,7 +248,7 @@ function Hint() {
           />
         </svg>
       </div>
-      <p>Tap the street to walk</p>
+      <p>{s.level === 'street' ? 'Tap the street to walk' : 'Tap the floor to walk'}</p>
     </div>
   )
 }
@@ -448,14 +447,30 @@ function Toast() {
   )
 }
 
-/** Riding Line 1: through the tunnel to the next station, which (for now) is beyond the map. */
+/** Where the player is, for the chip at the top. */
+const PLACE: Record<Level, string> = { street: 'Queen St W', osgoode: 'Osgoode station', standrew: 'St Andrew station', path: 'PATH', pathLower: 'PATH · lower level' }
+
+/** m:ss until the ride gets in, ticking. */
+function Countdown({ at }: { at: number }) {
+  const [now, setNow] = useState(() => performance.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(performance.now()), 500)
+    return () => clearInterval(id)
+  }, [])
+  const s = Math.max(0, Math.ceil((at - now) / 1000))
+  return (
+    <>
+      {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}
+    </>
+  )
+}
+
+/** Riding Line 1: through the tunnel to the next station (onto its platform, or, past the map, a ride back). */
 function SubwayRide() {
   const s = useStore(ui)
   const r = s.subway
   if (!r) return null
-  const dir = r.towards === SUBWAY.towards.sb ? 'sb' : 'nb'
-  const stops = ['Osgoode', ...SUBWAY.next[dir].slice(0, 4)]
-  const path = /St Andrew|Union|King|Queen\b/.test(r.next)
+  const stops = r.stops
   return (
     <section className="subway" role="dialog" aria-labelledby="subway-title" data-testid="subway">
       <p className="tag">
@@ -469,18 +484,23 @@ function SubwayRide() {
         ))}
       </ol>
       {!r.arrived ? (
-        <h2 id="subway-title">Next station: {r.next}</h2>
+        <>
+          <h2 id="subway-title">Next station: {r.next}</h2>
+          <p className="desc" data-testid="subway-eta">
+            Arriving in <Countdown at={r.arriveAt} />
+          </p>
+        </>
       ) : (
         <>
           <h2 id="subway-title">{r.next}</h2>
           <p className="desc">
-            {path
-              ? 'This is where the PATH starts: downtown’s underground walkway, from here to Union and the towers. It opens in Phase 1.'
+            {r.next === 'Union'
+              ? 'Union’s platform comes later: for now, walk to Union through the PATH from St Andrew.'
               : 'Beyond the map for now: the street grows in later phases.'}
           </p>
           <div className="row">
             <button className="primary" type="button" data-testid="subway-back" onClick={() => doAction('subway-back')}>
-              Ride back to Osgoode
+              Ride back to {r.from}
             </button>
           </div>
         </>
@@ -538,7 +558,7 @@ export function Hud() {
       <Joystick />
       <OffscreenMarkersOnStreet />
       <div className="chip top-left">
-        <b>{s.level === 'under' ? 'Osgoode station' : 'Queen St W'}</b>
+        <b>{PLACE[s.level]}</b>
         <span>{s.ready ? 'Feel prototype' : 'Loading the block…'}</span>
       </div>
       <PerfOverlay />

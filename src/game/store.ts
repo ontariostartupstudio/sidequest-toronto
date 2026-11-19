@@ -109,10 +109,10 @@ export type GameUI = {
   taxiSheet: boolean
   /** a short message shown for a few seconds */
   toast: string | null
-  /** on the street, or underground in the station */
-  level: 'street' | 'under'
-  /** riding Line 1: where to, and whether the ride has reached the next station */
-  subway: { towards: string; next: string; arrived: boolean } | null
+  /** on the street, or underground: a station platform or the PATH */
+  level: import('./runtime').Level
+  /** riding Line 1: from where and where to, when it gets there (performance.now() ms), and whether it has */
+  subway: { from: string; stops: string[]; towards: string; next: string; arrived: boolean; arriveAt: number } | null
   openMarker: string | null
   /** seconds from the tap that started the walk to arrival, for the open card */
   arrivedIn: number | null

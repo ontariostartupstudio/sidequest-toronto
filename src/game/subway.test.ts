@@ -15,10 +15,10 @@ describe('Osgoode station', () => {
 
   it('lets the player walk the platform but not onto the tracks', () => {
     const [px, pz] = at(10, 0)
-    expect(navs.under.walkableAt({ x: px, z: pz })).toBe(true)
+    expect(navs.osgoode.walkableAt({ x: px, z: pz })).toBe(true)
     for (const dir of ['sb', 'nb'] as const) {
       const [tx, tz] = at(10, TRACK_V[dir])
-      expect(navs.under.walkableAt({ x: tx, z: tz })).toBe(false)
+      expect(navs.osgoode.walkableAt({ x: tx, z: tz })).toBe(false)
     }
   })
 

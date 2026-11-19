@@ -17,6 +17,8 @@ export class NavGrid {
   readonly blocked: Uint8Array
   private readonly obstacles: Prepared[]
   private readonly inflate: number
+  /** built from a raster (fromMask): straight lines are checked against the grid itself */
+  private sampled = false
   private gScore = new Float32Array(0)
   private came = new Int32Array(0)
   private seen = new Uint32Array(0)
@@ -54,6 +56,24 @@ export class NavGrid {
         }
       }
     }
+  }
+
+  /**
+   * A grid from a walkable raster (1 = floor, same cells as this grid) instead of obstacle outlines, for indoor
+   * floors: only cells whose four neighbours are floor too are walkable, which keeps the player's centre off the walls.
+   */
+  static fromMask(bounds: Bounds, cell: number, floor: Uint8Array): NavGrid {
+    const g = new NavGrid(bounds, [], 0, cell)
+    g.sampled = true
+    const { cols, rows } = g
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const i = r * cols + c
+        const inner = c > 0 && r > 0 && c < cols - 1 && r < rows - 1
+        g.blocked[i] = inner && floor[i] && floor[i - 1] && floor[i + 1] && floor[i - cols] && floor[i + cols] ? 0 : 1
+      }
+    }
+    return g
   }
 
   toCell(p: Vec2): [number, number] {
@@ -115,6 +135,16 @@ export class NavGrid {
    * Exact segment-vs-polygon distance, so smoothed paths never shave a building corner.
    */
   lineClear(a: Vec2, b: Vec2): boolean {
+    if (this.sampled) {
+      // every quarter cell along the line must be on a walkable cell
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (this.cell / 4)))
+      for (let i = 0; i <= n; i++) {
+        const c = Math.floor((a.x + ((b.x - a.x) * i) / n - this.bounds.minX) / this.cell)
+        const r = Math.floor((a.z + ((b.z - a.z) * i) / n - this.bounds.minZ) / this.cell)
+        if (!this.walkable(c, r)) return false
+      }
+      return true
+    }
     const m = this.inflate - 0.02 // grid cell centres sit right at the inflated edge; allow for that
     const bd = this.bounds
     for (const p of [a, b]) {

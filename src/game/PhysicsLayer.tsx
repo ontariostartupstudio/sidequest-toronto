@@ -1,6 +1,6 @@
 // Everything that needs the physics engine. Loaded lazily so the scene and input are live before the WASM arrives.
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ConvexHullCollider, CuboidCollider, Physics, RigidBody, useAfterPhysicsStep, useBeforePhysicsStep, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import { camQuery as query } from './camQuery'
 import { CAM_QUERY_GROUPS, G_BUILDING, G_GROUND, G_PROP, groups } from './constants'
@@ -8,10 +8,12 @@ import { convexPieces, signedArea } from './geom'
 import { BOUNDS, OBSTACLES } from './level'
 import { Player } from './Player'
 import { traffic } from './world/Traffic'
-import { CEILING, HALF_BOX_L, HALF_BOX_W, PLATFORM_HALF_W, PLATFORM_LEN, PLATFORM_RING, rect, UNDER_Y } from './subway'
+import { PATH_CEILING, pathWorld } from './path'
+import { CEILING, OSGOODE, PLATFORM_LEN, ST_ANDREW, UNDER_Y, type Station } from './subway'
 import type { Ring } from './geom'
 import type { VehicleType } from './traffic'
 import { physicsReady, player } from './runtime'
+import { ui, useStore } from './store'
 
 /** Scene queries before the world's first step panic inside Rapier and poison every later call. */
 function FirstStep() {
@@ -31,7 +33,9 @@ export default function PhysicsLayer() {
   return (
     <Physics timeStep="vary" interpolate={false} gravity={[0, -20, 0]}>
       <WorldColliders />
-      <StationColliders />
+      <StationColliders st={OSGOODE} />
+      <StationColliders st={ST_ANDREW} />
+      <PathColliders />
       <TrafficBodies />
       <FirstStep />
       <CameraCollision />
@@ -173,10 +177,10 @@ function TrafficBodies() {
 }
 
 /**
- * Osgoode station, underground: the island platform's floor, a rail along its edges and ends (no walking onto the
+ * A station, underground: the island platform's floor, a rail along its edges and ends (no walking onto the
  * tracks), and the station's walls and ceiling, which also keep the camera inside.
  */
-function StationColliders() {
+function StationColliders({ st }: { st: Station }) {
   const pieces = useMemo(() => {
     const prism = (ring: Ring, y0: number, y1: number) => {
       const pts = new Float32Array(ring.length * 6)
@@ -184,12 +188,13 @@ function StationColliders() {
       return pts
     }
     const l = PLATFORM_LEN / 2
-    const w = PLATFORM_HALF_W
-    const BL = HALF_BOX_L
-    const BW = HALF_BOX_W
+    const w = st.halfW
+    const BL = st.halfBoxL
+    const BW = st.halfBoxW
+    const rect = st.rect
     const top = UNDER_Y + CEILING
     return [
-      { pts: prism(PLATFORM_RING, UNDER_Y - 1, UNDER_Y), g: G_GROUND },
+      { pts: prism(st.platformRing, UNDER_Y - 1, UNDER_Y), g: G_GROUND },
       { pts: prism(rect(-l, l, -w - 0.3, -w), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
       { pts: prism(rect(-l, l, w, w + 0.3), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
       { pts: prism(rect(-l - 0.3, -l, -w, w), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
@@ -200,11 +205,55 @@ function StationColliders() {
       { pts: prism(rect(-BL - 1, -BL, -BW - 1, BW + 1), UNDER_Y - 3, top), g: G_BUILDING },
       { pts: prism(rect(BL, BL + 1, -BW - 1, BW + 1), UNDER_Y - 3, top), g: G_BUILDING },
     ]
-  }, [])
+  }, [st])
   return (
     <RigidBody type="fixed" colliders={false}>
       {pieces.map((p, i) => (
         <ConvexHullCollider key={i} args={[p.pts]} collisionGroups={groups([p.g])} />
+      ))}
+    </RigidBody>
+  )
+}
+
+/**
+ * The PATH's floors: a slab underfoot and one overhead (it keeps the camera in the corridor), and the rock between
+ * the corridors as solid blocks, a floor's height tall.
+ */
+function PathColliders() {
+  // built and mounted the first time the player goes underground (Osgoode is the way in), then kept
+  const { level } = useStore(ui)
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    if (level !== 'street') setOn(true)
+  }, [level])
+  return on ? <PathBoxes /> : null
+}
+
+function PathBoxes() {
+  const boxes = useMemo(
+    () =>
+      Object.values(pathWorld().floors).flatMap((f) => {
+        const { minX, maxX, minZ, maxZ } = f.bounds
+        const cx = (minX + maxX) / 2
+        const cz = (minZ + maxZ) / 2
+        const hx = (maxX - minX) / 2
+        const hz = (maxZ - minZ) / 2
+        return [
+          { half: [hx, 0.5, hz], at: [cx, f.y - 0.5, cz], g: G_GROUND },
+          { half: [hx, 0.5, hz], at: [cx, f.y + PATH_CEILING + 0.5, cz], g: G_BUILDING },
+          ...f.rock.map((r) => ({
+            half: [(r.x1 - r.x0) / 2, PATH_CEILING / 2, (r.z1 - r.z0) / 2],
+            at: [(r.x0 + r.x1) / 2, f.y + PATH_CEILING / 2, (r.z0 + r.z1) / 2],
+            g: G_BUILDING,
+          })),
+        ] as { half: [number, number, number]; at: [number, number, number]; g: number }[]
+      }),
+    [],
+  )
+  return (
+    <RigidBody type="fixed" colliders={false}>
+      {boxes.map((b, i) => (
+        <CuboidCollider key={i} args={b.half} position={b.at} collisionGroups={groups([b.g])} />
       ))}
     </RigidBody>
   )

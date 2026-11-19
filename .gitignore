@@ -12,3 +12,5 @@ osm-queen-west.json
 street-life-cache/
 *.tsbuildinfo
 transit-cache/
+osm-path-slice.json
+osm-subway.json

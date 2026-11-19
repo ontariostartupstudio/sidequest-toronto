@@ -5,9 +5,8 @@ import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RUN } from './constants'
-import { cam, input, perf, player } from './runtime'
+import { cam, input, LEVEL_CEILING, LEVEL_Y, perf, player } from './runtime'
 import { settings, ui } from './store'
-import { UNDER_Y } from './subway'
 import { buildingAt, buildingFade } from './World'
 
 export const ZOOM_NEAR = 5.5
@@ -119,8 +118,12 @@ export function CameraRig() {
     const dir = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(cam.yaw) * Math.cos(pitch))
     let allowed = query.allowed ? query.allowed(look, dir, dist) : dist
     // never below the street
-    const floor = (player.level === 'under' ? UNDER_Y : 0) + 0.35
+    const floor = LEVEL_Y[player.level] + 0.35
     if (look.y + dir.y * allowed < floor && dir.y < 0) allowed = Math.max(0.5, (floor - look.y) / dir.y)
+    // and underground, never above the ceiling (its collider keeps the camera out, not from looking over) — except
+    // the map, which looks down through it (ceilings are one-sided: from above, the corridors read as a plan)
+    const roof = LEVEL_Y[player.level] + LEVEL_CEILING[player.level] - 0.3
+    if (cam.zoom <= 0.75 && look.y + dir.y * allowed > roof && dir.y > 0) allowed = Math.max(0.5, (roof - look.y) / dir.y)
     // pull in instantly (never show a wall's inside), ease back out slowly
     cam.dist = allowed < cam.dist ? allowed : cam.dist + (allowed - cam.dist) * (1 - Math.exp(-dt * (reduce ? 30 : 3.5)))
     pc.position.copy(look).addScaledVector(dir, cam.dist)
