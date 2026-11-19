@@ -245,3 +245,6 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   for a player who was underground (jamming Queen & University), a taxi with no route to the chosen place drove off
   aimlessly with the rider, "Board" could pick a different streetcar than the one offered, "Ride back" set the player
   inside a platform column, a flaky 2 ms timing assertion, and per-frame allocations in the traffic step.
+- 2026-11-19 — Preview smoke failed on desktop twice on slow runners (0 fps at full resolution). Cause: the adaptive
+  resolution threw away any measuring window over 3 s (meant for hidden tabs), so below ~0.3 fps it never stepped
+  down. Fixed: only hidden-tab windows are skipped. The same bug would have hit the slowest real phones.

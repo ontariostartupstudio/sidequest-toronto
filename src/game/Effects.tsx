@@ -101,7 +101,9 @@ export function AdaptiveDpr() {
     while (perf.frameTimes.length && now - perf.frameTimes[0] > 1000) perf.frameTimes.shift()
     const el = now - s.t0
     if (el < 1000) return
-    if (document.hidden || el > 3000) {
+    // a hidden tab pauses frames: that window says nothing. (A long window on a visible page is just a very slow
+    // device: it has to count, or below ~0.3 fps the resolution would never come down.)
+    if (document.hidden) {
       s.frames = 0
       s.t0 = now
       return
