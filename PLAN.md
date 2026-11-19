@@ -68,6 +68,30 @@ this stretch, so benches come with the transit shelters and the café patio tabl
 | 2c-2 · Getting around, the Hạ Long way (Bach: "I think we can draw back a bit. See Ha Long…"; then "Yes, Hạ Long way") | Replaces the timetable plan. The Hạ Long game has no routes or schedules: generic traffic flows on the road graph (cars, taxis, motorbikes, buses with simple car-following), and players walk, summon a vehicle and drive it, or call a taxi. Here: **A** — ambient cars, taxis, cyclists, buses and streetcars on the real roads and tracks (streetcars on the rails, real route numbers on their signs, pausing at the real stops); **B** — hop on a streetcar and get off at any stop, a Bike Share bike from a real dock, call a taxi. | **A and B built — waiting on Bach's check** |
 | 2c-3 · Osgoode station (Bach: "Do Osgoode next") | The 4 real entrances (OSM) on the Queen & University corners; "Enter Osgoode station" takes you down to the real island platform under University Ave (OSM outline; a second walkable level with its own nav grid, colliders, camera floor). Line 1 trains run in both directions at Osgoode's real departure times (TTC GTFS, Toronto time) — roll in, doors open 25 s, leave; the banner shows the next train each way. Board → ride to the next station (St Andrew / St Patrick) → an arrival card (St Andrew: "the PATH starts here — Phase 1") → ride back. Stairs at each end exit to the nearest entrance. | **Built — waiting on Bach's check** |
 
+### Phase 1 plan — the PATH (proposed 2026-11-19, waiting on Bach's sign-off)
+
+Bach: "start Phase 1, the PATH". Data: OpenStreetMap has the PATH mapped — about 19 km of underground walkways
+(774 ways around Union, King, Queen, St Andrew and the Eaton Centre) with their levels (-1, -2), stairs and
+entrances up to the street, named concourses ("PATH Main Route", "Bay Concourse", "York Concourse", "St. Andrew
+Station Concourse"…). The City's Pedestrian Network is street-level only (no PATH).
+
+Measured 2026-11-19 on a real GPU (M4 Pro, phone-sized viewport, also with the CPU slowed 4×): this game is ready
+in 4.7 s (6.1 s slowed), 1.3 MB in 3 files, 60 fps; the Hạ Long game streams ~9 MB in ~250 files and also runs at
+60 fps. The "struggle" in the numbers above is the GPU-less CI runners (software rendering, 0–3 fps), not the
+game. What will hurt as the world grows is start-up: everything is built in the browser from one JSON at load.
+Hạ Long streams its world in chunks (near chunks in detail, far ones merged into one simplified mesh).
+
+| Step | What | Acceptance |
+|---|---|---|
+| P1-0 · Streaming tiles | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
+| P1-1 · St Andrew + the first PATH | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit |
+| P1-2 · The streets above | Downtown street tiles over the PATH (King, York, Bay, Front) so every exit comes up somewhere real | Every PATH exit in the slice lands on a modelled street |
+| P1-3 · Getting around the PATH | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
+| P1-4 · More of the network, more City missions, accounts | Per the pitch | Per the pitch |
+
+Open questions for Bach: Phase 0 Step 3 (the three missions, live weather, day/night) hasn't started — do it
+before the PATH, alongside, or move it into Phase 1? And PR #2 (all of Step 2) is ready to merge.
+
 ## Stack
 
 - Vite + TypeScript + React 19.
