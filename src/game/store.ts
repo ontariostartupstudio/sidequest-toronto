@@ -98,8 +98,17 @@ export function markHintSeen(id: string) {
 
 // ---------- game UI state ----------
 
+/** A button the HUD shows for what the player can do here (board, take a bike, call a taxi…). */
+export type RideAction = { id: string; label: string; secondary?: boolean; pressed?: boolean; /** acts while held down */ hold?: boolean }
+
 export type GameUI = {
   ready: boolean
+  /** riding something (or waiting for a taxi): the banner at the top */
+  ride: { title: string; sub: string } | null
+  actions: RideAction[]
+  taxiSheet: boolean
+  /** a short message shown for a few seconds */
+  toast: string | null
   openMarker: string | null
   /** seconds from the tap that started the walk to arrival, for the open card */
   arrivedIn: number | null
@@ -111,6 +120,10 @@ export type GameUI = {
 
 export const ui = createStore<GameUI>({
   ready: false,
+  ride: null,
+  actions: [],
+  taxiSheet: false,
+  toast: null,
   openMarker: null,
   arrivedIn: null,
   visited: [],

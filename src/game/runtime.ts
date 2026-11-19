@@ -46,6 +46,8 @@ export const player = {
   /** 'path' when following a tap, 'stick' for joystick/keys */
   driver: null as 'path' | 'stick' | null,
   grounded: true,
+  /** riding a streetcar, taxi or bike (see rides.ts) */
+  ride: null as import('./rides').Ride | null,
 }
 
 export const cam = {

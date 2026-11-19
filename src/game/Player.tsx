@@ -13,6 +13,7 @@ import { MARKERS } from './level'
 import { markHintSeen, settings, ui } from './store'
 import { G_PLAYER, groups, RUN, WALK } from './constants'
 import { buildingAt, buildingFade, tapTargets } from './World'
+import { BIKE_SPEED, lockedBike, refresh as refreshRides } from './rides'
 
 const ACCEL = 38 // m/s² — reaches full run in ~0.16 s, so the first frame after input already moves
 const DECEL = 30
@@ -57,11 +58,13 @@ export function Player() {
   const collider = useRef<Collider>(null)
   const visual = useRef<THREE.Group>(null)
   const bodyMesh = useRef<THREE.Group>(null)
+  const bike = useRef<THREE.Group>(null)
   const { world } = useRapier()
   const { camera, size } = useThree()
   const vy = useRef(0)
   const stuck = useRef({ t: 0, repaths: 0 })
   const phase = useRef(0)
+  const rideClock = useRef(0)
 
   const ctl = useRef<KinematicCharacterController | null>(null)
   useEffect(() => {
@@ -136,6 +139,28 @@ export function Player() {
     if (!rb || !col || !controller || !physicsReady.stepped) return
     const dt = Math.min(rawDt, 0.1)
 
+    // ---- riding a streetcar or taxi: the player is carried along inside it ----
+    rideClock.current += dt
+    if (rideClock.current > 0.2) {
+      rideClock.current = 0
+      refreshRides()
+    }
+    const ride = player.ride
+    if (ride && ride.kind !== 'bike') {
+      input.consumeTaps() // taps don't walk anyone out of a moving vehicle
+      const before = player.pos.clone()
+      player.pos.set(ride.v.x, player.pos.y, ride.v.z)
+      rb.setNextKinematicTranslation(player.pos)
+      const moved = Math.hypot(player.pos.x - before.x, player.pos.z - before.z)
+      player.speed = moved / Math.max(dt, 1e-4)
+      player.vel.set(0, 0, 0)
+      player.walk = null
+      player.travelDir = moved > 1e-3 ? new THREE.Vector3(Math.cos(ride.v.heading), 0, Math.sin(ride.v.heading)) : null
+      player.facing = Math.atan2(-Math.cos(ride.v.heading), -Math.sin(ride.v.heading))
+      if (visual.current) visual.current.visible = false
+      return
+    }
+
     const taps = input.consumeTaps()
     if (taps.length) {
       const t = taps[taps.length - 1]
@@ -175,6 +200,7 @@ export function Player() {
         speed = keys!.walk ? 2.5 : 5.5
       }
       desired.addScaledVector(right, sx).addScaledVector(fwd, sy).normalize().multiplyScalar(speed)
+      if (player.ride?.kind === 'bike') desired.multiplyScalar(BIKE_SPEED)
     } else if (player.walk) {
       const w = player.walk
       w.elapsed += dt
@@ -202,7 +228,7 @@ export function Player() {
       } else {
         const dir = to.clone().normalize()
         const speed = Math.min(w.cruise, Math.max(1.4, remaining * 2.4))
-        desired.copy(dir).multiplyScalar(speed)
+        desired.copy(dir).multiplyScalar(speed * (player.ride?.kind === 'bike' ? BIKE_SPEED : 1))
       }
     } else {
       player.driver = null
@@ -276,10 +302,12 @@ export function Player() {
       phase.current += moved * 2.4
       if (bodyMesh.current) {
         const bob = settings.get().reduceMotion ? 0 : Math.abs(Math.sin(phase.current)) * 0.07 * k
-        bodyMesh.current.position.y = bob
+        // on a bike the rider sits up on it
+        bodyMesh.current.position.y = bob + (player.ride?.kind === 'bike' ? 0.32 : 0)
         bodyMesh.current.rotation.x = -k * 0.12
       }
       v.visible = cam.dist > 0.9
+      if (bike.current) bike.current.visible = player.ride?.kind === 'bike'
     }
   }, -2)
 
@@ -294,7 +322,8 @@ export function Player() {
       >
         <CapsuleCollider ref={collider} args={[PLAYER_HALF_HEIGHT, PLAYER_RADIUS]} collisionGroups={groups([G_PLAYER])} />
       </RigidBody>
-      <PlayerVisual group={visual} body={bodyMesh} />
+      <PlayerVisual group={visual} body={bodyMesh} bike={bike} />
+      <LockedBike />
     </>
   )
 }
@@ -307,9 +336,56 @@ const WHITE = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, 
 const PACK = new THREE.MeshStandardMaterial({ color: 0xf2b24e, roughness: 0.8, flatShading: true })
 const SHADOW = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false })
 
-function PlayerVisual({ group, body }: { group: RefObject<THREE.Group | null>; body: RefObject<THREE.Group | null> }) {
+/** A Bike Share bike: grey frame, black wheels, a basket; facing -z like the character. */
+function BikeModel() {
+  return (
+    <group>
+      {[-0.55, 0.55].map((z) => (
+        <mesh key={z} position={[0, 0.35, z]} rotation-y={Math.PI / 2} material={TYRES}>
+          <torusGeometry args={[0.33, 0.035, 6, 16]} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.6, 0]} material={FRAME}>
+        <boxGeometry args={[0.06, 0.06, 1.1]} />
+      </mesh>
+      <mesh position={[0, 0.55, 0.1]} material={FRAME}>
+        <boxGeometry args={[0.06, 0.5, 0.06]} />
+      </mesh>
+      <mesh position={[0, 0.9, -0.55]} material={TYRES}>
+        <boxGeometry args={[0.5, 0.05, 0.05]} />
+      </mesh>
+      <mesh position={[0, 0.78, -0.72]} material={BASKET}>
+        <boxGeometry args={[0.32, 0.18, 0.24]} />
+      </mesh>
+    </group>
+  )
+}
+const FRAME = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.4, metalness: 0.5 })
+const TYRES = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.9 })
+const BASKET = new THREE.MeshStandardMaterial({ color: 0x2b2f33, roughness: 0.7 })
+
+/** A bike the player locked somewhere, waiting where they left it. */
+function LockedBike() {
+  const g = useRef<THREE.Group>(null)
+  useFrame(() => {
+    const at = lockedBike.at
+    if (!g.current) return
+    g.current.visible = !!at
+    if (at) g.current.position.set(at.x, 0, at.z)
+  })
+  return (
+    <group ref={g} visible={false}>
+      <BikeModel />
+    </group>
+  )
+}
+
+function PlayerVisual({ group, body, bike }: { group: RefObject<THREE.Group | null>; body: RefObject<THREE.Group | null>; bike: RefObject<THREE.Group | null> }) {
   return (
     <group ref={group}>
+      <group ref={bike} visible={false}>
+        <BikeModel />
+      </group>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0]} material={SHADOW} renderOrder={1}>
         <circleGeometry args={[0.45, 20]} />
       </mesh>

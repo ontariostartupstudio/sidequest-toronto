@@ -8,6 +8,7 @@ import { KIND_COLOR } from '../game/Markers'
 import * as THREE from 'three'
 import { MARKER_Y } from '../game/Markers'
 import { cam, input, perf, player, requests } from '../game/runtime'
+import { doAction, setBoost } from '../game/rides'
 import { hintSeen, settings, ui, useStore, type TextSize } from '../game/store'
 
 const KIND_LABEL = { city: 'City mission', nb: 'Neighbour mission', sp: 'Sponsored' } as const
@@ -388,6 +389,84 @@ function PerfOverlay() {
   )
 }
 
+/** What the player can do here: board, get off, take a bike, call a taxi. Stacked above the Map button. */
+function Actions() {
+  const s = useStore(ui)
+  if (s.openMarker || s.settingsOpen || s.mapView || s.taxiSheet || !s.actions.length) return null
+  return (
+    <div className="actions" data-testid="actions">
+      {s.actions.map((a) => (
+        <button
+          key={a.id}
+          type="button"
+          className={`round act${a.secondary ? ' secondary' : ''}`}
+          aria-pressed={a.pressed}
+          data-testid={`act-${a.id}`}
+          onClick={a.hold ? undefined : () => doAction(a.id)}
+          onPointerDown={a.hold ? () => setBoost(4) : undefined}
+          onPointerUp={a.hold ? () => setBoost(1) : undefined}
+          onPointerLeave={a.hold ? () => setBoost(1) : undefined}
+          onPointerCancel={a.hold ? () => setBoost(1) : undefined}
+        >
+          {a.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Riding (or waiting for a taxi): what and where to. */
+function RideBanner() {
+  const s = useStore(ui)
+  if (!s.ride) return null
+  return (
+    <div className="chip ride-banner" role="status" data-testid="ride">
+      <b>{s.ride.title}</b>
+      <span>{s.ride.sub}</span>
+    </div>
+  )
+}
+
+function Toast() {
+  const s = useStore(ui)
+  useEffect(() => {
+    if (!s.toast) return
+    const t = setTimeout(() => ui.set({ toast: null }), 3500)
+    return () => clearTimeout(t)
+  }, [s.toast])
+  if (!s.toast) return null
+  return (
+    <div className="chip toast" role="status">
+      <b>{s.toast}</b>
+    </div>
+  )
+}
+
+/** Where should the taxi go: the places on the map. */
+function TaxiSheet() {
+  const s = useStore(ui)
+  if (!s.taxiSheet) return null
+  return (
+    <section className="sheet" role="dialog" aria-labelledby="taxi-title" data-testid="taxi-sheet">
+      <div className="grab" aria-hidden="true" />
+      <h2 id="taxi-title">Where to?</h2>
+      <div className="dest-list">
+        {MARKERS.map((m) => (
+          <button key={m.id} type="button" className="dest" data-testid={`dest-${m.id}`} onClick={() => doAction('taxi-go', m.id)}>
+            <span className="dot" style={{ background: KIND_COLOR[m.kind] }} />
+            {m.title.replace(/^Test marker · /, '')}
+          </button>
+        ))}
+      </div>
+      <div className="row">
+        <button className="primary" type="button" onClick={() => ui.set({ taxiSheet: false })}>
+          Not yet
+        </button>
+      </div>
+    </section>
+  )
+}
+
 export function Hud() {
   const st = useStore(settings)
   const s = useStore(ui)
@@ -451,7 +530,11 @@ export function Hud() {
           <span>{s.mapView ? 'Street' : 'Map'}</span>
         </button>
       )}
+      <Actions />
+      <RideBanner />
+      <Toast />
       <Hint />
+      <TaxiSheet />
       <MissionSheet />
       <SettingsSheet />
     </div>

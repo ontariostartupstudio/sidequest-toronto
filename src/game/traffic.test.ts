@@ -56,7 +56,7 @@ describe('ambient traffic', () => {
       if (v.lane.oneway) expect(v.dir).toBe(v.lane.oneway)
     }
     // Queen's two tracks run in opposite directions
-    const queen = t.lanes.filter((l) => l.kind === 'rail' && l.name === 'Queen Street West' && l.oneway)
+    const queen = t.lanes.filter((l) => l.kind === 'rail' && l.name === 'Queen Street West' && l.oneway && l.len > 20)
     expect(new Set(queen.map((l) => Math.sign((l.line[l.line.length - 1][0] - l.line[0][0]) * l.oneway!)))).toEqual(new Set([1, -1]))
   })
 
@@ -80,5 +80,25 @@ describe('ambient traffic', () => {
     for (let i = 0; i < 200; i++) t.update(1 / 20, player, 1e9)
     expect(Math.hypot(v.x - player.x, v.z - player.z)).toBeGreaterThan(v.len / 2 + 0.5)
     expect(v.v).toBeLessThan(0.5)
+  })
+
+  it('sends a called taxi to the player along the streets, then drives it to a destination', () => {
+    const t = make()
+    const player = { x: SPAWN.x, z: SPAWN.z }
+    for (let i = 0; i < 100; i++) t.update(1 / 20, player)
+    const taxi = t.callTaxi(player.x, player.z)!
+    expect(taxi).toBeTruthy()
+    const start = Math.hypot(taxi.x - player.x, taxi.z - player.z)
+    expect(start).toBeGreaterThan(100)
+    for (let i = 0; i < 20 * 120 && !taxi.arrived; i++) t.update(1 / 20, player)
+    expect(taxi.arrived).toBe(true)
+    expect(Math.hypot(taxi.x - player.x, taxi.z - player.z)).toBeLessThan(15)
+    // aboard: drive to Queen & University
+    taxi.ridden = true
+    taxi.hold = false
+    expect(t.routeTo(taxi, 1430, 14)).toBeGreaterThan(1000)
+    for (let i = 0; i < 20 * 300 && !taxi.arrived; i++) t.update(1 / 20, { x: taxi.x, z: taxi.z })
+    expect(taxi.arrived).toBe(true)
+    expect(Math.hypot(taxi.x - 1430, taxi.z - 14)).toBeLessThan(25)
   })
 })

@@ -444,3 +444,74 @@ body.lefty .map-btn {
   line-height: 1.4;
   color: var(--muted);
 }
+
+/* getting around: action buttons above the Map button, the ride banner, toasts, the taxi's destinations */
+.actions {
+  position: absolute;
+  right: var(--safe-r);
+  bottom: calc(var(--safe-b) + 66px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+body.lefty .actions {
+  right: auto;
+  left: var(--safe-l);
+  align-items: flex-start;
+}
+.actions .act {
+  position: static;
+  pointer-events: auto;
+  height: 48px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  background: var(--ink);
+  color: #fff;
+}
+.actions .act.secondary {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ink);
+}
+.actions .act[aria-pressed='true'] {
+  background: var(--teal);
+}
+.ride-banner {
+  top: var(--safe-t);
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  max-width: calc(100% - 200px);
+}
+.toast {
+  top: calc(var(--safe-t) + 64px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  text-align: center;
+}
+.dest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.dest {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(22, 32, 47, 0.12);
+  background: #fff;
+  text-align: left;
+  font-weight: 600;
+}
+.dest .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}

@@ -118,6 +118,14 @@ test('50 m marker through the laneway', async ({ page }, info) => {
   expect(errors).toEqual([])
 })
 
+test('getting around: a called taxi comes for you', async ({ page }) => {
+  const errors = watchErrors(page)
+  await load(page)
+  await page.getByTestId('act-taxi-call').click()
+  await expect(page.getByTestId('ride')).toContainText('Taxi on its way')
+  expect(errors).toEqual([])
+})
+
 test('keyboard: W moves the character forward', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'desktop controls')
   await load(page)

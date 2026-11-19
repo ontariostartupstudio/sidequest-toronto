@@ -133,7 +133,7 @@ function TrafficBodies() {
     const p = player.pos
     POOLS.forEach((pool, k) => {
       const near = traffic.vehicles
-        .filter((v) => v.active && pool.types.includes(v.type) && Math.hypot(v.x - p.x, v.z - p.z) < 45)
+        .filter((v) => v.active && !v.ridden && pool.types.includes(v.type) && Math.hypot(v.x - p.x, v.z - p.z) < 45)
         .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))
       bodies.current[k].forEach((b, i) => {
         if (!b) return

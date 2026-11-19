@@ -47,6 +47,15 @@ export type Vehicle = {
   heading: number
   /** next stop index to check (in travel order) */
   stopAt: number
+  /** the player is aboard: never recycled, never stops for the player */
+  ridden?: boolean
+  /** waiting at the kerb (a taxi that was called, or dropping off) */
+  hold?: boolean
+  /** a taxi's planned route: lanes still to drive after this one, and where on the last one to stop */
+  plan?: { lane: Lane; dir: 1 | -1 }[]
+  planEnd?: { lane: Lane; dir: 1 | -1; s: number }
+  /** reached planEnd */
+  arrived?: boolean
 }
 
 type End = { lane: Lane; atStart: boolean }
@@ -68,6 +77,27 @@ const ROUTES: { route: string; street: string; signs: { dir: Pt; sign: string }[
 
 const CAR_ROADS = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified'])
 const BUS_ROADS = new Set(['primary', 'secondary'])
+
+/**
+ * OSM often draws a street as one line straight through an intersection, sharing a point with the side street
+ * instead of ending there. Split every line at any interior point another line also passes through, so junctions are
+ * line ends and vehicles can turn there.
+ */
+function splitAtJunctions<T>(items: (readonly [T, Pt[]])[], key: (p: Pt) => string): [T, Pt[]][] {
+  const count = new Map<string, number>()
+  for (const [, line] of items) for (const k of new Set(line.map(key))) count.set(k, (count.get(k) ?? 0) + 1)
+  const out: [T, Pt[]][] = []
+  for (const [item, line] of items) {
+    let start = 0
+    for (let i = 1; i < line.length - 1; i++)
+      if ((count.get(key(line[i])) ?? 0) > 1) {
+        out.push([item, line.slice(start, i + 1)])
+        start = i
+      }
+    out.push([item, line.slice(start)])
+  }
+  return out.filter(([, l]) => l.length >= 2)
+}
 
 function makeLane(id: number, line: Pt[], kind: Lane['kind'], name: string | null, w: number, oneway?: 1 | -1): Lane {
   const cum = [0]
@@ -126,19 +156,20 @@ export class Traffic {
   private signalNodes = new Set<string>()
   private rnd: () => number
   time = 0
+  /** how much faster the vehicle the player rides runs (the "hold to go faster" button) */
+  boost = 1
 
   constructor(opts: TrafficOptions) {
     let seed = opts.seed ?? 12345
     this.rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
     const r = opts.region
     const inside = (line: Pt[]) => line.some(([x, z]) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ)
-    for (const road of opts.roads) {
-      if (!CAR_ROADS.has(road.kind) || road.line.length < 2 || !inside(road.line)) continue
-      this.lanes.push(makeLane(this.lanes.length, road.line, road.kind, road.name, road.w, road.oneway))
-    }
+    const roads = opts.roads.filter((road) => CAR_ROADS.has(road.kind) && road.line.length >= 2 && inside(road.line))
+    for (const [road, piece] of splitAtJunctions(roads.map((r) => [r, r.line] as const), (p) => this.key(p)))
+      this.lanes.push(makeLane(this.lanes.length, piece, road.kind, road.name, road.w, road.oneway))
     const roadLanes = this.lanes.slice()
-    for (const t of opts.tracks) {
-      if (t.length < 2 || !inside(t)) continue
+    const tracks = opts.tracks.filter((t) => t.length >= 2 && inside(t))
+    for (const [, t] of splitAtJunctions(tracks.map((t) => [t, t] as const), (p) => this.key(p))) {
       // a track belongs to the street it runs down; with right-hand running, it carries the cars travelling the way
       // that keeps it on their right of the street's centreline
       const lane = makeLane(this.lanes.length, t, 'rail', null, 2.6)
@@ -173,14 +204,25 @@ export class Traffic {
     }
     // stops onto the rails they serve
     const stops = (stopsRaw as { stops: { name: string; x: number; z: number; routes: string[] }[] }).stops
-    for (const l of this.lanes) {
-      if (l.kind !== 'rail') continue
-      for (const s of stops) {
-        const p = project(l, s.x, s.z)
-        if (p.d < 9) l.stops.push({ s: p.s, routes: s.routes, name: s.name })
+    // each stop on its nearest track only: the stop pole stands beside the track for its direction
+    const rails = this.lanes.filter((l) => l.kind === 'rail' && l.name)
+    // …and on its own street: "Queen St West at Spadina Ave" belongs to Queen's tracks, not Spadina's crossing them
+    const streetOf = (stop: string) =>
+      stop
+        .split(' at ')[0]
+        .replace(/\bSt\b/g, 'Street')
+        .replace(/\bAve\b/g, 'Avenue')
+        .replace(/\bW\b/g, 'West')
+    for (const st of stops) {
+      let best: { l: Lane; s: number; d: number } | null = null
+      for (const l of rails) {
+        if (l.name !== streetOf(st.name)) continue
+        const p = project(l, st.x, st.z)
+        if (!best || p.d < best.d) best = { l, ...p }
       }
-      l.stops.sort((a, b) => a.s - b.s)
+      if (best && best.d < 9) best.l.stops.push({ s: best.s, routes: st.routes, name: st.name })
     }
+    for (const l of rails) l.stops.sort((a, b) => a.s - b.s)
     for (const [type, n] of Object.entries(opts.counts) as [VehicleType, number][])
       for (let i = 0; i < n; i++) this.vehicles.push(this.blank(type))
     this.assignRoutes()
@@ -220,7 +262,8 @@ export class Traffic {
 
   /** Lanes a vehicle type may use. */
   private allowed(v: Vehicle, l: Lane) {
-    if (v.type === 'streetcar') return l.kind === 'rail' && !!v.route && l.name === ROUTES.find((r) => r.route === v.route)?.street
+    // streetcars: their own street's rails, and only tracks with a known direction (not the crossovers between them)
+    if (v.type === 'streetcar') return l.kind === 'rail' && !!l.oneway && !!v.route && l.name === ROUTES.find((r) => r.route === v.route)?.street
     if (l.kind === 'rail') return false
     if (v.type === 'bus') return BUS_ROADS.has(l.kind)
     return true
@@ -331,6 +374,28 @@ export class Traffic {
 
   /** Pick the next lane at the end of the current one (mostly straight on), or turn around. */
   private advance(v: Vehicle, over: number) {
+    // a planned route (taxi) overrides the random choice
+    if (v.plan?.length) {
+      const next = v.plan[0]
+      if (!this.roomAt(v, next.lane, next.dir, 0, Math.min(over, next.lane.len))) {
+        v.s = v.lane.len
+        v.v = 0
+        return
+      }
+      v.plan.shift()
+      v.lane = next.lane
+      v.dir = next.dir
+      v.s = Math.min(over, next.lane.len)
+      return
+    }
+    if (v.planEnd) {
+      // planned, but the route ran out without reaching the stop: wait here
+      v.s = v.lane.len
+      v.v = 0
+      v.arrived = true
+      v.hold = true
+      return
+    }
     const atEnd = v.dir > 0 ? v.lane.line[v.lane.line.length - 1] : v.lane.line[0]
     const p = laneAt(v.lane, v.dir > 0 ? v.lane.len : 0)
     const hx = p.hx * v.dir
@@ -346,7 +411,14 @@ export class Traffic {
       options.push({ e, w: dot > 0.7 ? 4 : 1 })
     }
     if (!options.length) {
-      // a dead end (or the edge of the mapped area): the vehicle is recycled out in the fog
+      // a dead end (or the edge of the mapped area): the vehicle is recycled out in the fog; one with the player
+      // aboard waits instead (the ride code lets them off)
+      if (v.ridden) {
+        v.s = v.lane.len
+        v.v = 0
+        v.hold = true
+        return
+      }
       v.active = false
       return
     } else {
@@ -372,10 +444,10 @@ export class Traffic {
   }
 
   /**
-   * One step. `player` is avoided (vehicles stop short of them); vehicles further than `range` from the player are
-   * moved out into the fog near them.
+   * One step. `player` is avoided (vehicles stop short of them) unless `aboard` (they're riding something); vehicles
+   * further than `range` from the player are moved out into the fog near them.
    */
-  update(dt: number, player: { x: number; z: number }, range = 480) {
+  update(dt: number, player: { x: number; z: number }, range = 480, aboard = false) {
     this.time += dt
     for (const v of this.vehicles) {
       if (!v.active) {
@@ -384,7 +456,8 @@ export class Traffic {
         if (this.time < 0.5 || Math.floor(this.time * 2) % 2 === 0) this.place(v, player.x, player.z, near, range)
         continue
       }
-      if (Math.hypot(v.x - player.x, v.z - player.z) > range + 40) this.place(v, player.x, player.z, range * 0.55, range)
+      if (!v.ridden && !v.hold && !v.planEnd && Math.hypot(v.x - player.x, v.z - player.z) > range + 40)
+        this.place(v, player.x, player.z, range * 0.55, range)
     }
     // leaders: vehicles on the same lane in the same direction, by distance travelled
     const groups = new Map<string, Vehicle[]>()
@@ -401,8 +474,10 @@ export class Traffic {
       for (let i = 0; i < g.length; i++) {
         const v = g[i]
         const spec = SPEC[v.type]
-        if (v.dwell > 0) {
-          v.dwell -= dt
+        // the player's own ride can be fast-forwarded (stops and lights included)
+        const vdt = v.ridden ? dt * this.boost : dt
+        if (v.dwell > 0 || v.hold) {
+          v.dwell -= vdt
           v.v = 0
           continue
         }
@@ -428,21 +503,198 @@ export class Traffic {
           }
           if (ds >= 0.5) gap = Math.min(gap, ds + v.len / 2)
         }
-        // the player: stop short of anyone standing in the lane ahead
+        // a taxi's destination on this lane
+        if (v.planEnd && v.planEnd.lane === v.lane && v.planEnd.dir === v.dir && !v.plan?.length) {
+          const left = v.planEnd.s - v.s
+          if (left < 0.6) {
+            v.arrived = true
+            v.hold = true
+            v.v = 0
+            continue
+          }
+          gap = Math.min(gap, left + spec.gap)
+        }
+        // the player: stop short of anyone standing in the lane ahead (unless they're aboard)
         const hx = Math.cos(v.heading)
         const hz = Math.sin(v.heading)
         const ax = player.x - v.x
         const az = player.z - v.z
         const ahead = ax * hx + az * hz
         const side = Math.abs(-ax * hz + az * hx)
-        if (ahead > 0 && ahead < 16 + v.len / 2 && side < v.wid / 2 + 0.9) gap = Math.min(gap, ahead - v.len / 2 - 1.2)
+        if (!aboard && !v.ridden && ahead > 0 && ahead < 16 + v.len / 2 && side < v.wid / 2 + 0.9) gap = Math.min(gap, ahead - v.len / 2 - 1.2)
         const want = Math.max(0, Math.min(v.vmax, (gap - spec.gap) / spec.headway))
-        v.v = want > v.v ? Math.min(want, v.v + spec.accel * dt) : Math.max(want, v.v - spec.decel * dt)
+        v.v = want > v.v ? Math.min(want, v.v + spec.accel * vdt) : Math.max(want, v.v - spec.decel * vdt)
         if (gap < spec.gap * 0.5) v.v = 0
-        v.s += v.v * dt
+        v.s += Math.min(v.v * vdt, Math.max(0, gap))
         if (v.s > v.lane.len) this.advance(v, v.s - v.lane.len)
         if (v.active) this.pose(v)
       }
+  }
+
+  // ---------- rides ----------
+
+  /** The name of the next stop a streetcar will call at, looking ahead along the rails it will take. */
+  nextStop(v: Vehicle) {
+    const st = v.lane.stops
+    if (v.stopAt < st.length) return (v.dir > 0 ? st[v.stopAt] : st[st.length - 1 - v.stopAt]).name
+    let lane = v.lane
+    let dir = v.dir
+    for (let hop = 0; hop < 40; hop++) {
+      const end = dir > 0 ? lane.line[lane.line.length - 1] : lane.line[0]
+      const h = laneAt(lane, dir > 0 ? lane.len : 0)
+      // the way the car will go: the allowed continuation that runs most nearly straight on
+      let next: End | null = null
+      let bestDot = -2
+      for (const e of this.ends.get(this.key(end)) ?? []) {
+        if (e.lane === lane || !this.allowed(v, e.lane) || (e.lane.oneway && e.lane.oneway !== (e.atStart ? 1 : -1))) continue
+        const q = laneAt(e.lane, e.atStart ? 0 : e.lane.len)
+        const dot = (e.atStart ? 1 : -1) * (q.hx * h.hx + q.hz * h.hz) * dir
+        if (dot > bestDot) {
+          bestDot = dot
+          next = e
+        }
+      }
+      if (!next) return null
+      lane = next.lane
+      dir = next.atStart ? 1 : -1
+      if (lane.stops.length) return (dir > 0 ? lane.stops[0] : lane.stops[lane.stops.length - 1]).name
+    }
+    return null
+  }
+
+  /** Nearest point on a car lane to (x, z), with the directions a car may travel it. */
+  nearestRoadPoint(x: number, z: number, maxD = 60) {
+    let best: { lane: Lane; s: number; d: number } | null = null
+    for (const l of this.lanes) {
+      if (l.kind === 'rail') continue
+      const p = project(l, x, z)
+      if (p.d < maxD && (!best || p.d < best.d)) best = { lane: l, ...p }
+    }
+    return best
+  }
+
+  /**
+   * Plan the shortest drive along car lanes from where the vehicle is to the road point nearest (x, z). Returns the
+   * length of the drive in metres, or false when there's no way there.
+   */
+  routeTo(v: Vehicle, x: number, z: number): number | false {
+    const target = this.nearestRoadPoint(x, z)
+    if (!target) return false
+    const out = new Map<string, { lane: Lane; dir: 1 | -1; to: string }[]>()
+    for (const l of this.lanes) {
+      if (l.kind === 'rail') continue
+      const a = this.key(l.line[0])
+      const b = this.key(l.line[l.line.length - 1])
+      if (l.oneway !== -1) out.set(a, [...(out.get(a) ?? []), { lane: l, dir: 1, to: b }])
+      if (l.oneway !== 1) out.set(b, [...(out.get(b) ?? []), { lane: l, dir: -1, to: a }])
+    }
+    // already on the target lane, heading the right way, short of the point
+    const along = (dir: 1 | -1) => (dir > 0 ? target.s : target.lane.len - target.s)
+    if (v.lane === target.lane && along(v.dir) > v.s + 2) {
+      v.plan = []
+      v.planEnd = { lane: target.lane, dir: v.dir, s: along(v.dir) }
+      v.arrived = false
+      return along(v.dir) - v.s
+    }
+    const start = this.key(v.dir > 0 ? v.lane.line[v.lane.line.length - 1] : v.lane.line[0])
+    const dist = new Map<string, number>([[start, 0]])
+    const prev = new Map<string, { from: string; lane: Lane; dir: 1 | -1 }>()
+    const open = new Set([start])
+    while (open.size) {
+      let cur = ''
+      let cd = Infinity
+      for (const k of open) if (dist.get(k)! < cd) {
+        cd = dist.get(k)!
+        cur = k
+      }
+      open.delete(cur)
+      for (const e of out.get(cur) ?? []) {
+        const nd = cd + e.lane.len
+        if (nd < (dist.get(e.to) ?? Infinity)) {
+          dist.set(e.to, nd)
+          prev.set(e.to, { from: cur, lane: e.lane, dir: e.dir })
+          open.add(e.to)
+        }
+      }
+    }
+    // arrive on the target lane from whichever end is cheaper
+    let best: { node: string; dir: 1 | -1; cost: number } | null = null
+    for (const dir of [1, -1] as const) {
+      if (target.lane.oneway && target.lane.oneway !== dir) continue
+      const node = this.key(dir > 0 ? target.lane.line[0] : target.lane.line[target.lane.line.length - 1])
+      const c = (dist.get(node) ?? Infinity) + along(dir)
+      if (c < Infinity && (!best || c < best.cost)) best = { node, dir, cost: c }
+    }
+    if (!best) return false
+    const plan: { lane: Lane; dir: 1 | -1 }[] = []
+    for (let k = best.node; k !== start; ) {
+      const p = prev.get(k)!
+      plan.unshift({ lane: p.lane, dir: p.dir })
+      k = p.from
+    }
+    plan.push({ lane: target.lane, dir: best.dir })
+    v.plan = plan
+    v.planEnd = { lane: target.lane, dir: best.dir, s: along(best.dir) }
+    v.arrived = false
+    return best.cost + v.lane.len - v.s
+  }
+
+  /**
+   * Bring a taxi to the kerb near (x, z): it appears about `upstream` metres back along the roads leading to the
+   * pickup point (out of sight in the haze) and drives straight there.
+   */
+  callTaxi(x: number, z: number, upstream = 150) {
+    const taxis = this.vehicles.filter((v) => v.type === 'taxi' && !v.ridden)
+    if (!taxis.length) return null
+    const v = taxis.sort((a, b) => Number(a.active) - Number(b.active) || Math.hypot(b.x - x, b.z - z) - Math.hypot(a.x - x, a.z - z))[0]
+    const target = this.nearestRoadPoint(x, z)
+    if (!target) return null
+    const dir: 1 | -1 = target.lane.oneway ?? (this.rnd() < 0.5 ? 1 : -1)
+    const along = dir > 0 ? target.s : target.lane.len - target.s
+    // walk back against the traffic, preferring the road that leads straight on
+    const chain: { lane: Lane; dir: 1 | -1 }[] = [{ lane: target.lane, dir }]
+    let back = along
+    while (back < upstream && chain.length < 12) {
+      const first = chain[0]
+      const entry = first.dir > 0 ? first.lane.line[0] : first.lane.line[first.lane.line.length - 1]
+      const h = laneAt(first.lane, first.dir > 0 ? 0 : first.lane.len)
+      let pick: { lane: Lane; dir: 1 | -1; dot: number } | null = null
+      for (const e of this.ends.get(this.key(entry)) ?? []) {
+        if (e.lane === first.lane || e.lane.kind === 'rail' || !this.allowed(v, e.lane)) continue
+        // arriving at the node means travelling +1 into its end, or -1 into its start
+        const pdir: 1 | -1 = e.atStart ? -1 : 1
+        if (e.lane.oneway && e.lane.oneway !== pdir) continue
+        if (chain.some((c) => c.lane === e.lane)) continue
+        const q = laneAt(e.lane, e.atStart ? 0 : e.lane.len)
+        const dot = pdir * (q.hx * h.hx * first.dir + q.hz * h.hz * first.dir)
+        if (!pick || dot > pick.dot) pick = { lane: e.lane, dir: pdir, dot }
+      }
+      if (!pick || pick.dot < -0.2) break
+      chain.unshift({ lane: pick.lane, dir: pick.dir })
+      back += pick.lane.len
+    }
+    const start = chain[0]
+    v.lane = start.lane
+    v.dir = start.dir
+    v.s = chain.length === 1 ? Math.max(0, along - upstream) : Math.max(0, start.lane.len - (upstream - (back - start.lane.len)))
+    v.v = v.vmax * 0.6
+    v.dwell = 0
+    v.active = true
+    v.hold = false
+    v.plan = chain.slice(1)
+    v.planEnd = { lane: target.lane, dir, s: along }
+    v.arrived = false
+    this.pose(v)
+    return v
+  }
+
+  /** Back to ambient traffic. */
+  release(v: Vehicle) {
+    v.ridden = false
+    v.hold = false
+    v.plan = undefined
+    v.planEnd = undefined
+    v.arrived = false
   }
 
   /** Give a streetcar its route (by the street its track runs down). */
