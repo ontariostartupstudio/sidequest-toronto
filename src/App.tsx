@@ -7,19 +7,16 @@ import { Markers } from './game/Markers'
 import { cam, input, player } from './game/runtime'
 import { WorldVisuals } from './game/World'
 import { Hud } from './hud/Hud'
+import { TOD } from './game/timeOfDay'
+import { Clouds, SkyLights } from './game/Sky'
+import { GRAPHICS } from './game/store'
+import { HALF_LENGTH } from './game/level'
+import { FOG_FAR } from './game/world/cull'
+
+/** Far enough to see the skyline shell from either end of the playable stretch. */
+const CAMERA_FAR = Math.ceil(HALF_LENGTH * 2 + 600)
 
 const PhysicsLayer = lazy(() => import('./game/PhysicsLayer'))
-
-const SKY = new THREE.Color(0xc9d6e2)
-
-function Lights() {
-  return (
-    <>
-      <hemisphereLight args={[0xe8eef6, 0x7d8290, 1.15]} />
-      <directionalLight position={[-40, 60, 25]} intensity={1.35} color={0xfff1de} />
-    </>
-  )
-}
 
 export function App() {
   const wrap = useRef<HTMLDivElement>(null)
@@ -38,15 +35,16 @@ export function App() {
 
   return (
     <>
-      <div id="game" ref={wrap} className="game" aria-label="Game view. Tap the street to walk.">
+      <div id="game" ref={wrap} className="game" style={{ background: TOD.sky }} aria-label="Game view. Tap the street to walk.">
         <Canvas
-          flat
+          shadows={TOD.shadows && GRAPHICS === 'high'}
           dpr={1}
-          gl={{ antialias: true, powerPreference: 'high-performance' }}
-          camera={{ fov: 50, near: 0.1, far: 700, position: startPos }}
-          scene={{ background: SKY, fog: new THREE.Fog(SKY, 80, 420) }}
+          gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: TOD.exposure }}
+          camera={{ fov: 50, near: 0.3, far: CAMERA_FAR, position: startPos }}
+          scene={{ fog: new THREE.Fog(TOD.fog, 120, FOG_FAR) }}
         >
-          <Lights />
+          <SkyLights />
+          <Clouds />
           <WorldVisuals />
           <Markers />
           <TapFeedback />

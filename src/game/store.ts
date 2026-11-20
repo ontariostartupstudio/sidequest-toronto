@@ -32,12 +32,15 @@ export function useStore<T extends object>(store: Store<T>): T {
 // ---------- settings (persisted) ----------
 
 export type TextSize = 's' | 'm' | 'l'
+export type Graphics = 'high' | 'low'
 export type Settings = {
   leftHanded: boolean
   reduceMotion: boolean
   textSize: TextSize
   joystick: boolean
   showPerf: boolean
+  /** high: sun shadows, people on the sidewalks; low: neither, and a lower resolution cap (older phones) */
+  graphics: Graphics
 }
 
 const KEY = 'sq.settings.v1'
@@ -50,15 +53,19 @@ function readSettings(): Settings {
     reduceMotion: prefersReduced,
     textSize: 'm',
     joystick: true,
+    graphics: 'high',
     showPerf: typeof location !== 'undefined' && /[?&]debug\b/.test(location.search),
   }
+  // URL overrides beat saved settings: ?debug shows the overlay, ?graphics=low|high picks the level
+  const g = typeof location !== 'undefined' ? /[?&]graphics=(low|high)\b/.exec(location.search)?.[1] : undefined
+  const overrides: Partial<Settings> = { ...(base.showPerf ? { showPerf: true } : {}), ...(g ? { graphics: g as Graphics } : {}) }
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...base, ...JSON.parse(raw), ...(base.showPerf ? { showPerf: true } : {}) }
+    if (raw) return { ...base, ...JSON.parse(raw), ...overrides }
   } catch {
     /* storage blocked: defaults are fine */
   }
-  return base
+  return { ...base, ...overrides }
 }
 
 export const settings = createStore<Settings>(readSettings(), (s) => {
@@ -68,6 +75,9 @@ export const settings = createStore<Settings>(readSettings(), (s) => {
     /* ignore */
   }
 })
+
+/** Graphics level for this session: read once at start, because shadows and scene contents are set up then. */
+export const GRAPHICS: Graphics = settings.get().graphics
 
 // ---------- one-time hints ----------
 
@@ -88,8 +98,21 @@ export function markHintSeen(id: string) {
 
 // ---------- game UI state ----------
 
+/** A button the HUD shows for what the player can do here (board, take a bike, call a taxi…). */
+export type RideAction = { id: string; label: string; secondary?: boolean; pressed?: boolean; /** acts while held down */ hold?: boolean }
+
 export type GameUI = {
   ready: boolean
+  /** riding something (or waiting for a taxi): the banner at the top */
+  ride: { title: string; sub: string } | null
+  actions: RideAction[]
+  taxiSheet: boolean
+  /** a short message shown for a few seconds */
+  toast: string | null
+  /** on the street, or underground in the station */
+  level: 'street' | 'under'
+  /** riding Line 1: where to, and whether the ride has reached the next station */
+  subway: { towards: string; next: string; arrived: boolean } | null
   openMarker: string | null
   /** seconds from the tap that started the walk to arrival, for the open card */
   arrivedIn: number | null
@@ -101,6 +124,12 @@ export type GameUI = {
 
 export const ui = createStore<GameUI>({
   ready: false,
+  ride: null,
+  actions: [],
+  taxiSheet: false,
+  toast: null,
+  level: 'street',
+  subway: null,
   openMarker: null,
   arrivedIn: null,
   visited: [],

@@ -1,19 +1,59 @@
-// Grey-box layout of one Queen St W–style block (Step 1 of Phase 0).
-// Coordinates are metres. +x = east, -z = north, y = up. Queen St runs along x.
-// The same obstacle list feeds the physics colliders and the nav grid, so they can never disagree.
+// The playable block: Queen St W from Bathurst to Augusta, built from open data (see scripts/import-block.mjs).
+// Coordinates are metres. Origin = Queen & Bathurst, +x = east along Queen, -z = north, y = up.
+// The same footprints feed the physics colliders and the nav grid, so they can never disagree.
 
-export type Box = {
+import raw from './data/queen-west.json'
+import { bbox, distSqPointSeg, distToRingEdges, pointInRing, type Pt, type Ring } from './geom'
+import { houseFor } from './houses'
+import { placeFurniture, placeLaneStructures, placeSigns, type FurnitureKind } from './streetLife'
+
+export type Footprint = {
   id: string
-  /** centre x/z and half sizes; y is the base height */
-  x: number
-  z: number
-  hx: number
-  hz: number
+  poly: Ring
+  /** height of the top above the base */
   h: number
+  /** base height (props on a kerb, etc.) */
   y?: number
-  kind: 'building' | 'prop' | 'slab'
-  shade?: number
+  kind: 'building' | 'prop'
+  prop?: 'lamp' | 'tree' | 'car' | 'streetcar' | FurnitureKind
+  /** facing on the ground plane, radians from +x (cars, furniture) */
+  heading?: number
+  /** palette index (cars) */
+  tint?: number
+  /** centre (furniture) */
+  x?: number
+  z?: number
+  /** false: drawn, but the player walks through it (bike rings) */
+  solid?: boolean
+  /** also keeps the camera out, like a building (props big enough to swing the camera into) */
+  blocksCamera?: boolean
 }
+
+export type RoadKind = 'primary' | 'secondary' | 'tertiary' | 'residential' | 'unclassified' | 'living_street' | 'service' | 'pedestrian'
+export type Road = { kind: RoadKind; name: string | null; w: number; line: Pt[]; /** one-way: 1 along the line, -1 against it */ oneway?: 1 | -1 }
+type Region = { minX: number; maxX: number; minZ: number; maxZ: number }
+
+type BlockData = {
+  source: { massing: string; osm: string; origin: { lat: number; lon: number }; angleDeg: number }
+  core: Region
+  context: Region
+  buildings: { h: number; poly: Ring }[]
+  contextBuildings: { h: number; poly: Ring }[]
+  skyline: { x: number; z: number; w: number; d: number; h: number }[]
+  roads: Road[]
+  tracks: Pt[][]
+  parks: { name: string | null; poly: Ring }[]
+  landmarks: { cnTower: Pt }
+  /** middle of the playable stretch (skyline and sky are laid out around it) */
+  centre: Pt
+}
+
+export const DATA = raw as unknown as BlockData
+export const BOUNDS: Region = DATA.core
+export const ROADS = DATA.roads
+export const CENTRE: Pt = DATA.centre
+/** Half the playable stretch's length: anything meant to stay beyond it (skyline, clouds) starts further out. */
+export const HALF_LENGTH = (BOUNDS.maxX - BOUNDS.minX) / 2
 
 export type MarkerKind = 'city' | 'nb' | 'sp'
 
@@ -27,135 +67,197 @@ export type MarkerDef = {
   z: number
 }
 
-export const BOUNDS = { minX: -75, maxX: 75, minZ: -40, maxZ: 36 }
-export const SPAWN = { x: -30, z: -8, yaw: -Math.PI / 2 } // facing east
-export const SIDEWALK_H = 0.15
+/** South sidewalk of Queen, just west of Portland, looking east down Queen. */
+export const SPAWN = { x: 190, z: 9, yaw: -Math.PI / 2 }
 
-function mulberry32(seed: number) {
-  let a = seed
-  return () => {
-    a |= 0
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+export const BUILDINGS: Footprint[] = DATA.buildings.map((b, i) => ({ id: `b${i}`, poly: b.poly, h: b.h, kind: 'building' }))
+
+/** Bay-and-gable treatment for the houses on the side streets (see houses.ts); their bay windows are solid. */
+export const HOUSES = new Map(
+  BUILDINGS.flatMap((b, i) => {
+    const h = houseFor(b.poly, b.h, ROADS, i)
+    return h ? [[b.id, h] as const] : []
+  }),
+)
+const BAYS: Footprint[] = [...HOUSES.entries()].flatMap(([id, h]) =>
+  h.bays.map((poly, k) => ({ id: `${id}-bay${k}`, poly, h: Math.min(h.eave, 6.5), kind: 'prop' as const })),
+)
+
+const square = (x: number, z: number, r: number): Ring => [
+  [x - r, z - r],
+  [x + r, z - r],
+  [x + r, z + r],
+  [x - r, z + r],
+]
+
+/**
+ * Street lamps and trees along the main streets (Queen, Bathurst): one row on each sidewalk, a metre in from
+ * the kerb, skipped where a side street crosses or a building comes too close.
+ */
+const CROSSING = ROADS.filter((r) => r.w >= 7)
+/** Within `margin` of a different street (OSM splits one street into several ways; those don't count). */
+const nearRoad = (x: number, z: number, self: Road, margin: number) =>
+  CROSSING.some(
+    (r) =>
+      r !== self &&
+      !(self.name && r.name === self.name) &&
+      r.line.some((_, i) => i > 0 && segDist(x, z, r.line[i - 1], r.line[i]) < r.w / 2 + margin),
+  )
+const BUILDING_BOXES = BUILDINGS.map((b) => bbox(b.poly))
+const clearOfBuildings = (x: number, z: number, margin: number) =>
+  BUILDINGS.every((b, i) => {
+    const bb = BUILDING_BOXES[i]
+    if (x < bb.minX - margin || x > bb.maxX + margin || z < bb.minZ - margin || z > bb.maxZ + margin) return true
+    return !pointInRing(x, z, b.poly) && distToRingEdges(x, z, b.poly) > margin
+  })
+const inCore = (x: number, z: number) => x > BOUNDS.minX + 2 && x < BOUNDS.maxX - 2 && z > BOUNDS.minZ + 2 && z < BOUNDS.maxZ - 2
+
+/** Real shop signs and street furniture (see streetLife.ts). */
+export const SIGNS = placeSigns(BUILDINGS, ROADS)
+const STREET_FURNITURE = placeFurniture(BUILDINGS, ROADS, SIGNS, inCore)
+/** Street furniture, then garages and fences along the laneways around it. */
+export const FURNITURE = [
+  ...STREET_FURNITURE,
+  ...placeLaneStructures(BUILDINGS, ROADS, DATA.parks.map((p) => p.poly), [...STREET_FURNITURE, ...BAYS], inCore),
+]
+/** Within `d` metres of a piece of furniture's footprint (not its centre: a shelter is 3.8 m long, a dock 6.8 m). */
+const nearFurniture = (x: number, z: number, d: number, kinds?: FurnitureKind[]) =>
+  FURNITURE.some(
+    (f) => (!kinds || kinds.includes(f.prop as FurnitureKind)) && (pointInRing(x, z, f.poly) || distToRingEdges(x, z, f.poly) < d),
+  )
+
+/** Lamps and trees fill the gaps the real furniture leaves. */
+function streetFurniture(): Footprint[] {
+  const out: Footprint[] = []
+  const taken: Pt[] = []
+  const free = (x: number, z: number) => taken.every(([tx, tz]) => Math.hypot(tx - x, tz - z) > 3) && !nearFurniture(x, z, 1.2)
+  for (const road of ROADS) {
+    if (road.kind !== 'secondary') continue
+    let along = 0
+    for (let i = 1; i < road.line.length; i++) {
+      const [ax, az] = road.line[i - 1]
+      const [bx, bz] = road.line[i]
+      const len = Math.hypot(bx - ax, bz - az)
+      if (len < 0.01) continue
+      const tx = (bx - ax) / len
+      const tz = (bz - az) / len
+      for (let s = 0; s < len; s += 1) {
+        const a = along + s
+        const isLamp = Math.round(a) % 27 === 0
+        const isTree = Math.round(a) % 27 === 13
+        if (!isLamp && !isTree) continue
+        for (const side of [1, -1]) {
+          const off = road.w / 2 + 1.0
+          const x = ax + tx * s - tz * off * side
+          const z = az + tz * s + tx * off * side
+          if (!inCore(x, z) || !free(x, z) || nearRoad(x, z, road, 1.2) || !clearOfBuildings(x, z, 1.4)) continue
+          taken.push([x, z])
+          const id = `${isLamp ? 'lamp' : 'tree'}${out.length}`
+          out.push(
+            isLamp
+              ? { id, poly: square(x, z, 0.14), h: 5.4, kind: 'prop', prop: 'lamp' }
+              : { id, poly: square(x, z, 0.24), h: 3.4, kind: 'prop', prop: 'tree' },
+          )
+        }
+      }
+      along += len
+    }
   }
-}
-
-function row(
-  out: Box[],
-  rnd: () => number,
-  prefix: string,
-  x0: number,
-  x1: number,
-  z0: number,
-  z1: number,
-  hMin: number,
-  hMax: number,
-) {
-  let x = x0
-  let i = 0
-  while (x < x1 - 0.5) {
-    let w = 6 + Math.floor(rnd() * 6)
-    if (x1 - (x + w) < 5) w = x1 - x
-    const h = hMin + Math.round(rnd() * (hMax - hMin))
-    out.push({
-      id: `${prefix}${i++}`,
-      x: x + w / 2,
-      z: (z0 + z1) / 2,
-      hx: w / 2,
-      hz: (z1 - z0) / 2,
-      h,
-      kind: 'building',
-      shade: 0.72 + rnd() * 0.18,
-    })
-    x += w
-  }
-}
-
-function buildLevel(): Box[] {
-  const rnd = mulberry32(416)
-  const out: Box[] = []
-  // North side of Queen: frontage at z=-10, rear lane z -34..-28, walkway gap at x -21.5..-18.5
-  row(out, rnd, 'n-a', -70, -21.5, -28, -10, 8, 14)
-  row(out, rnd, 'n-b', -18.5, 22, -28, -10, 8, 15)
-  row(out, rnd, 'n-c', 38, 70, -28, -10, 9, 16)
-  // Garages across the rear lane
-  row(out, rnd, 'g', -75, 22, -40, -34, 3, 4)
-  row(out, rnd, 'g2', 38, 75, -40, -34, 3, 4)
-  // South side: park on the west end, shops, a tall tower on the side-street corner
-  row(out, rnd, 's-a', -40, 22, 10, 36, 7, 13)
-  out.push({ id: 'tower', x: 44, z: 19, hx: 6, hz: 9, h: 34, kind: 'building', shade: 0.66 })
-  row(out, rnd, 's-b', 50, 70, 10, 36, 8, 14)
-  // West and east edges close the block visually
-  out.push({ id: 'w-n', x: -72.5, z: -19, hx: 2.5, hz: 9, h: 10, kind: 'building', shade: 0.7 })
-  out.push({ id: 'e-n', x: 72.5, z: -19, hx: 2.5, hz: 9, h: 10, kind: 'building', shade: 0.7 })
-
-  // Sidewalk slabs (walkable, raised a kerb's height)
-  const slab = (id: string, x0: number, x1: number, z0: number, z1: number) =>
-    out.push({ id, x: (x0 + x1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, h: SIDEWALK_H, kind: 'slab' })
-  slab('sw-n1', -75, 26, -10, -6)
-  slab('sw-n2', 34, 75, -10, -6)
-  slab('sw-s1', -75, 26, 6, 10)
-  slab('sw-s2', 34, 75, 6, 10)
-  slab('sw-x1', 22, 26, -28, -10)
-  slab('sw-x2', 34, 38, -28, -10)
-  slab('sw-x3', 22, 26, 10, 36)
-  slab('sw-x4', 34, 38, 10, 36)
-
-  // Street furniture (obstacles the player walks around)
-  const prop = (id: string, x: number, z: number, hx: number, hz: number, h: number) =>
-    out.push({ id, x, z, hx, hz, h, y: SIDEWALK_H, kind: 'prop' })
-  for (let x = -66; x <= 66; x += 18) {
-    if (Math.abs(x - 30) < 6) continue
-    prop(`lamp-n${x}`, x, -6.6, 0.15, 0.15, 5.2)
-    prop(`lamp-s${x + 9}`, x + 9, 6.6, 0.15, 0.15, 5.2)
-  }
-  for (let x = -60; x <= 60; x += 14) {
-    if (Math.abs(x - 30) < 8) continue
-    prop(`tree${x}`, x + 3, 7.6, 0.3, 0.3, 4.5)
-  }
-  prop('shelter', 2, -7.4, 1.6, 0.6, 2.6)
-  prop('bench-1', -8, 8.8, 1.0, 0.3, 0.5)
-  prop('bench-2', 12, -8.9, 1.0, 0.3, 0.5)
-  prop('bin-1', -22.6, -9.2, 0.4, 0.4, 1.1)
-  prop('bin-2', 18, 7.1, 0.4, 0.4, 1.1)
-  // Park: a court and two benches
-  out.push({ id: 'court', x: -58, z: 22, hx: 7, hz: 4.5, h: 0.05, kind: 'slab' })
-  prop('park-bench-1', -48, 14, 1.0, 0.3, 0.5)
-  prop('park-bench-2', -66, 30, 0.3, 1.0, 0.5)
   return out
 }
 
-export const LEVEL: Box[] = buildLevel()
-export const OBSTACLES = LEVEL.filter((b) => b.kind !== 'slab')
+const segDist = (px: number, pz: number, a: Pt, b: Pt) => Math.sqrt(distSqPointSeg(px, pz, a[0], a[1], b[0], b[1]))
+
+/** Cars parked in the kerb lane of the main streets, nose to tail with gaps, kept clear of intersections. */
+function parkedCars(): Footprint[] {
+  const out: Footprint[] = []
+  let seed = 9
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+  const L = 2.2 // half length
+  const W = 0.95 // half width
+  for (const road of ROADS) {
+    if (road.kind !== 'secondary') continue
+    for (const side of [1, -1]) {
+      let gap = 2 + rnd() * 8
+      for (let i = 1; i < road.line.length; i++) {
+        const [ax, az] = road.line[i - 1]
+        const [bx, bz] = road.line[i]
+        const len = Math.hypot(bx - ax, bz - az)
+        if (len < 0.01) continue
+        const tx = (bx - ax) / len
+        const tz = (bz - az) / len
+        const off = road.w / 2 - 1.25
+        for (let s = gap; s < len - L; ) {
+          const x = ax + tx * s - tz * off * side
+          const z = az + tz * s + tx * off * side
+          // no parking at transit stops, bike-share docks, hydrants or signals
+          const ok =
+            inCore(x, z) &&
+            !nearRoad(x, z, road, 7) &&
+            clearOfBuildings(x, z, 2) &&
+            !nearFurniture(x, z, 5, ['shelter', 'bikeshare', 'hydrant', 'signal'])
+          if (ok && rnd() < 0.75) {
+            const heading = Math.atan2(tz, tx) + (side > 0 ? 0 : Math.PI)
+            const c = Math.cos(heading)
+            const n = Math.sin(heading)
+            const corner = (lx: number, lz: number): Pt => [x + lx * c - lz * n, z + lx * n + lz * c]
+            out.push({
+              id: `car${out.length}`,
+              poly: [corner(-L, -W), corner(L, -W), corner(L, W), corner(-L, W)],
+              h: 1.5,
+              kind: 'prop',
+              prop: 'car',
+              heading,
+              tint: Math.floor(rnd() * 8),
+            })
+          }
+          s += L * 2 + 1.2 + rnd() * 5
+        }
+        gap = 2
+      }
+    }
+  }
+  return out
+}
+
+export const PROPS: Footprint[] = [...FURNITURE, ...streetFurniture(), ...parkedCars()]
+export const OBSTACLES: Footprint[] = [...BUILDINGS, ...BAYS, ...PROPS.filter((p) => p.solid !== false)]
 
 export const MARKERS: MarkerDef[] = [
   {
     id: 'near',
     kind: 'city',
     glyph: '1',
-    title: 'Test marker · 15 m',
-    desc: 'The first marker, along the sidewalk. Tap it from anywhere and the walk is automatic.',
-    x: -14,
-    z: -8.2,
+    title: 'Test marker · Queen & Portland',
+    desc: 'A few doors east along the Queen sidewalk. Tap it from anywhere and the walk is automatic.',
+    x: 203,
+    z: 9,
   },
   {
     id: 'lane',
     kind: 'nb',
     glyph: '2',
-    title: 'Test marker · laneway, 50 m',
-    desc: 'Behind the shops, through the walkway. This one tests pathfinding and the camera in a tight lane.',
-    x: 14,
-    z: -31,
+    title: 'Test marker · Graffiti Alley, 50 m',
+    desc: 'Down Portland and into Rush Lane, the painted laneway behind the shops. This one tests pathfinding and the camera in a real lane.',
+    x: 226,
+    z: 43.2,
   },
   {
     id: 'corner',
     kind: 'sp',
     glyph: '3',
-    title: 'Test marker · across the street',
-    desc: 'Across Queen and past the side street, under the tall tower. Try zooming out to the map view on the way.',
-    x: 45,
-    z: 8.4,
+    title: "Test marker · Queen & Bathurst",
+    desc: "The north-east corner, outside Lam's Variety. Try the map view on the way: it's a long walk.",
+    x: 10,
+    z: -8,
+  },
+  {
+    id: 'osgoode',
+    kind: 'city',
+    glyph: '4',
+    title: 'Test marker · Osgoode station, 1.3 km',
+    desc: 'Queen & University, where Line 1 runs underneath. The streetcar ride and the station come next; for now, walk it.',
+    x: 1430,
+    z: 14,
   },
 ]

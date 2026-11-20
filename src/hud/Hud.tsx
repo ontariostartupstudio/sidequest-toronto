@@ -3,10 +3,13 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { MARKERS } from '../game/level'
+import { CHARACTER_ZONE, THUMB_ZONE } from './layout'
 import { KIND_COLOR } from '../game/Markers'
 import * as THREE from 'three'
 import { MARKER_Y } from '../game/Markers'
 import { cam, input, perf, player, requests } from '../game/runtime'
+import { doAction, setBoost } from '../game/rides'
+import { SUBWAY } from '../game/subway'
 import { hintSeen, settings, ui, useStore, type TextSize } from '../game/store'
 
 const KIND_LABEL = { city: 'City mission', nb: 'Neighbour mission', sp: 'Sponsored' } as const
@@ -45,16 +48,45 @@ function Joystick() {
  * Edge indicators for markers that are off screen: an arrow pointing the way plus the distance.
  * Tapping one walks there, so a far marker is always one tap away.
  */
-/** Lower share of the screen kept free for thumbs (joystick, look-drag). */
-export const THUMB_ZONE = 0.42
 const PILL_W = 130
 const PILL_H = 52
+const SIDE_L = 0
+const SIDE_R = 1
+const SIDE_T = 2
+const SIDE_B = 3
+
+function OffscreenMarkersOnStreet() {
+  const { level } = useStore(ui)
+  return level === 'street' ? <OffscreenMarkers /> : null
+}
 
 function OffscreenMarkers() {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({})
   useEffect(() => {
     let raf = 0
     const v = new THREE.Vector3()
+    const p = new THREE.Vector3()
+    // per-frame layout state, allocated once (this runs every frame on low-end phones)
+    const n = MARKERS.length
+    const slotBtn: (HTMLButtonElement | null)[] = new Array(n).fill(null)
+    const slotX = new Float64Array(n)
+    const slotY = new Float64Array(n)
+    const slotSide = new Uint8Array(n)
+    const doneX = new Float64Array(n)
+    const doneY = new Float64Array(n)
+    let placedCount = 0
+    let doneCount = 0
+    const box = { l: 0, r: 0, t: 0, b: 0 }
+    const charZone = { x0: 0, x1: 0, y0: 0, y1: 0 }
+    const clampX = (x: number) => Math.min(box.r - PILL_W / 2, Math.max(box.l + PILL_W / 2, x))
+    const clampY = (y: number) => Math.min(box.b - PILL_H / 2, Math.max(box.t + PILL_H / 2, y))
+    /** A pill centred at x/y overlaps no placed pill and not the character. */
+    const free = (x: number, y: number) => {
+      if (x + PILL_W / 2 > charZone.x0 && x - PILL_W / 2 < charZone.x1 && y + PILL_H / 2 > charZone.y0 && y - PILL_H / 2 < charZone.y1)
+        return false
+      for (let i = 0; i < doneCount; i++) if (Math.abs(doneX[i] - x) < PILL_W && Math.abs(doneY[i] - y) < PILL_H) return false
+      return true
+    }
     const tick = () => {
       raf = requestAnimationFrame(tick)
       const camera = cam.camera
@@ -63,18 +95,25 @@ function OffscreenMarkers() {
       const W = el.clientWidth
       const H = el.clientHeight
       const s = ui.get()
-      // Keep clear of the top chips, and of the thumb zone: the lower part of the screen is where the
-      // joystick and look thumbs rest, so a drag must never start on a pill. Pills live in the upper band.
-      const thumbZone = Math.max(H * THUMB_ZONE, 104)
-      const box = { l: 24, r: W - 24, t: 92, b: Math.max(92 + 3 * PILL_H, H - Math.max(thumbZone, s.openMarker ? H * 0.45 : 0)) }
-      const placed: { btn: HTMLButtonElement; x: number; y: number; side: 'l' | 'r' | 't' | 'b' }[] = []
+      // Keep clear of the top chips, of the character, and of the thumb zone: the lower part of the screen is
+      // where the joystick and look thumbs rest, so a drag must never start on a pill.
+      const floor = H - Math.max(H * THUMB_ZONE, 104, s.openMarker ? H * 0.45 : 0)
+      box.l = 24
+      box.r = W - 24
+      box.t = 92
+      box.b = Math.max(box.t + 2 * PILL_H, floor)
+      charZone.x0 = W / 2 - CHARACTER_ZONE.halfWidth
+      charZone.x1 = W / 2 + CHARACTER_ZONE.halfWidth
+      charZone.y0 = H * CHARACTER_ZONE.top
+      charZone.y1 = H * CHARACTER_ZONE.bottom
+      placedCount = 0
       for (const m of MARKERS) {
         const btn = refs.current[m.id]
         if (!btn) continue
         v.set(m.x, MARKER_Y, m.z).applyMatrix4(camera.matrixWorldInverse)
         let onScreen = false
         if (v.z < 0) {
-          const p = v.clone().applyMatrix4(camera.projectionMatrix)
+          p.copy(v).applyMatrix4(camera.projectionMatrix)
           onScreen = Math.abs(p.x) <= 0.97 && Math.abs(p.y) <= 0.97
         }
         if (onScreen || s.visited.includes(m.id) || s.settingsOpen) {
@@ -90,8 +129,11 @@ function OffscreenMarkers() {
         const kx = ux > 0 ? (box.r - PILL_W / 2 - cx) / ux : ux < 0 ? (box.l + PILL_W / 2 - cx) / ux : Infinity
         const ky = uy > 0 ? (box.b - PILL_H / 2 - cy) / uy : uy < 0 ? (box.t + PILL_H / 2 - cy) / uy : Infinity
         const k = Math.min(kx, ky)
-        const side = kx <= ky ? (ux > 0 ? 'r' : 'l') : uy > 0 ? 'b' : 't'
-        placed.push({ btn, x: cx + ux * k, y: cy + uy * k, side })
+        slotBtn[placedCount] = btn
+        slotX[placedCount] = cx + ux * k
+        slotY[placedCount] = cy + uy * k
+        slotSide[placedCount] = kx <= ky ? (ux > 0 ? SIDE_R : SIDE_L) : uy > 0 ? SIDE_B : SIDE_T
+        placedCount++
         const dist = Math.round(Math.hypot(m.x - player.pos.x, m.z - player.pos.z))
         btn.style.display = 'flex'
         const arrow = btn.firstElementChild as HTMLElement
@@ -100,38 +142,50 @@ function OffscreenMarkers() {
         const label = btn.lastElementChild as HTMLElement
         const text = `${dist} m`
         if (label.textContent !== text) label.textContent = text
-        btn.setAttribute('aria-label', `Walk to ${m.title}, ${dist} metres`)
+        const aria = `Walk to ${m.title}, ${dist} metres`
+        if (btn.getAttribute('aria-label') !== aria) btn.setAttribute('aria-label', aria)
       }
-      // Lay pills out without overlap, all inside the band: try the natural spot, then slide along the
-      // pill's own edge, then spill onto the top edge (never down into the thumb zone).
-      const done: { x: number; y: number }[] = []
-      const free = (x: number, y: number) => done.every((d) => Math.abs(d.x - x) >= PILL_W || Math.abs(d.y - y) >= PILL_H)
-      const clampX = (x: number) => Math.min(box.r - PILL_W / 2, Math.max(box.l + PILL_W / 2, x))
-      const clampY = (y: number) => Math.min(box.b - PILL_H / 2, Math.max(box.t + PILL_H / 2, y))
-      for (const q of placed) {
-        const cands: [number, number][] = []
-        const x0 = clampX(q.x)
-        const y0 = clampY(q.y)
-        cands.push([x0, y0])
-        for (let n = 1; n <= 6; n++) {
-          for (const sgn of [1, -1]) {
-            if (q.side === 'l' || q.side === 'r') cands.push([x0, clampY(y0 + sgn * n * PILL_H)])
-            else cands.push([clampX(x0 + sgn * n * PILL_W), y0])
+      // Lay pills out inside the band without overlapping each other or the character: try the natural spot,
+      // then slide along the pill's own edge, then spill onto the top edge (never into the thumb zone).
+      doneCount = 0
+      for (let i = 0; i < placedCount; i++) {
+        const x0 = clampX(slotX[i])
+        const y0 = clampY(slotY[i])
+        const vertical = slotSide[i] === SIDE_L || slotSide[i] === SIDE_R
+        let hx = x0
+        let hy = y0
+        let found = free(x0, y0)
+        for (let step = 1; !found && step <= 6; step++) {
+          for (let sgn = 1; sgn >= -1 && !found; sgn -= 2) {
+            const x = vertical ? x0 : clampX(x0 + sgn * step * PILL_W)
+            const y = vertical ? clampY(y0 + sgn * step * PILL_H) : y0
+            if (free(x, y)) {
+              hx = x
+              hy = y
+              found = true
+            }
           }
         }
-        // spill: top edge, starting at the corner on the pill's side and working inwards
-        const fromLeft = q.x < W / 2
-        for (let n = 0; n <= 6; n++) {
-          cands.push([clampX(fromLeft ? box.l + PILL_W / 2 + n * PILL_W : box.r - PILL_W / 2 - n * PILL_W), box.t + PILL_H / 2])
+        const fromLeft = slotX[i] < W / 2
+        for (let step = 0; !found && step <= 6; step++) {
+          const x = clampX(fromLeft ? box.l + PILL_W / 2 + step * PILL_W : box.r - PILL_W / 2 - step * PILL_W)
+          const y = box.t + PILL_H / 2
+          if (free(x, y)) {
+            hx = x
+            hy = y
+            found = true
+          }
         }
-        const hit = cands.find(([x, y]) => free(x, y)) ?? [x0, y0]
-        q.x = hit[0]
-        q.y = hit[1]
-        done.push({ x: q.x, y: q.y })
+        slotX[i] = hx
+        slotY[i] = hy
+        doneX[doneCount] = hx
+        doneY[doneCount] = hy
+        doneCount++
       }
-      for (const q of placed) {
-        const pos = `translate(${Math.round(q.x)}px, ${Math.round(q.y)}px) translate(-50%, -50%)`
-        if (q.btn.style.transform !== pos) q.btn.style.transform = pos
+      for (let i = 0; i < placedCount; i++) {
+        const btn = slotBtn[i]!
+        const pos = `translate(${Math.round(slotX[i])}px, ${Math.round(slotY[i])}px) translate(-50%, -50%)`
+        if (btn.style.transform !== pos) btn.style.transform = pos
       }
     }
     raf = requestAnimationFrame(tick)
@@ -285,6 +339,35 @@ function SettingsSheet() {
           ))}
         </span>
       </div>
+      <div className="seg" role="group" aria-label="Graphics">
+        <b>Graphics</b>
+        <span>
+          {(
+            [
+              ['high', 'High'],
+              ['low', 'Low'],
+            ] as const
+          ).map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={s.graphics === k}
+              onClick={() => {
+                if (s.graphics === k) return
+                settings.set({ graphics: k })
+                location.reload() // shadows and scene contents are set up at start
+              }}
+            >
+              {l}
+            </button>
+          ))}
+        </span>
+      </div>
+      <p className="credits">
+        Map, shops and places © OpenStreetMap contributors (ODbL). Buildings and street furniture: contains
+        information licensed under the Open Government Licence – Toronto (City of Toronto 3D Massing, Street
+        furniture).
+      </p>
       <div className="row">
         <button className="primary" type="button" onClick={() => ui.set({ settingsOpen: false })}>
           Done
@@ -312,6 +395,125 @@ function PerfOverlay() {
   )
 }
 
+/** What the player can do here: board, get off, take a bike, call a taxi. Stacked above the Map button. */
+function Actions() {
+  const s = useStore(ui)
+  if (s.openMarker || s.settingsOpen || s.mapView || s.taxiSheet || !s.actions.length) return null
+  return (
+    <div className="actions" data-testid="actions">
+      {s.actions.map((a) => (
+        <button
+          key={a.id}
+          type="button"
+          className={`round act${a.secondary ? ' secondary' : ''}`}
+          aria-pressed={a.pressed}
+          data-testid={`act-${a.id}`}
+          onClick={a.hold ? undefined : () => doAction(a.id)}
+          onPointerDown={a.hold ? () => setBoost(4) : undefined}
+          onPointerUp={a.hold ? () => setBoost(1) : undefined}
+          onPointerLeave={a.hold ? () => setBoost(1) : undefined}
+          onPointerCancel={a.hold ? () => setBoost(1) : undefined}
+        >
+          {a.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Riding (or waiting for a taxi): what and where to. */
+function RideBanner() {
+  const s = useStore(ui)
+  if (!s.ride) return null
+  return (
+    <div className="chip ride-banner" role="status" data-testid="ride">
+      <b>{s.ride.title}</b>
+      <span>{s.ride.sub}</span>
+    </div>
+  )
+}
+
+function Toast() {
+  const s = useStore(ui)
+  useEffect(() => {
+    if (!s.toast) return
+    const t = setTimeout(() => ui.set({ toast: null }), 3500)
+    return () => clearTimeout(t)
+  }, [s.toast])
+  if (!s.toast) return null
+  return (
+    <div className="chip toast" role="status">
+      <b>{s.toast}</b>
+    </div>
+  )
+}
+
+/** Riding Line 1: through the tunnel to the next station, which (for now) is beyond the map. */
+function SubwayRide() {
+  const s = useStore(ui)
+  const r = s.subway
+  if (!r) return null
+  const dir = r.towards === SUBWAY.towards.sb ? 'sb' : 'nb'
+  const stops = ['Osgoode', ...SUBWAY.next[dir].slice(0, 4)]
+  const path = /St Andrew|Union|King|Queen\b/.test(r.next)
+  return (
+    <section className="subway" role="dialog" aria-labelledby="subway-title" data-testid="subway">
+      <p className="tag">
+        <span className="line1">1</span> Line 1 · to {r.towards}
+      </p>
+      <ol className="strip">
+        {stops.map((n, i) => (
+          <li key={n} className={i === 0 ? 'from' : i === 1 ? 'to' : ''}>
+            {n}
+          </li>
+        ))}
+      </ol>
+      {!r.arrived ? (
+        <h2 id="subway-title">Next station: {r.next}</h2>
+      ) : (
+        <>
+          <h2 id="subway-title">{r.next}</h2>
+          <p className="desc">
+            {path
+              ? 'This is where the PATH starts: downtown’s underground walkway, from here to Union and the towers. It opens in Phase 1.'
+              : 'Beyond the map for now: the street grows in later phases.'}
+          </p>
+          <div className="row">
+            <button className="primary" type="button" data-testid="subway-back" onClick={() => doAction('subway-back')}>
+              Ride back to Osgoode
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
+/** Where should the taxi go: the places on the map. */
+function TaxiSheet() {
+  const s = useStore(ui)
+  if (!s.taxiSheet) return null
+  return (
+    <section className="sheet" role="dialog" aria-labelledby="taxi-title" data-testid="taxi-sheet">
+      <div className="grab" aria-hidden="true" />
+      <h2 id="taxi-title">Where to?</h2>
+      <div className="dest-list">
+        {MARKERS.map((m) => (
+          <button key={m.id} type="button" className="dest" data-testid={`dest-${m.id}`} onClick={() => doAction('taxi-go', m.id)}>
+            <span className="dot" style={{ background: KIND_COLOR[m.kind] }} />
+            {m.title.replace(/^Test marker · /, '')}
+          </button>
+        ))}
+      </div>
+      <div className="row">
+        <button className="primary" type="button" onClick={() => ui.set({ taxiSheet: false })}>
+          Not yet
+        </button>
+      </div>
+    </section>
+  )
+}
+
 export function Hud() {
   const st = useStore(settings)
   const s = useStore(ui)
@@ -334,9 +536,9 @@ export function Hud() {
   return (
     <div className="hud">
       <Joystick />
-      <OffscreenMarkers />
+      <OffscreenMarkersOnStreet />
       <div className="chip top-left">
-        <b>Queen St W</b>
+        <b>{s.level === 'under' ? 'Osgoode station' : 'Queen St W'}</b>
         <span>{s.ready ? 'Feel prototype' : 'Loading the block…'}</span>
       </div>
       <PerfOverlay />
@@ -375,7 +577,12 @@ export function Hud() {
           <span>{s.mapView ? 'Street' : 'Map'}</span>
         </button>
       )}
+      <Actions />
+      <RideBanner />
+      <Toast />
       <Hint />
+      <TaxiSheet />
+      <SubwayRide />
       <MissionSheet />
       <SettingsSheet />
     </div>

@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { MARKERS, type MarkerDef, type MarkerKind } from './level'
 import { cam, player } from './runtime'
-import { settings, ui } from './store'
+import { settings, ui, useStore } from './store'
 
 export const MARKER_Y = 2.7
 export const MARKER_HIT_PX = 44
@@ -73,8 +73,9 @@ function Marker({ m, i }: { m: MarkerDef; i: number }) {
 }
 
 export function Markers() {
+  const { level } = useStore(ui)
   return (
-    <group>
+    <group visible={level === 'street'}>
       {MARKERS.map((m, i) => (
         <Marker key={m.id} m={m} i={i} />
       ))}

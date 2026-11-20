@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `step-1/feel-prototype` @ 79f55ff, 2026-11-17 — CI (typecheck, 17 unit tests, build) and the Preview smoke workflow (7 Playwright checks, desktop + Pixel 7 emulation, noindex + 404 probes) pass in GitHub Actions against the PR's own Vercel preview. Branch preview: https://sidequest-toronto-git-step-1-feel-prototype-on-startup-studio.vercel.app
+Verified-at: `step-2/real-block` @ c80445e, 2026-11-18 — CI (typecheck, 22 unit tests, build) and the Preview smoke workflow (8 Playwright checks, desktop + Pixel 7 emulation, noindex + 404 probes) pass in GitHub Actions against PR #2's Vercel preview; marker walks also checked in the iPhone 17 Pro Simulator. Step 2b is on top of that, pending its own CI run. Real-phone fps not measured yet. Branch preview: https://sidequest-toronto-git-step-2-real-block-on-startup-studio.vercel.app
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The pitch it comes from lives in [`docs/pitch/sidequest-toronto.html`](docs/pitch/sidequest-toronto.html).
@@ -21,8 +21,8 @@ Guardrails: public places only, location never shared, meetups 18+.
 
 | Phase | Scope | Length | Status |
 |---|---|---|---|
-| **0 · Style slice** | One playable block of Queen St W in the final art style, with three missions | 3 weeks | **In progress — Step 1 signed off, Step 2 next** |
-| 1 · Neighbourhood | More blocks streamed from open data, more City missions, accounts | see pitch | Not started |
+| **0 · Style slice** | One playable block of Queen St W in the final art style, with three missions | 3 weeks | **In progress — Step 2** |
+| 1 · Neighbourhood | **Focus: the PATH** (Bach, 2026-11-18: "phase 1's focus should be the path") — downtown's underground walkway network, reached from the street; plus more blocks streamed from open data, more City missions, accounts | see pitch | Not started |
 | 2 · Phone app + real visits | Capacitor wrap, store builds, GPS + QR walk-in verification | see pitch | Not started |
 | 3 · Sponsors | Sponsored missions, sponsor dashboard, per-visit billing | see pitch | Not started |
 | 4 · Crews | Habit crews with real home courts, streaks | see pitch | Not started |
@@ -35,8 +35,62 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
 | Step | What | Acceptance | Status |
 |---|---|---|---|
 | **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Signed off 2026-11-17** ("overall good to go", after his iPhone test) |
-| 2 · One real block | Queen St W block from OpenStreetMap + City of Toronto 3D massing, in the pitch's art style (low-poly, flat shading, bay-and-gables, variety store, streetcar, CN Tower on the skyline). Streetcar ride (auto-steer, speed only) | Bach signs off on the look | Not started |
+| 2 · One real block | Queen St W from OpenStreetMap + City of Toronto 3D massing. Art direction changed 2026-11-17 from the pitch's low-poly dusk to a bright, realistic-stylised look (reference: the Hạ Long game). Getting around the Hạ Long way (2026-11-18): ambient traffic, hop-on streetcars, Bike Share, taxi | Bach signs off on the look | **In progress** — look, real places, 2b and the street to University built; 2c-2 (traffic and rides) in progress (see below) |
 | 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | Not started |
+
+### Step 2 detail
+
+**Block:** Queen St W from Bathurst to Augusta (about 360 m), with Ace Lane behind the north side and Rush Lane
+behind the south side (the raccoon chase in Step 3). Playable area 440 × 144 m; the blocks around it are drawn but
+not walkable; downtown towers and the CN Tower sit on the skyline at their true size as seen from Queen.
+
+**Data** (`scripts/import-block.mjs` → `src/game/data/queen-west.json`, 72 KB gzipped):
+footprints and heights from the City of Toronto 3D Massing 2025 (mostly lidar heights); streets, laneways, streetcar
+tracks and parks from OpenStreetMap. Local frame: origin at Queen & Bathurst, rotated 15.6° so Queen runs along x.
+Both sources are credited in Settings (ODbL and OGL-Toronto require it).
+
+**Street life** (`scripts/import-street-life.mjs` → `src/game/data/street-life.json`): the block's real shops,
+cafés and restaurants (OSM) and the City's street furniture where it actually stands: litter bins, transit
+shelters, post-and-ring bike stands, poster columns, newspaper boxes (City of Toronto Street furniture datasets,
+OGL-Toronto), plus bike-share docks, hydrants and traffic signals (OSM). Independent businesses keep their real name
+on the sign; chains get a plain description ("Pharmacy", "Grocery", "Coffee") and no name or logo; cannabis, vape,
+liquor and adult venues are left as unlabelled shopfronts; vacant units say "For Lease". The City lists no benches on
+this stretch, so benches come with the transit shelters and the café patio tables.
+
+| Sub-step | What | Status |
+|---|---|---|
+| 2a · Real block, base look | Real footprints and heights, real streets, laneways and rails, skyline + CN Tower. Physics = convex pieces of each footprint; nav grid rasterises the real polygons. | **Built** |
+| 2a+ · Realistic look (Bach, after his phone test: "higher level of realistic, like the Hạ Long one" — game.thienban.vn) | Bright day by default with sun shadows that follow the player and filmic tone mapping; clouds. Facades with brick texture, white-framed windows, shopfronts with sign bands, cornices, gravel roofs; awnings on Queen/Bathurst frontages. Paved sidewalks to the building line, kerbs, textured asphalt, double-yellow centre and dashed lane lines, ladder crosswalks at every main-street intersection, grass yards. Leafy trees, parked cars (walk-around obstacles), people strolling the sidewalks. Settings → Graphics High/Low (Low: no shadows or people, resolution cap 1.25). Dusk/night kept as `?time=` previews. | **Built** — Bach then defined realism as real places (next row) |
+| 2a++ · Real places (Bach: "realism here mean having actual store, attraction, benches, etc.") | 91 of the block's 96 real shops signed on their own facade (plain lettering, lit at night). Graffiti Alley (Rush Lane east of Portland) painted with original murals floor to roof. City street furniture at its real positions: 9 bins, 3 shelters with benches, 51 bike rings, a bike-share dock, 5 hydrants, traffic-signal poles at each signalised corner, café patio tables at the 5 cafés. Solid pieces block the player and feed the nav grid; bike rings don't. Laneways and main-street frontages paved, not lawn. | **Built — waiting on Bach's check** |
+| 2b · Detail pass (Bach: "Yes, do 2b") | Bay-and-gable houses on the side streets: a steep painted gable per house, a canted two-storey bay, a porch, Victorian brick facades (5 terraces in the playable block on Wolseley, 35 around it); every other low building on a side street drawn as housing, not shops. Lam's Variety on the Queen & Bathurst north-east corner, signed on both street walls, with a fruit stand and an ice chest. 63 garages and about 490 m of board fence along the laneways (not in Graffiti Alley). A five-section streetcar waiting at the real westbound Bathurst stop; overhead wire above every track. Centre and lane lines now stop at intersections. | **Built — waiting on Bach's check** |
+| 2c · Real transit (Bach: "per commute, I want real life level methods. like trams, subway, bus, exact lines"; then "Reach the subway") | Real routes, stops and vehicles from the TTC's published GTFS timetable data (City open data, monthly), with no operator logos. In the block per the Nov 2026 data: 501 Queen, 504 King (diverted onto Queen) and 511 Bathurst streetcars, night 301/304 cars and the 307 Bathurst bus. Nearest subway: Osgoode (Line 1) at Queen & University, 1.3 km east of spawn. | Split in three, below |
+| 2c-1 · Reach University Ave | Playable street extended east from Augusta to University Ave (Osgoode station): 440 m → 1.54 km, 320 playable + 670 surrounding buildings, 277 real shops signed, City street furniture re-imported, test marker 4 at Osgoode. To keep it fast: all buildings batched per map tile with one facade-atlas material (dithered per-building fades instead of per-building meshes); buildings, furniture, trees, lamps and cars culled per tile in the fog; placement and pathfinding made to scale (load-time placement 2 s → 0.45 s; a 1.2 km path plans in about 11 ms). | **Built — waiting on Bach's check** |
+| 2c-2 · Getting around, the Hạ Long way (Bach: "I think we can draw back a bit. See Ha Long…"; then "Yes, Hạ Long way") | Replaces the timetable plan. The Hạ Long game has no routes or schedules: generic traffic flows on the road graph (cars, taxis, motorbikes, buses with simple car-following), and players walk, summon a vehicle and drive it, or call a taxi. Here: **A** — ambient cars, taxis, cyclists, buses and streetcars on the real roads and tracks (streetcars on the rails, real route numbers on their signs, pausing at the real stops); **B** — hop on a streetcar and get off at any stop, a Bike Share bike from a real dock, call a taxi. | **A and B built — waiting on Bach's check** |
+| 2c-3 · Osgoode station (Bach: "Do Osgoode next") | The 4 real entrances (OSM) on the Queen & University corners; "Enter Osgoode station" takes you down to the real island platform under University Ave (OSM outline; a second walkable level with its own nav grid, colliders, camera floor). Line 1 trains run in both directions at Osgoode's real departure times (TTC GTFS, Toronto time) — roll in, doors open 25 s, leave; the banner shows the next train each way. Board → ride to the next station (St Andrew / St Patrick) → an arrival card (St Andrew: "the PATH starts here — Phase 1") → ride back. Stairs at each end exit to the nearest entrance. | **Built — waiting on Bach's check** |
+
+### Phase 1 plan — the PATH (proposed 2026-11-19, waiting on Bach's sign-off)
+
+Bach: "start Phase 1, the PATH". Data: OpenStreetMap has the PATH mapped — about 19 km of underground walkways
+(774 ways around Union, King, Queen, St Andrew and the Eaton Centre) with their levels (-1, -2), stairs and
+entrances up to the street, named concourses ("PATH Main Route", "Bay Concourse", "York Concourse", "St. Andrew
+Station Concourse"…). The City's Pedestrian Network is street-level only (no PATH).
+
+Measured 2026-11-19 on a real GPU (M4 Pro, phone-sized viewport, also with the CPU slowed 4×): this game is ready
+in 4.7 s (6.1 s slowed), 1.3 MB in 3 files, 60 fps; the Hạ Long game streams ~9 MB in ~250 files and also runs at
+60 fps. The "struggle" in the numbers above is the GPU-less CI runners (software rendering, 0–3 fps), not the
+game. What will hurt as the world grows is start-up: everything is built in the browser from one JSON at load.
+Hạ Long streams its world in chunks (near chunks in detail, far ones merged into one simplified mesh).
+
+| Step | What | Acceptance |
+|---|---|---|
+| P1-0 · Streaming tiles | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
+| P1-1 · St Andrew + the first PATH | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit |
+| P1-2 · The streets above | Downtown street tiles over the PATH (King, York, Bay, Front) so every exit comes up somewhere real | Every PATH exit in the slice lands on a modelled street |
+| P1-3 · Getting around the PATH | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
+| P1-4 · More of the network, more City missions, accounts | Per the pitch | Per the pitch |
+
+Open questions for Bach: Phase 0 Step 3 (the three missions, live weather, day/night) hasn't started — do it
+before the PATH, alongside, or move it into Phase 1? And PR #2 (all of Step 2) is ready to merge.
 
 ## Stack
 
@@ -107,7 +161,8 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 
 ## Guardrails
 
-- No real brand logos (TTC, PRESTO, chains). Real place names are fine.
+- No real brand logos (TTC, PRESTO, chains). Real place names are fine: independent shops keep their names, chains
+  are shown by what they sell.
 - English only.
 
 ## Known limits
@@ -117,6 +172,8 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 2. The preview smoke job is pinned to `ubuntu-24.04`: `ubuntu-latest` is 26.04, which Playwright 1.56 can't install
    browsers on. Unpin when Playwright is upgraded.
 3. CI fps is software-rendered (about 6 fps in GitHub Actions), so it is logged, not gated. Real fps comes from phones.
+4. Lam's Variety (the Step 3 mission store) stands on the Queen & Bathurst north-east corner in place of the real
+   shop there ("Convenience Canada"); it is the one fictional storefront on the block.
 
 ## Measured so far (local, headless Chromium, software GL)
 
@@ -124,8 +181,28 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - Input to motion: 16–31 ms desktop (keys, click). In Android emulation 40–110 ms, of which all but a few ms is
   the emulator's own touch-dispatch delay (event timestamp → handler); the game reacts on the next frame.
   Real-phone numbers come from Settings → Performance during the playtest.
+- Step 2a (real block): Rush Lane walk 8.8 s of game time (iPhone Simulator and Playwright). Scene ≈ 34k triangles,
+  ~100 draw calls. Headless software-GL fps 40–47 locally, 2–6 on GitHub's runners (no GPU; logged, not gated).
+  Real-phone fps still to measure (Settings → Performance) — it decides whether 2b needs a lighter context ring.
+- Step 2a++ (real places), headless software GL, same machine, old vs new production build: Graphics Low 18 → 16
+  fps, High 14 → 11 fps, ≈ 99k triangles (+12k), +10 draw calls, start-up +1 s (the sign-and-mural texture upload
+  in software GL; tens of ms on a phone GPU). The first push timed out the preview smoke check on GitHub's runner
+  (0 fps there): per-building sign layers cost 47 draw calls (now one merged mesh, one texture, one call) and the
+  wider paved frontages made 8× anisotropic ground filtering expensive (now 4× on High, 1× on Low).
+- Step 2b, same method, previous build (c80445e) vs new: Low 17 → 15–16 fps, High 12 → 11, ≈ 108k triangles (+9k),
+  +31 draw calls (furniture now split into 64 m tiles so tiles behind the camera are culled — the first try drew all
+  300 garage/fence instances every frame and cost 3 fps). Placement at load ≈ 275 ms on this Mac (was 146).
+  Preview smoke limits raised (test 180 s, laneway walk 150 s, job 25 min): GitHub's runners render in software at
+  1–2 fps and the laneway walk had reached 102 s of its 120 s. The gates themselves are in game time and unchanged.
+- Step 2c-1 (1.54 km street), same method, previous build (f9a5c03, 440 m) vs new: walking Queen at Low 17–22 → 14–21
+  fps with the same triangle count (≈ 104k) and fewer draw calls (131 → 92); the spawn view looking down the whole
+  street Low 15 → 11, High 11 → 8 (≈ 139k triangles: half a kilometre of Queen in view before the fog). Start-up
+  ≈ +1 s in software GL (bigger nav grid, placement, atlas). Pathfinding is weighted A* (h × 1.05) plus string
+  pulling: paths can be up to ~1 % longer than optimal and have a few more waypoints.
+- Step 2c-2 A (traffic), previous build (bc398ba) vs new, same method: spawn view Low 11 → 11 fps, High 8 → 8; walking
+  Low 13–20 → 16–18 fps; +14k triangles, +15–28 draw calls. One simulation step < 2 ms in unit tests (67 vehicles).
 - Known follow-up: per-frame vector allocations in the player/camera loop (GC hitches risk on low-end Android) —
-  clean up in Step 2.
+  the edge-pill layout is done; player/camera still to do.
 
 ## Log
 
@@ -144,3 +221,54 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - 2026-11-17 — Edge pills moved out of the thumb zone (bottom 42 % of the screen): they keep to the upper band and
   spill onto the top edge instead of overlapping. Smoke test turns the camera a full circle and fails if a pill
   enters the thumb zone or two pills overlap. Bach signed off on the Step 1 feel.
+- 2026-11-17 — PR #1 merged (Step 1). Step 2a built: the real Queen & Bathurst → Augusta block from City massing +
+  OSM, in the pitch's dusk style. Marker walks verified in the iOS Simulator (Rush Lane in 8.8 s). Skyline thinned to
+  the 4 tallest towers per 0.75° of bearing (70k → 34k triangles) after a headless fps drop.
+- 2026-11-17 — Bach's phone test of 2a: "graphic was blinking" and "I want higher level of realistic — like the Hạ Long one".
+  Blinking: the adaptive resolution oscillated (11 canvas resizes on a one-minute walk, now 3 at start-up then
+  steady); building fades now hold 0.6 s. Look: rebuilt as a bright realistic-stylised day scene (see 2a+).
+  Headless software-GL fps dropped (~27 vs ~47) with shadows and street life; added Graphics High/Low.
+  Real-phone fps still to measure.
+- 2026-11-18 — Bach: "realism here mean having actual store, attraction, benches, etc." Built 2a++ from open data:
+  real shop signs, Graffiti Alley murals, City street furniture at real positions (see Step 2 detail). Also fixed a
+  pre-existing bug where the lawn plane showed through sidewalks as grass strips at low camera angles (one 2.4 km
+  quad lost the depth test to a sidewalk 1 cm above it; now 4 cm below). `/code-review`: 9 findings, all fixed;
+  new unit tests pin sign readability/overlap and furniture placement.
+- 2026-11-18 — Bach approved the real-places look ("Yes, do 2b"). Step 2b built (see Step 2 detail). Dev builds
+  take `?at=x,z,yaw` to start anywhere for visual checks (ignored in production). `/code-review`: 5 findings, 3
+  fixed (camera could enter the streetcar; gables over notched footprints; per-candidate array copies), 2 left with
+  reasons. Bach also asked for real transit ("trams, subway, bus, exact lines"): 2c re-scoped to TTC GTFS data,
+  scope question open.
+- 2026-11-18 — Bach chose "Reach the subway": 2c split into 2c-1 (reach University Ave), 2c-2 (ride the real
+  streetcars), 2c-3 (Osgoode station). 2c-1 built: City massing re-imported out to University (road widths now from
+  OSM lane counts), buildings re-architected as tile batches with an atlas material and dithered fades, fog-distance
+  culling, faster placement and pathfinding, chain list extended for the new shops. Dev builds expose
+  `window.__scene`.
+- 2026-11-18 — 2c-2 A built: ambient traffic (`traffic.ts`, `world/Traffic.tsx`) on the OSM road graph and tracks —
+  40 cars, 10 taxis, 3 buses, 10 cyclists, 6 streetcars on High (about half on Low). Right-hand lanes, one-way streets
+  from OSM (`oneway` added to the importer), each track's direction from which side of the street it's on, junction
+  curves skipped; queues with a safe gap, red/green at signalised junctions (40 s cycle), stop for the player.
+  Streetcars carry real route numbers and destinations (501 Neville Park / Humber on Queen, 510 on Spadina, 511 on
+  Bathurst; from the TTC GTFS) and pause at the 14 real stops (`scripts/import-transit-stops.mjs` →
+  `data/stops.json`). Vehicles near the player get pooled kinematic colliders. The parked 2b streetcar is gone.
+  Known gaps: traffic-light heads don't change colour yet; tap-to-walk paths still cross the carriageway freely.
+- 2026-11-18 — 2c-2 B built (`rides.ts`, HUD actions/banner/taxi sheet): **streetcar** — "Board 501 …" appears when
+  a car is waiting at the stop you're at (from the kerb, across the lane) and has another stop on the map; ride with
+  the camera pulled back, "Get off next stop" / "Get off here", out onto the sidewalk side. **Bike Share** — take a
+  bike at any of the 5 real docks in the playable area, ride at about 2× running speed, dock it or lock it anywhere and
+  come back to it. **Taxi** — "Call a taxi": one starts ~150 m up the road and drives to your kerb (about 12 s),
+  "Where to?" lists the map's places, it drives the real streets there (shortest route, one-ways respected); leaves
+  after a minute's wait or if you walk off. Riding: "Hold to go faster" runs your vehicle 4× (the controls spec's
+  "speed only"). Road and track lines are now split wherever they share a point, so junctions connect; each stop is
+  on its own street's track. Smoke test added for calling a taxi.
+- 2026-11-19 — 2c-3 built: `scripts/import-subway.mjs` → `data/subway.json` (OSM entrances, platform, tracks; GTFS
+  Osgoode departures by direction and day — 343/346 on weekdays — and the stations each way), `subway.ts` (station
+  frame, trains by time), `world/Station.tsx` (entrances, platform hall, trains), levels in `runtime.ts` (`setLevel`,
+  per-level nav grids — the PATH will be another underground level). The street is hidden while underground.
+- 2026-11-19 — `/code-review` (high) over everything since 2b (2c-1, 2c-2, 2c-3): 6 findings, all fixed — traffic stopped
+  for a player who was underground (jamming Queen & University), a taxi with no route to the chosen place drove off
+  aimlessly with the rider, "Board" could pick a different streetcar than the one offered, "Ride back" set the player
+  inside a platform column, a flaky 2 ms timing assertion, and per-frame allocations in the traffic step.
+- 2026-11-19 — Preview smoke failed on desktop twice on slow runners (0 fps at full resolution). Cause: the adaptive
+  resolution threw away any measuring window over 3 s (meant for hidden tabs), so below ~0.3 fps it never stepped
+  down. Fixed: only hidden-tab windows are skipped. The same bug would have hit the slowest real phones.

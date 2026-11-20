@@ -1,12 +1,17 @@
 // Everything that needs the physics engine. Loaded lazily so the scene and input are live before the WASM arrives.
 
-import { useEffect } from 'react'
-import { CuboidCollider, Physics, RigidBody, useAfterPhysicsStep, useRapier } from '@react-three/rapier'
+import { useEffect, useMemo, useRef } from 'react'
+import { ConvexHullCollider, CuboidCollider, Physics, RigidBody, useAfterPhysicsStep, useBeforePhysicsStep, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import { camQuery as query } from './camQuery'
 import { CAM_QUERY_GROUPS, G_BUILDING, G_GROUND, G_PROP, groups } from './constants'
-import { BOUNDS, LEVEL } from './level'
+import { convexPieces, signedArea } from './geom'
+import { BOUNDS, OBSTACLES } from './level'
 import { Player } from './Player'
-import { physicsReady } from './runtime'
+import { traffic } from './world/Traffic'
+import { CEILING, HALF_BOX_L, HALF_BOX_W, PLATFORM_HALF_W, PLATFORM_LEN, PLATFORM_RING, rect, UNDER_Y } from './subway'
+import type { Ring } from './geom'
+import type { VehicleType } from './traffic'
+import { physicsReady, player } from './runtime'
 
 /** Scene queries before the world's first step panic inside Rapier and poison every later call. */
 function FirstStep() {
@@ -26,6 +31,8 @@ export default function PhysicsLayer() {
   return (
     <Physics timeStep="vary" interpolate={false} gravity={[0, -20, 0]}>
       <WorldColliders />
+      <StationColliders />
+      <TrafficBodies />
       <FirstStep />
       <CameraCollision />
       <Player />
@@ -70,7 +77,27 @@ function CameraCollision() {
 }
 
 
+/** Each footprint, split into convex prisms: convex shapes keep "is the camera inside a building" exact. */
+function useHulls() {
+  return useMemo(
+    () =>
+      OBSTACLES.flatMap((o) =>
+        // a zero-area sliver has no convex hull (Rapier returns null and collider creation throws)
+        convexPieces(o.poly).filter((piece) => Math.abs(signedArea(piece)) > 0.01).map((piece, k) => {
+          const base = o.y ?? 0
+          const pts = new Float32Array(piece.length * 6)
+          piece.forEach(([x, z], i) => {
+            pts.set([x, base, z, x, base + o.h, z], i * 6)
+          })
+          return { key: `${o.id}-${k}`, points: pts, groups: groups([o.kind === 'building' || o.blocksCamera ? G_BUILDING : G_PROP]) }
+        }),
+      ),
+    [],
+  )
+}
+
 function WorldColliders() {
+  const hulls = useHulls()
   const { minX, maxX, minZ, maxZ } = BOUNDS
   const cx = (minX + maxX) / 2
   const cz = (minZ + maxZ) / 2
@@ -84,13 +111,100 @@ function WorldColliders() {
       <CuboidCollider args={[0.5, 10, hd]} position={[maxX + 0.5, 10, cz]} collisionGroups={groups([G_PROP])} />
       <CuboidCollider args={[hw, 10, 0.5]} position={[cx, 10, minZ - 0.5]} collisionGroups={groups([G_PROP])} />
       <CuboidCollider args={[hw, 10, 0.5]} position={[cx, 10, maxZ + 0.5]} collisionGroups={groups([G_PROP])} />
-      {LEVEL.map((b) => (
-        <CuboidCollider
-          key={b.id}
-          args={[b.hx, b.h / 2, b.hz]}
-          position={[b.x, (b.y ?? 0) + b.h / 2, b.z]}
-          collisionGroups={groups([b.kind === 'building' ? G_BUILDING : b.kind === 'prop' ? G_PROP : G_GROUND])}
-        />
+      {hulls.map((h) => (
+        <ConvexHullCollider key={h.key} args={[h.points]} collisionGroups={h.groups} />
+      ))}
+    </RigidBody>
+  )
+}
+
+/**
+ * Moving vehicles near the player get kinematic colliders so the player can't walk through them: a few pooled
+ * bodies per vehicle size, handed to the nearest vehicles each step and parked under the ground when unused.
+ * Buses and streetcars also keep the camera out, like buildings.
+ */
+const POOLS: { types: VehicleType[]; n: number; half: [number, number, number]; camera: boolean }[] = [
+  { types: ['car', 'taxi'], n: 8, half: [2.15, 0.75, 0.9], camera: false },
+  { types: ['bus'], n: 2, half: [6, 1.6, 1.28], camera: true },
+  { types: ['streetcar'], n: 3, half: [15.1, 1.8, 1.27], camera: true },
+]
+const PARKED = { x: 0, y: -60, z: 0 }
+
+function TrafficBodies() {
+  const bodies = useRef<(RapierRigidBody | null)[][]>(POOLS.map(() => []))
+  useBeforePhysicsStep(() => {
+    const p = player.pos
+    POOLS.forEach((pool, k) => {
+      const near = traffic.vehicles
+        .filter((v) => v.active && !v.ridden && pool.types.includes(v.type) && Math.hypot(v.x - p.x, v.z - p.z) < 45)
+        .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))
+      bodies.current[k].forEach((b, i) => {
+        if (!b) return
+        const v = near[i]
+        if (!v) {
+          b.setNextKinematicTranslation(PARKED)
+          return
+        }
+        b.setNextKinematicTranslation({ x: v.x, y: pool.half[1], z: v.z })
+        const h = -v.heading / 2
+        b.setNextKinematicRotation({ x: 0, y: Math.sin(h), z: 0, w: Math.cos(h) })
+      })
+    })
+  })
+  return (
+    <>
+      {POOLS.map((pool, k) =>
+        Array.from({ length: pool.n }, (_, i) => (
+          <RigidBody
+            key={`${k}-${i}`}
+            ref={(b) => {
+              bodies.current[k][i] = b
+            }}
+            type="kinematicPosition"
+            colliders={false}
+            position={[PARKED.x, PARKED.y, PARKED.z]}
+          >
+            <CuboidCollider args={pool.half} collisionGroups={groups([pool.camera ? G_BUILDING : G_PROP])} />
+          </RigidBody>
+        )),
+      )}
+    </>
+  )
+}
+
+/**
+ * Osgoode station, underground: the island platform's floor, a rail along its edges and ends (no walking onto the
+ * tracks), and the station's walls and ceiling, which also keep the camera inside.
+ */
+function StationColliders() {
+  const pieces = useMemo(() => {
+    const prism = (ring: Ring, y0: number, y1: number) => {
+      const pts = new Float32Array(ring.length * 6)
+      ring.forEach(([x, z], i) => pts.set([x, y0, z, x, y1, z], i * 6))
+      return pts
+    }
+    const l = PLATFORM_LEN / 2
+    const w = PLATFORM_HALF_W
+    const BL = HALF_BOX_L
+    const BW = HALF_BOX_W
+    const top = UNDER_Y + CEILING
+    return [
+      { pts: prism(PLATFORM_RING, UNDER_Y - 1, UNDER_Y), g: G_GROUND },
+      { pts: prism(rect(-l, l, -w - 0.3, -w), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
+      { pts: prism(rect(-l, l, w, w + 0.3), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
+      { pts: prism(rect(-l - 0.3, -l, -w, w), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
+      { pts: prism(rect(l, l + 0.3, -w, w), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
+      { pts: prism(rect(-BL, BL, -BW, BW), top, top + 1), g: G_BUILDING },
+      { pts: prism(rect(-BL, BL, -BW - 1, -BW), UNDER_Y - 3, top), g: G_BUILDING },
+      { pts: prism(rect(-BL, BL, BW, BW + 1), UNDER_Y - 3, top), g: G_BUILDING },
+      { pts: prism(rect(-BL - 1, -BL, -BW - 1, BW + 1), UNDER_Y - 3, top), g: G_BUILDING },
+      { pts: prism(rect(BL, BL + 1, -BW - 1, BW + 1), UNDER_Y - 3, top), g: G_BUILDING },
+    ]
+  }, [])
+  return (
+    <RigidBody type="fixed" colliders={false}>
+      {pieces.map((p, i) => (
+        <ConvexHullCollider key={i} args={[p.pts]} collisionGroups={groups([p.g])} />
       ))}
     </RigidBody>
   )

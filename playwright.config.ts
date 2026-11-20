@@ -6,7 +6,9 @@ const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET
 
 export default defineConfig({
   testDir: 'tests',
-  timeout: 120_000,
+  // GitHub's runners have no GPU: the scene renders in software at 1–2 fps, so a 50 m walk takes minutes of wall
+  // time there (the gates themselves are in game time)
+  timeout: 180_000,
   expect: { timeout: 15_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',

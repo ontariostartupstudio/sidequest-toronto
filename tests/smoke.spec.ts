@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { appendFileSync } from 'node:fs'
+import { CHARACTER_ZONE, THUMB_ZONE } from '../src/hud/layout'
 
 type State = {
   ready: boolean
@@ -23,8 +24,12 @@ function watchErrors(page: Page) {
   return errors
 }
 
-async function load(page: Page) {
-  await page.goto('/')
+/**
+ * CI runners have no GPU, so shadows and street life make the scene crawl (about 1 fps). Gameplay checks run at
+ * Graphics Low; the page-load check runs the default (High) so a broken high-quality scene still fails the gate.
+ */
+async function load(page: Page, graphics: 'low' | 'high' = 'low') {
+  await page.goto(`/?graphics=${graphics}`)
   await page.waitForFunction(() => {
     const s = window.__sq?.state() as { ready?: boolean } | undefined
     return !!s?.ready
@@ -57,10 +62,15 @@ function logPerf(info: TestInfo, label: string, s: State, extra: Record<string, 
 async function walkToMarker(page: Page, info: TestInfo, id: string, budgetMs: number) {
   const touch = info.project.name === 'android'
   const p = await page.evaluate((m) => window.__sq!.markerScreen(m), id)
-  expect(p, `marker ${id} is on screen`).not.toBeNull()
+  const vp = page.viewportSize()!
+  const onScreen = !!p && p.x > 8 && p.y > 8 && p.x < vp.width - 8 && p.y < vp.height - 8
   const t0 = Date.now()
-  await tapAt(page, p!.x, p!.y, touch)
-  await expect.poll(async () => (await state(page)).walking || (await state(page)).openMarker === id, { timeout: 5_000 }).toBe(true)
+  // a marker in view is tapped where it is drawn; one out of view through its edge pill, as a player would
+  if (onScreen) await tapAt(page, p!.x, p!.y, touch)
+  else if (touch) await page.getByTestId(`edge-${id}`).tap()
+  else await page.getByTestId(`edge-${id}`).click()
+  // wall time, not game time: on a GPU-less runner a frame can take over a second
+  await expect.poll(async () => (await state(page)).walking || (await state(page)).openMarker === id, { timeout: 30_000 }).toBe(true)
   await expect.poll(async () => (await state(page)).openMarker, { timeout: budgetMs }).toBe(id)
   await expect(page.getByTestId('mission-card')).toBeVisible()
   const s = await state(page)
@@ -70,7 +80,7 @@ async function walkToMarker(page: Page, info: TestInfo, id: string, budgetMs: nu
 
 test('page loads, keeps page zoom, no errors', async ({ page }) => {
   const errors = watchErrors(page)
-  await load(page)
+  await load(page, 'high')
   const viewport = await page.locator('meta[name="viewport"]').getAttribute('content')
   expect(viewport).not.toMatch(/user-scalable\s*=\s*(no|0)/i)
   expect(viewport).not.toMatch(/maximum-scale/i)
@@ -103,9 +113,17 @@ test('50 m marker through the laneway', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'one long walk is enough per run')
   const errors = watchErrors(page)
   await load(page)
-  const s = await walkToMarker(page, info, 'lane', 100_000)
+  const s = await walkToMarker(page, info, 'lane', 150_000)
   // the 15 s playtest gate is measured in game time (CI renders in software and runs slower than real time)
   expect(s.arrivedIn!).toBeLessThan(15)
+  expect(errors).toEqual([])
+})
+
+test('getting around: a called taxi comes for you', async ({ page }) => {
+  const errors = watchErrors(page)
+  await load(page)
+  await page.getByTestId('act-taxi-call').click()
+  await expect(page.getByTestId('ride')).toContainText('Taxi on its way')
   expect(errors).toEqual([])
 })
 
@@ -150,7 +168,7 @@ test('off-screen marker pills stay out of the bottom thumb zone and never overla
   test.skip(info.project.name !== 'android', 'portrait phone layout')
   await load(page)
   const vp = page.viewportSize()!
-  const thumbTop = vp.height * (1 - 0.42) // THUMB_ZONE in Hud.tsx
+  const thumbTop = vp.height * (1 - THUMB_ZONE)
   let seen = 0
   // turn the camera all the way round in steps (a mouse drag looks around, same as a right-half touch drag)
   for (let step = 0; step < 8; step++) {
@@ -169,7 +187,18 @@ test('off-screen marker pills stay out of the bottom thumb zone and never overla
         }),
     )
     seen += rects.length
-    for (const r of rects) expect(r.bottom, `${r.id} at step ${step}`).toBeLessThanOrEqual(thumbTop + 1)
+    for (const r of rects) {
+      expect(r.bottom, `${r.id} at step ${step}`).toBeLessThanOrEqual(thumbTop + 1)
+      // never on top of the character (drawn around the centre of the screen)
+      const cz = {
+        x0: vp.width / 2 - CHARACTER_ZONE.halfWidth,
+        x1: vp.width / 2 + CHARACTER_ZONE.halfWidth,
+        y0: vp.height * CHARACTER_ZONE.top,
+        y1: vp.height * CHARACTER_ZONE.bottom,
+      }
+      const covers = r.left < cz.x1 && r.right > cz.x0 && r.top < cz.y1 && r.bottom > cz.y0
+      expect(covers, `${r.id} covers the character at step ${step}`).toBe(false)
+    }
     for (let i = 0; i < rects.length; i++)
       for (let j = 0; j < i; j++) {
         const a = rects[i]
