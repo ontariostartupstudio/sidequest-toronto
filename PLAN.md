@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `main` @ d0e296e (PR #3, P1-1, merged 2026-11-19; on production at sidequest-toronto-eight.vercel.app, where CI, unit tests, build and the Preview smoke workflow's 10 Playwright checks passed against the production deployment). Real-phone fps not measured yet.
+Verified-at: `main` @ d7f24d6 (PR #4, P1-0 streaming tiles, merged 2026-11-20; on production at sidequest-toronto-eight.vercel.app, where CI, unit tests, build and the Preview smoke workflow passed, and the 10 Playwright smoke checks passed again run directly against production; a versioned tile file answers 200 and an unknown one 404). Real-phone fps not measured yet.
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The pitch it comes from lives in [`docs/pitch/sidequest-toronto.html`](docs/pitch/sidequest-toronto.html).
@@ -84,7 +84,7 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
 
 | Step | What | Acceptance |
 |---|---|---|
-| P1-0 · Streaming tiles — **built, in review** (Bach, 2026-11-19: "tiles first", as P1-2's first slice) | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
+| P1-0 · Streaming tiles — **done, merged 2026-11-20 (PR #4)** (Bach, 2026-11-19: "tiles first", as P1-2's first slice) | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
 | P1-1 · St Andrew + the first PATH — **built, on production** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
 | P1-2 · The streets above | Downtown street tiles over the PATH (King, York, Bay, Front) so every exit comes up somewhere real | Every PATH exit in the slice lands on a modelled street |
 | P1-3 · Getting around the PATH | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
@@ -348,3 +348,6 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   (high): 10 findings, all fixed (ground chunks rebuilt whole streets, a failing tile could hang loading, the
   player could move before colliders, jumps streamed back slowly, too small a margin for buildings overhanging
   their tile, unversioned tile files, per-pass scans, stale docs, a copied hash).
+- 2026-11-20 — PR #4 (P1-0) merged into `main` on Bach's go-ahead, all checks green and no open review comments;
+  production passed the smoke checks (10/10) and serves the versioned tiles. Next: the rest of P1-2 (downtown
+  streets), waiting on Bach's choice of area and where Phase 0 Step 3 goes.
