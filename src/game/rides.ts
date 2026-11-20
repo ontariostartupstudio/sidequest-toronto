@@ -2,7 +2,7 @@
 // taxi that drives to you and takes you somewhere. This module decides what the player can do right now (the HUD's
 // action buttons) and carries out the choice; Player.tsx moves the player while riding.
 
-import { BOUNDS, FURNITURE, MARKERS } from './level'
+import { BOUNDS, DATA, MARKERS } from './level'
 import { floorOfLevel, LANDMARKS, pathWorld, placeName } from './path'
 import { cam, nav, player, setLevel, type Level } from './runtime'
 import { arrivalAt, nextDepartures, OSGOODE, ST_ANDREW, SUBWAY, TRAIN_LEN, trainAt, type Dir, type Station } from './subway'
@@ -29,7 +29,7 @@ const DOCK_REACH = 4.5
 const TAXI_REACH = 4.5
 export const BIKE_SPEED = 2.1 // times running speed
 
-const docks = FURNITURE.filter((f) => f.prop === 'bikeshare')
+const docks = DATA.docks
 const near = (x: number, z: number, d: number) => Math.hypot(player.pos.x - x, player.pos.z - z) < d
 
 /** Distance from the player to a vehicle's side (0 inside its footprint) and along it. */

@@ -9,7 +9,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { BOUNDS, DATA, ROADS } from '../level'
 import { player } from '../runtime'
 import { GRAPHICS } from '../store'
-import { STREET_LIFE } from '../streetLife'
 import { Traffic, type Vehicle, type VehicleType } from '../traffic'
 import { CAR_BODY, CAR_COLORS, CAR_GLASS, TYRE, cabinGeometry, carBodyGeometry, wheelsGeometry } from './Street'
 import { streetcarGeometry } from './Transit'
@@ -23,7 +22,7 @@ const COUNTS: Record<'high' | 'low', Partial<Record<VehicleType, number>>> = {
 export const traffic = new Traffic({
   roads: ROADS,
   tracks: DATA.tracks,
-  signals: STREET_LIFE.furniture.filter((f) => f.k === 'signal').map((f) => [f.x, f.z]),
+  signals: DATA.signals,
   region: { minX: BOUNDS.minX - 300, maxX: BOUNDS.maxX + 300, minZ: BOUNDS.minZ - 150, maxZ: BOUNDS.maxZ + 150 },
   counts: COUNTS[GRAPHICS],
 })

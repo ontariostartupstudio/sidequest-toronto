@@ -5,7 +5,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { FURNITURE, type Footprint } from '../level'
+import type { Footprint } from '../level'
+import type { TileData } from '../tiling'
 import type { FurnitureKind } from '../streetLife'
 import { GRAPHICS } from '../store'
 import { useDistanceCull } from './cull'
@@ -247,24 +248,23 @@ function Kind({ kind, items }: { kind: FurnitureKind; items: Footprint[] }) {
   )
 }
 
-const TILE = 128
+const NOT_FURNITURE = new Set<Footprint['prop']>(['lamp', 'tree', 'car', 'streetcar'])
 
-export function Furniture() {
+/** One map tile's street furniture, a set of instances per kind. */
+export function TileFurniture({ t }: { t: TileData }) {
   const groups = useMemo(() => {
-    const m = new Map<string, { kind: FurnitureKind; items: Footprint[] }>()
-    for (const f of FURNITURE) {
+    const m = new Map<FurnitureKind, Footprint[]>()
+    for (const f of t.props) {
+      if (NOT_FURNITURE.has(f.prop)) continue
       const kind = f.prop as FurnitureKind
-      const key = `${kind}:${Math.floor(f.x! / TILE)}:${Math.floor(f.z! / TILE)}`
-      const g = m.get(key) ?? { kind, items: [] }
-      g.items.push(f)
-      m.set(key, g)
+      m.set(kind, [...(m.get(kind) ?? []), f])
     }
     return [...m.entries()]
-  }, [])
+  }, [t])
   return (
     <group>
-      {groups.map(([key, g]) => (
-        <Kind key={key} kind={g.kind} items={g.items} />
+      {groups.map(([kind, items]) => (
+        <Kind key={kind} kind={kind} items={items} />
       ))}
     </group>
   )

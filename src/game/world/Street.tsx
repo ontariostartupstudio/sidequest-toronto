@@ -6,7 +6,8 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { type Pt } from '../geom'
-import { BOUNDS, PROPS, ROADS, SPAWN, type Footprint } from '../level'
+import { BOUNDS, ROADS, SPAWN, type Footprint } from '../level'
+import type { TileData } from '../tiling'
 import { navs } from '../runtime'
 import { GRAPHICS, settings } from '../store'
 import { TOD } from '../timeOfDay'
@@ -324,32 +325,22 @@ function People() {
   )
 }
 
-/** Props of one kind, grouped by 128 m map tile, so whole tiles can be culled in the fog. */
-function byTile(kind: Footprint['prop']) {
-  const m = new Map<string, Footprint[]>()
-  for (const p of PROPS) {
-    if (p.prop !== kind) continue
-    const [x, z] = centre(p)
-    const k = `${Math.floor(x / 128)}:${Math.floor(z / 128)}`
-    m.set(k, [...(m.get(k) ?? []), p])
-  }
-  return [...m.entries()]
-}
-
-export function Street() {
-  const tiles = useMemo(() => ({ lamps: byTile('lamp'), trees: byTile('tree'), cars: byTile('car') }), [])
+/** One map tile's street lamps, trees and parked cars. */
+export function TileStreetProps({ t }: { t: TileData }) {
+  const items = useMemo(() => {
+    const of = (kind: Footprint['prop']) => t.props.filter((p) => p.prop === kind)
+    return { lamps: of('lamp'), trees: of('tree'), cars: of('car') }
+  }, [t])
   return (
     <group>
-      {tiles.lamps.map(([k, items]) => (
-        <Lamps key={k} items={items} />
-      ))}
-      {tiles.trees.map(([k, items]) => (
-        <Trees key={k} items={items} />
-      ))}
-      {tiles.cars.map(([k, items]) => (
-        <Cars key={k} items={items} />
-      ))}
-      {GRAPHICS === 'high' && <People />}
+      {items.lamps.length > 0 && <Lamps items={items.lamps} />}
+      {items.trees.length > 0 && <Trees items={items.trees} />}
+      {items.cars.length > 0 && <Cars items={items.cars} />}
     </group>
   )
+}
+
+/** People walking the sidewalks (map-wide, on the street's nav grid). */
+export function Street() {
+  return GRAPHICS === 'high' ? <People /> : null
 }

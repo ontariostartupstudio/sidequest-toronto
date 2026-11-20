@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { BOUNDS, MARKERS, OBSTACLES, SPAWN } from './level'
+import { MARKERS, SPAWN } from './level'
 import { convexPieces, pointInRing, signedArea } from './geom'
 import { NavGrid, pathLength } from './nav'
-import { PLAYER_RADIUS } from './runtime'
+import { BOUNDS, OBSTACLES } from './place'
+import { navs, PLAYER_RADIUS } from './runtime'
 
-const nav = new NavGrid(BOUNDS, OBSTACLES, PLAYER_RADIUS + 0.15, 0.5)
+/** The street's grid as the game loads it (baked, stored per tile). */
+const nav = navs.street
+/** Exact outlines at the player's own radius: no straight segment of a path may bring the body into a wall. */
+const body = new NavGrid(BOUNDS, OBSTACLES, PLAYER_RADIUS, 0.5)
 const spawn = { x: SPAWN.x, z: SPAWN.z }
 
 describe('nav grid', () => {
@@ -28,6 +32,7 @@ describe('nav grid', () => {
       let prev = spawn
       for (const p of path!) {
         expect(nav.lineClear(prev, p), `${m.id} segment`).toBe(true)
+        expect(body.lineClear(prev, p), `${m.id} segment keeps the player off the walls`).toBe(true)
         prev = p
       }
       const end = path![path!.length - 1]
@@ -58,6 +63,20 @@ describe('nav grid', () => {
     const q = nav.nearestWalkable({ x: BOUNDS.maxX + 200, z: 0 }, 30)
     expect(q).not.toBeNull()
     expect(q!.x).toBeGreaterThan(BOUNDS.maxX - 2)
+  })
+
+  it('agrees with a grid rasterised straight from the outlines, cell for cell', () => {
+    const exact = new NavGrid(BOUNDS, OBSTACLES, PLAYER_RADIUS + 0.15, 0.5)
+    let differ = 0
+    let walk = 0
+    for (let z = BOUNDS.minZ + 0.25; z < BOUNDS.maxZ; z += 0.5)
+      for (let x = BOUNDS.minX + 0.25; x < BOUNDS.maxX; x += 0.5) {
+        const p = { x, z }
+        if (exact.walkableAt(p)) walk++
+        if (exact.walkableAt(p) !== nav.walkableAt(p)) differ++
+      }
+    expect(walk).toBeGreaterThan(50000)
+    expect(differ).toBe(0)
   })
 
   it('line of sight is blocked by real buildings and clear along the sidewalk', () => {

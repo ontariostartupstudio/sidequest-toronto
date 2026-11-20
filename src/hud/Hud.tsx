@@ -10,6 +10,7 @@ import { MARKER_Y } from '../game/Markers'
 import { cam, input, perf, player, requests, type Level } from '../game/runtime'
 import { doAction, setBoost } from '../game/rides'
 import { hintSeen, settings, ui, useStore, type TextSize } from '../game/store'
+import { tileState } from '../game/world/tiles'
 
 const KIND_LABEL = { city: 'City mission', nb: 'Neighbour mission', sp: 'Sponsored' } as const
 
@@ -535,6 +536,7 @@ function TaxiSheet() {
 }
 
 export function Hud() {
+  const { offline } = useStore(tileState)
   const st = useStore(settings)
   const s = useStore(ui)
 
@@ -559,7 +561,7 @@ export function Hud() {
       <OffscreenMarkersOnStreet />
       <div className="chip top-left">
         <b>{PLACE[s.level]}</b>
-        <span>{s.ready ? 'Feel prototype' : 'Loading the block…'}</span>
+        <span>{offline ? 'Map not loading · retrying' : s.ready ? 'Feel prototype' : 'Loading the block…'}</span>
       </div>
       <PerfOverlay />
       <button

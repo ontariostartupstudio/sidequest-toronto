@@ -4,6 +4,7 @@
 
 import raw from './data/street-life.json'
 import { bbox, distSqPointSeg, distToRingEdges, pointInRing, segSegDist, type Pt, type Ring } from './geom'
+import { LAMS } from './constants'
 import type { Footprint, Road } from './level'
 
 export type ShopCat = 'food' | 'cafe' | 'night' | 'service' | 'grocery' | 'style' | 'shop' | 'vacant'
@@ -29,11 +30,7 @@ type StreetLifeData = {
 }
 export const STREET_LIFE = raw as unknown as StreetLifeData
 
-/**
- * The game's fiction on top of the real block: Lam's Variety, the corner store of the Step 3 missions, takes the
- * place of the real store on the Queen & Bathurst north-east corner, signed on both of its street walls.
- */
-export const LAMS = "Lam's Variety"
+/** Lam's Variety (constants.ts) is signed on both of its street walls. */
 const MISSION_SHOPS: { replaces: string; name: string; cat: ShopCat; also: Pt[] }[] = [
   { replaces: 'Convenience Canada', name: LAMS, cat: 'grocery', also: [[15, -11]] },
 ]

@@ -78,12 +78,13 @@ Station Concourse"…). The City's Pedestrian Network is street-level only (no P
 Measured 2026-11-19 on a real GPU (M4 Pro, phone-sized viewport, also with the CPU slowed 4×): this game is ready
 in 4.7 s (6.1 s slowed), 1.3 MB in 3 files, 60 fps; the Hạ Long game streams ~9 MB in ~250 files and also runs at
 60 fps. The "struggle" in the numbers above is the GPU-less CI runners (software rendering, 0–3 fps), not the
-game. What will hurt as the world grows is start-up: everything is built in the browser from one JSON at load.
+game. What will hurt as the world grows is start-up: everything is built in the browser from one JSON at load
+(solved by P1-0's tiles, below).
 Hạ Long streams its world in chunks (near chunks in detail, far ones merged into one simplified mesh).
 
 | Step | What | Acceptance |
 |---|---|---|
-| P1-0 · Streaming tiles | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
+| P1-0 · Streaming tiles — **built, in review** (Bach, 2026-11-19: "tiles first", as P1-2's first slice) | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
 | P1-1 · St Andrew + the first PATH — **built, on production** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
 | P1-2 · The streets above | Downtown street tiles over the PATH (King, York, Bay, Front) so every exit comes up somewhere real | Every PATH exit in the slice lands on a modelled street |
 | P1-3 · Getting around the PATH | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
@@ -113,6 +114,40 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
   far St Andrew and Union are.
 - **Not yet:** exits are signs (their streets come with P1-2); Union's Line 1 platform isn't a station yet; a few
   mapped corridor pieces that OSM doesn't connect stay unreachable; tap-to-walk works on one floor at a time (P1-3).
+
+#### P1-0 detail (streaming tiles)
+
+Before: `main` @ d0e296e, headless Chromium, software GPU, phone viewport: ready in 5.3 s, JS heap 80 MB.
+Shader compiles (2.8 s, far less on a real GPU) and painting the facade atlas (1 s) don't grow with the map;
+placement and the nav grid (~0.7 s) did, and so did geometry, colliders and the nav grid's memory (one dense grid,
+~15 MB for Queen West; over Queen West plus downtown it would have passed 100 MB).
+
+- **Bake at build time** (`npm run bake` → `scripts/bake-world.mjs`, `src/game/bake.ts`): today's load-time
+  placement (`place.ts`: houses, shop signs, City furniture, lamps, trees, parked cars, nav obstacles) runs once
+  with the game's own code. It writes the map-wide part (streets, tracks, parks, skyline, bike docks, signals, the
+  tile list) and the nav grid to `src/game/data/world/` (in the bundle), and one file per 128 m tile (buildings
+  with house shapes, signs, murals, awnings, props, collider prisms) to `public/world/<version>/`. The version
+  is a hash of the tiles, so a page loaded before a deploy never mixes bakes. `bake.test.ts` fails if the
+  committed bake is out of date with the importers.
+- **Load what's near** (`world/tiles.ts`): the start's tiles are fetched as the game loads, and the game starts
+  once every tile within the fog is drawn and every tile near the player is solid (the player isn't mounted before
+  then). Walking, the next tiles come in one per pass; a jump (back up from the subway, a ride's end) rebuilds the
+  view at once. Tiles past ~880 m are dropped and their geometry disposed. Colliders only for tiles within ~190 m.
+  A tile that won't load is retried with backoff, and the HUD says "Map not loading · retrying".
+- **Ground in chunks** (`world/Ground.tsx`): streets, sidewalks, markings, rails and parks are built per 2 × 2
+  tiles from the stretches of street near each chunk, clipped to its square (1–2 ms a chunk). The lawn follows
+  the camera.
+- **Nav across tiles** (`tiledNav.ts`): the street's grid is stored per tile (run-length encoded, decoded when
+  first used, at most 64 kept); A* allocates working memory only for the tiles it reaches. Routes prefer cells a
+  full clearance from walls, so straight legs are checked against the grid alone: a 1.24 km walk plans in about
+  11 ms (same as before) and no leg comes within the player's radius of a wall (checked against exact outlines).
+- **Result:** ready 4.9 s, heap 63 MB (from 5.3 s and 80 MB). With a test map twice the size (Queen West plus a
+  shifted copy, 348 tiles): ready 4.9 s, heap 62 MB, so start-up no longer grows with the map. Walking spawn →
+  Osgoode, no tile within the fog was ever missing (sampled every 0.5 s). Screenshots at six spots match `main`
+  (under 2 % of pixels differ, from traffic, people and the lawn's grass pattern). Draw calls are about 15 % up
+  (per-tile signs and awnings), triangles about 20 % down (tiles beyond the fog aren't drawn).
+- **Seen while testing, not caused by this:** on `main` too, a long tap-to-walk gives up when cars stand in a
+  crossing (it re-plans once, then stops).
 
 Open questions for Bach: Phase 0 Step 3 (the three missions, live weather, day/night) hasn't started — do it
 before the PATH, alongside, or move it into Phase 1?
@@ -308,3 +343,8 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - 2026-11-19 — PR #3 (P1-1) merged into `main` on Bach's go-ahead; production deploy passed the smoke workflow (10/10)
   and serves the ride to St Andrew and the PATH. Next: P1-2, proposed with streaming tiles (P1-0) as its first slice;
   waiting on Bach's sign-off.
+- 2026-11-20 — P1-0 built (see P1-0 detail): the street world is baked into 128 m tiles and streamed around the
+  player; start-up 5.3 s → 4.9 s, heap 80 → 63 MB, both unchanged with a map twice the size. `/code-review`
+  (high): 10 findings, all fixed (ground chunks rebuilt whole streets, a failing tile could hang loading, the
+  player could move before colliders, jumps streamed back slowly, too small a margin for buildings overhanging
+  their tile, unversioned tile files, per-pass scans, stale docs, a copied hash).

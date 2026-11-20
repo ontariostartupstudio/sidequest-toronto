@@ -2,7 +2,9 @@
 // and, along the bottom, four Graffiti Alley murals. One texture means one material and one draw call for all of it.
 
 import * as THREE from 'three'
-import { LAMS, type ShopCat, type ShopSign } from '../streetLife'
+import { LAMS } from '../constants'
+import { hash } from '../hash'
+import type { ShopCat, ShopSign } from '../streetLife'
 
 const SLOT_W = 512
 const SLOT_H = 64
@@ -49,11 +51,6 @@ const STYLES: Record<ShopCat, Style[]> = {
 /** The classic Toronto corner-store look: red lettering on a yellow box sign. */
 const LAMS_STYLE: Style = { bg: '#f4c430', fg: '#b3261e', font: `bold 40px ${ROUND}`, frame: '#b3261e' }
 
-function hashStr(s: string) {
-  let h = 2166136261
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
-  return (h >>> 0) / 4294967296
-}
 
 type UV = [number, number, number, number]
 export type DecalAtlas = {
@@ -70,10 +67,13 @@ export type DecalAtlas = {
 export const MURAL_TILE = 8
 const MURAL_PX = 512
 
-/** One slot per sign; a sign only uses as much of its slot as its own shape needs, so lettering never stretches. */
-export function decalAtlas(signs: ShopSign[], lit: boolean): DecalAtlas {
+/**
+ * One slot per sign; a sign only uses as much of its slot as its own shape needs, so lettering never stretches.
+ * `murals`: also paint the four Graffiti Alley murals along the bottom (only the tiles that have them need to).
+ */
+export function decalAtlas(signs: ShopSign[], lit: boolean, murals = true): DecalAtlas {
   const rows = Math.max(1, Math.ceil(signs.length / COLS))
-  const H = 2 ** Math.ceil(Math.log2(rows * SLOT_H + MURAL_PX))
+  const H = 2 ** Math.ceil(Math.log2(rows * SLOT_H + (murals ? MURAL_PX : 0)))
   const W = SLOT_W * COLS
   const mk = () => {
     const c = document.createElement('canvas')
@@ -98,7 +98,7 @@ export function decalAtlas(signs: ShopSign[], lit: boolean): DecalAtlas {
     const inH = SLOT_H - 2 * GUTTER
     const px = Math.min(SLOT_W - 2 * GUTTER, Math.round((inH * w) / (s.y1 - s.y0)))
     const pal = STYLES[s.cat]
-    const st = s.name === LAMS ? LAMS_STYLE : pal[Math.floor(hashStr(s.name) * pal.length)]
+    const st = s.name === LAMS ? LAMS_STYLE : pal[Math.floor(hash(s.name) * pal.length)]
     m.fillStyle = st.bg
     m.fillRect((i % COLS) * SLOT_W, Math.floor(i / COLS) * SLOT_H, px + 2 * GUTTER, SLOT_H)
     const x0 = (i % COLS) * SLOT_W + GUTTER
@@ -129,7 +129,7 @@ export function decalAtlas(signs: ShopSign[], lit: boolean): DecalAtlas {
     // flipY is off below, so v runs down the canvas
     uv.push([x0 / W, y0 / H, (x0 + px) / W, (y0 + inH) / H])
   })
-  drawMurals(m, H - MURAL_PX)
+  if (murals) drawMurals(m, H - MURAL_PX)
   const mural = (k: number, len: number, h: number): UV => {
     const x0 = k * MURAL_PX
     const px = MURAL_PX / MURAL_TILE

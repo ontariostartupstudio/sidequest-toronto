@@ -43,10 +43,4 @@ export function buildingAt(hit: THREE.Intersection) {
 /** Solid-looking meshes a tap should land on but that never fade (the blocks around the playable area). */
 export const tapTargets: THREE.Mesh[] = []
 
-/** Stable 0..1 hash of a string or number (per-building variety that survives reloads). */
-export function hash(s: string | number) {
-  let h = 2166136261
-  const str = String(s)
-  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619)
-  return (h >>> 0) / 4294967296
-}
+export { hash } from '../hash'
