@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Builds src/game/data/subway.json: Osgoode station (Line 1) at Queen & University.
+// Builds src/game/data/subway.json: Osgoode station (Line 1) at Queen & University, and the departure times at
+// St Andrew, the next station south (its platform comes from path.json).
 //
 //   Entrances, platform outline and the two tracks: OpenStreetMap contributors (ODbL), via Overpass
 //   Departure times and the stations either way along the line: TTC Routes and Schedules (GTFS), City of Toronto open
@@ -86,7 +87,9 @@ const dayOf = (svc) => {
   return c.monday === '1' ? 'weekday' : c.saturday === '1' ? 'saturday' : c.sunday === '1' ? 'sunday' : null
 }
 const secs = (t) => t.split(':').reduce((a, v) => a * 60 + +v, 0)
-const times = { weekday: { sb: [], nb: [] }, saturday: { sb: [], nb: [] }, sunday: { sb: [], nb: [] } }
+const emptyTimes = () => ({ weekday: { sb: [], nb: [] }, saturday: { sb: [], nb: [] }, sunday: { sb: [], nb: [] } })
+const times = emptyTimes()
+const timesStAndrew = emptyTimes()
 const sequences = new Map() // trip -> [[seq, stop name]]
 const rl = createInterface({ input: createReadStream(join(gtfs, 'stop_times.txt')) })
 let H = null
@@ -103,21 +106,22 @@ for await (const l of rl) {
   const list = sequences.get(trip.trip_id) ?? []
   list.push([seq, stop.stop_name])
   sequences.set(trip.trip_id, list)
-  if (/^Osgoode Station - (South|North)bound/.test(stop.stop_name)) {
+  const at = /^Osgoode Station - (South|North)bound/.test(stop.stop_name) ? times : /^St Andrew Station - (South|North)bound/.test(stop.stop_name) ? timesStAndrew : null
+  if (at) {
     const day = dayOf(trip.service_id)
     if (!day) continue
-    times[day][/Southbound/.test(stop.stop_name) ? 'sb' : 'nb'].push(secs(c[H.indexOf('departure_time')]))
+    at[day][/Southbound/.test(stop.stop_name) ? 'sb' : 'nb'].push(secs(c[H.indexOf('departure_time')]))
   }
 }
-for (const d of Object.values(times)) for (const k of ['sb', 'nb']) d[k] = [...new Set(d[k])].sort((a, b) => a - b)
+for (const t of [times, timesStAndrew]) for (const d of Object.values(t)) for (const k of ['sb', 'nb']) d[k] = [...new Set(d[k])].sort((a, b) => a - b)
 // the stations after Osgoode, each way, from the longest trip in each direction
-const after = (dirName) => {
+const after = (dirName, station = 'Osgoode') => {
   let best = []
   for (const [id, list] of sequences) {
     const names = list.sort((a, b) => a[0] - b[0]).map(([, n]) => n.replace(/ - .*$/, '').replace(/ Station$/, ''))
-    const i = names.indexOf('Osgoode')
+    const i = names.indexOf(station)
     if (i < 0) continue
-    const sb = list.find(([, n]) => /^Osgoode Station - Southbound/.test(n))
+    const sb = list.find(([, n]) => n.startsWith(`${station} Station - Southbound`))
     if ((dirName === 'sb') !== !!sb) continue
     if (names.length - i > best.length) best = names.slice(i + 1)
     void id
@@ -145,8 +149,9 @@ const out = {
   towards: { sb: headsign('sb'), nb: headsign('nb') },
   next: { sb: after('sb'), nb: after('nb') },
   times,
+  standrew: { next: { sb: after('sb', 'St Andrew'), nb: after('nb', 'St Andrew') }, times: timesStAndrew },
 }
 writeFileSync(fileURLToPath(new URL('../src/game/data/subway.json', import.meta.url)), JSON.stringify(out))
 console.log(
-  `${entrances.length} entrances · platform ${platform.length} pts · ${tracks.length} tracks · towards ${out.towards.sb} / ${out.towards.nb} · weekday ${times.weekday.sb.length}/${times.weekday.nb.length} departures · next sb ${out.next.sb.slice(0, 4).join(', ')} · nb ${out.next.nb.slice(0, 4).join(', ')}`,
+  `${entrances.length} entrances · platform ${platform.length} pts · ${tracks.length} tracks · towards ${out.towards.sb} / ${out.towards.nb} · weekday ${times.weekday.sb.length}/${times.weekday.nb.length} departures · St Andrew weekday ${timesStAndrew.weekday.sb.length}/${timesStAndrew.weekday.nb.length} · next sb ${out.next.sb.slice(0, 4).join(', ')} · nb ${out.next.nb.slice(0, 4).join(', ')}`,
 )

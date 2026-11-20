@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `step-2/real-block` @ c80445e, 2026-11-18 — CI (typecheck, 22 unit tests, build) and the Preview smoke workflow (8 Playwright checks, desktop + Pixel 7 emulation, noindex + 404 probes) pass in GitHub Actions against PR #2's Vercel preview; marker walks also checked in the iPhone 17 Pro Simulator. Step 2b is on top of that, pending its own CI run. Real-phone fps not measured yet. Branch preview: https://sidequest-toronto-git-step-2-real-block-on-startup-studio.vercel.app
+Verified-at: `main` @ 4f59bbb (PR #2, all of Step 2, merged 2026-11-19 after CI, unit tests, build and the Preview smoke workflow passed on its Vercel preview). P1-1 is in PR #3 against `main`. Real-phone fps not measured yet.
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The pitch it comes from lives in [`docs/pitch/sidequest-toronto.html`](docs/pitch/sidequest-toronto.html).
@@ -68,7 +68,7 @@ this stretch, so benches come with the transit shelters and the café patio tabl
 | 2c-2 · Getting around, the Hạ Long way (Bach: "I think we can draw back a bit. See Ha Long…"; then "Yes, Hạ Long way") | Replaces the timetable plan. The Hạ Long game has no routes or schedules: generic traffic flows on the road graph (cars, taxis, motorbikes, buses with simple car-following), and players walk, summon a vehicle and drive it, or call a taxi. Here: **A** — ambient cars, taxis, cyclists, buses and streetcars on the real roads and tracks (streetcars on the rails, real route numbers on their signs, pausing at the real stops); **B** — hop on a streetcar and get off at any stop, a Bike Share bike from a real dock, call a taxi. | **A and B built — waiting on Bach's check** |
 | 2c-3 · Osgoode station (Bach: "Do Osgoode next") | The 4 real entrances (OSM) on the Queen & University corners; "Enter Osgoode station" takes you down to the real island platform under University Ave (OSM outline; a second walkable level with its own nav grid, colliders, camera floor). Line 1 trains run in both directions at Osgoode's real departure times (TTC GTFS, Toronto time) — roll in, doors open 25 s, leave; the banner shows the next train each way. Board → ride to the next station (St Andrew / St Patrick) → an arrival card (St Andrew: "the PATH starts here — Phase 1") → ride back. Stairs at each end exit to the nearest entrance. | **Built — waiting on Bach's check** |
 
-### Phase 1 plan — the PATH (proposed 2026-11-19, waiting on Bach's sign-off)
+### Phase 1 plan — the PATH (started 2026-11-19; Bach picked P1-1 first)
 
 Bach: "start Phase 1, the PATH". Data: OpenStreetMap has the PATH mapped — about 19 km of underground walkways
 (774 ways around Union, King, Queen, St Andrew and the Eaton Centre) with their levels (-1, -2), stairs and
@@ -84,13 +84,38 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
 | Step | What | Acceptance |
 |---|---|---|
 | P1-0 · Streaming tiles | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
-| P1-1 · St Andrew + the first PATH | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit |
+| P1-1 · St Andrew + the first PATH — **built, in review** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
 | P1-2 · The streets above | Downtown street tiles over the PATH (King, York, Bay, Front) so every exit comes up somewhere real | Every PATH exit in the slice lands on a modelled street |
 | P1-3 · Getting around the PATH | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
 | P1-4 · More of the network, more City missions, accounts | Per the pitch | Per the pitch |
 
+#### P1-1 detail
+
+- **Data:** `scripts/import-path.mjs` → `data/path.json` from OSM (bbox King & University → Union): corridors by level
+  with their mapped widths (3.5 m at least), stairs between levels, 86 exits named after the nearest street (59 of
+  them; the rest go up into tower lobbies and say "Exit"), and 196 shops, cafés and food counters on their level.
+  Same shop rules as the street: chains (brand-tagged, or on the importer's list) are shown by what they sell
+  ("Coffee", "Burgers", "Pharmacy"); no cannabis, vape or liquor shops; no transit operators' names.
+  `import-subway.mjs` now also writes St Andrew's GTFS departures.
+- **Floors:** `path.ts` rasterises each floor (-1 at 6 m down, -2 at 12 m) into 1 m cells, then builds from the
+  raster: a nav grid (cells a wall away from rock), merged floor/ceiling rectangles, wall runs, and rock blocks for
+  the colliders (~1,330 boxes). Only the floor the player is on is drawn (`world/Path.tsx`): terrazzo floor, lit
+  ceiling, tiled walls; shops get a glass front and a name band on the nearest free wall.
+- **Stations:** `subway.ts` builds a station frame from any platform outline, so Osgoode and St Andrew share one
+  model (platform, trains, timetable). St Andrew's south stairs come up into the concourse; the north end has no
+  mapped concourse above it.
+- **The ride:** boarding southbound at Osgoode, the ride lasts as long as the real trip (about a minute: the same
+  train is due at St Andrew then, from GTFS) and ends on St Andrew's platform beside it. Northbound from St Andrew
+  comes back to Osgoode the same way. Trains to stations the game doesn't have yet (Union, St Patrick) end in the
+  overlay with a ride back.
+- **Levels:** `street`, `osgoode`, `standrew`, `path` (-1), `pathLower` (-2), each with its own floor height, ceiling
+  and nav grid. The HUD's banner names the part of the PATH you're in (nearest named concourse or promenade) and how
+  far St Andrew and Union are.
+- **Not yet:** exits are signs (their streets come with P1-2); Union's Line 1 platform isn't a station yet; a few
+  mapped corridor pieces that OSM doesn't connect stay unreachable; tap-to-walk works on one floor at a time (P1-3).
+
 Open questions for Bach: Phase 0 Step 3 (the three missions, live weather, day/night) hasn't started — do it
-before the PATH, alongside, or move it into Phase 1? And PR #2 (all of Step 2) is ready to merge.
+before the PATH, alongside, or move it into Phase 1?
 
 ## Stack
 
@@ -272,3 +297,11 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - 2026-11-19 — Preview smoke failed on desktop twice on slow runners (0 fps at full resolution). Cause: the adaptive
   resolution threw away any measuring window over 3 s (meant for hidden tabs), so below ~0.3 fps it never stepped
   down. Fixed: only hidden-tab windows are skipped. The same bug would have hit the slowest real phones.
+- 2026-11-19 — P1-1 built (see P1-1 detail): ride Line 1 from Osgoode to St Andrew in real time, up into the PATH
+  concourse, and walk to Union past the real shops and food courts, down to Union Market on the lower level. The
+  first import left the network in pieces: OSM maps some flights as steps within one level, which the importer had
+  dropped; they are walkway now. Fixed on the way: street walkers were placed with the current level's nav grid (a
+  dev start underground crashed the street), and entering Osgoode put the player inside a platform column. On phones
+  the ride banner now sits under the place chip instead of over it. Dev builds take `&level=` with `?at=` to start
+  underground.
+- 2026-11-19 — PR #2 (Step 2) merged into `main` on Bach's go-ahead, with all checks green. PR #3 (P1-1) now targets `main`.

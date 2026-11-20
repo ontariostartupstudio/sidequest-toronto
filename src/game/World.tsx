@@ -8,6 +8,7 @@ import { Street } from './world/Street'
 import { Transit } from './world/Transit'
 import { TrafficVisuals } from './world/Traffic'
 import { DistanceCull } from './world/cull'
+import { Path } from './world/Path'
 import { Station } from './world/Station'
 import { ui, useStore } from './store'
 
@@ -29,6 +30,7 @@ export function WorldVisuals() {
         <Skyline />
       </group>
       <Station />
+      <Path />
     </group>
   )
 }

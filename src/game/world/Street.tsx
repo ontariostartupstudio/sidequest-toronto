@@ -7,7 +7,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { type Pt } from '../geom'
 import { BOUNDS, PROPS, ROADS, SPAWN, type Footprint } from '../level'
-import { nav } from '../runtime'
+import { navs } from '../runtime'
 import { GRAPHICS, settings } from '../store'
 import { TOD } from '../timeOfDay'
 import { useDistanceCull } from './cull'
@@ -253,7 +253,7 @@ function walkers(count: number): Walker[] {
     for (let s = s0; s <= s1 && ok; s += 1) {
       const [x, z] = P(s)
       // keep them out of the first view: not between the spawn point and the camera behind it
-      ok = nav.walkableAt({ x, z }) && Math.hypot(x - SPAWN.x, z - SPAWN.z) > 14
+      ok = navs.street.walkableAt({ x, z }) && Math.hypot(x - SPAWN.x, z - SPAWN.z) > 14
     }
     if (!ok) continue
     const [x0, z0] = P(s0)
