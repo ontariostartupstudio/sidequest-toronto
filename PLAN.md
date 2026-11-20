@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `main` @ 4f59bbb (PR #2, all of Step 2, merged 2026-11-19 after CI, unit tests, build and the Preview smoke workflow passed on its Vercel preview). P1-1 is in PR #3 against `main`. Real-phone fps not measured yet.
+Verified-at: `main` @ d0e296e (PR #3, P1-1, merged 2026-11-19; on production at sidequest-toronto-eight.vercel.app, where CI, unit tests, build and the Preview smoke workflow's 10 Playwright checks passed against the production deployment). Real-phone fps not measured yet.
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The pitch it comes from lives in [`docs/pitch/sidequest-toronto.html`](docs/pitch/sidequest-toronto.html).
@@ -84,7 +84,7 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
 | Step | What | Acceptance |
 |---|---|---|
 | P1-0 · Streaming tiles | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
-| P1-1 · St Andrew + the first PATH — **built, in review** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
+| P1-1 · St Andrew + the first PATH — **built, on production** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
 | P1-2 · The streets above | Downtown street tiles over the PATH (King, York, Bay, Front) so every exit comes up somewhere real | Every PATH exit in the slice lands on a modelled street |
 | P1-3 · Getting around the PATH | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
 | P1-4 · More of the network, more City missions, accounts | Per the pitch | Per the pitch |
@@ -305,3 +305,6 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   the ride banner now sits under the place chip instead of over it. Dev builds take `&level=` with `?at=` to start
   underground.
 - 2026-11-19 — PR #2 (Step 2) merged into `main` on Bach's go-ahead, with all checks green. PR #3 (P1-1) now targets `main`.
+- 2026-11-19 — PR #3 (P1-1) merged into `main` on Bach's go-ahead; production deploy passed the smoke workflow (10/10)
+  and serves the ride to St Andrew and the PATH. Next: P1-2, proposed with streaming tiles (P1-0) as its first slice;
+  waiting on Bach's sign-off.
