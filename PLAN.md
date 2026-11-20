@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `step-2/real-block` @ c80445e, 2026-11-18 — CI (typecheck, 22 unit tests, build) and the Preview smoke workflow (8 Playwright checks, desktop + Pixel 7 emulation, noindex + 404 probes) pass in GitHub Actions against PR #2's Vercel preview; marker walks also checked in the iPhone 17 Pro Simulator. Step 2b is on top of that, pending its own CI run. Real-phone fps not measured yet. Branch preview: https://sidequest-toronto-git-step-2-real-block-on-startup-studio.vercel.app
+Verified-at: `main` @ 4f59bbb (PR #2, all of Step 2, merged 2026-11-19 after CI, unit tests, build and the Preview smoke workflow passed on its Vercel preview). P1-1 is in PR #3 against `main`. Real-phone fps not measured yet.
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The pitch it comes from lives in [`docs/pitch/sidequest-toronto.html`](docs/pitch/sidequest-toronto.html).
@@ -115,7 +115,7 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
   mapped corridor pieces that OSM doesn't connect stay unreachable; tap-to-walk works on one floor at a time (P1-3).
 
 Open questions for Bach: Phase 0 Step 3 (the three missions, live weather, day/night) hasn't started — do it
-before the PATH, alongside, or move it into Phase 1? And PR #2 (all of Step 2) is ready to merge.
+before the PATH, alongside, or move it into Phase 1?
 
 ## Stack
 
@@ -304,3 +304,4 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   dev start underground crashed the street), and entering Osgoode put the player inside a platform column. On phones
   the ride banner now sits under the place chip instead of over it. Dev builds take `&level=` with `?at=` to start
   underground.
+- 2026-11-19 — PR #2 (Step 2) merged into `main` on Bach's go-ahead, with all checks green. PR #3 (P1-1) now targets `main`.
