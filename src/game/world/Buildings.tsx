@@ -1,15 +1,16 @@
 // Buildings extruded from the City's real footprints: textured facades (shopfronts on the ground floor of the
 // main street), a cornice at the roofline, flat gravel roofs, bay-and-gable houses on the side streets, and shop
-// awnings on main-street frontages. Every building is batched by map tile into one mesh with one material (see
-// buildingMaterial.ts); the playable ones still fade out of the camera's way, one by one, through the fade texture.
+// awnings on main-street frontages. Drawn a map tile at a time (world/tiles.ts streams them): each tile's buildings
+// are one mesh with the one shared material (see buildingMaterial.ts); the playable ones still fade out of the
+// camera's way, one by one, through the fade texture.
 
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { distSqPointSeg, offsetRing, pointInRing, triangulate, type Pt, type Ring } from '../geom'
-import { houseFor, onSideStreet, type House } from '../houses'
-import { BUILDINGS, DATA, HOUSES, ROADS, SIGNS, type Footprint } from '../level'
-import { nearestRoad, readable } from '../streetLife'
+import { offsetRing, pointInRing, triangulate, type Pt, type Ring } from '../geom'
+import type { House } from '../houses'
+import { DATA } from '../level'
+import type { TileData } from '../tiling'
 import { TOD } from '../timeOfDay'
 import { batchedBuildingMaterial, facadeAtlas } from './buildingMaterial'
 import { useDistanceCull } from './cull'
@@ -219,97 +220,57 @@ class PrismBuilder {
   }
 }
 
-/** Rush Lane east of Portland is Graffiti Alley: its walls are painted floor to roof. */
-const ALLEY = ROADS.filter((r) => r.name === 'Rush Lane' || r.name === 'Graffiti Alley')
-const ALLEY_FROM_X = 160
-
-function muralWalls(b: Footprint) {
-  const out: { a: Pt; c: Pt; n: Pt; len: number }[] = []
-  if (b.h < 2.5 || !ALLEY.length) return out
-  const r = b.poly
-  for (let i = 0; i < r.length; i++) {
-    const a = r[i]
-    const c = r[(i + 1) % r.length]
-    const len = Math.hypot(c[0] - a[0], c[1] - a[1])
-    if (len < 1.5) continue
-    const mx = (a[0] + c[0]) / 2
-    const mz = (a[1] + c[1]) / 2
-    if (mx < ALLEY_FROM_X) continue
-    const near = nearestRoad(mx, mz, ALLEY)
-    if (near.d > near.road.w / 2 + 4.5) continue
-    let nx = (c[1] - a[1]) / len
-    let nz = -(c[0] - a[0]) / len
-    if (pointInRing(mx + nx * 0.05, mz + nz * 0.05, r)) {
-      nx = -nx
-      nz = -nz
-    }
-    if ((nx * (near.q[0] - mx) + nz * (near.q[1] - mz)) / (near.d || 1) < 0.5) continue
-    out.push({ a, c, n: [nx, nz], len })
+// ---------- one material for every tile's buildings ----------
+let shared: { atlas: ReturnType<typeof facadeAtlas>; material: THREE.Material } | null = null
+function sharedMaterial() {
+  if (!shared) {
+    const atlas = facadeAtlas()
+    shared = { atlas, material: batchedBuildingMaterial(atlas, initFades(DATA.buildingCount)) }
   }
-  return out
+  return shared
 }
 
-// ---------- every building, batched by map tile ----------
-const CORE_TILE = 64
-const CONTEXT_TILE = 128
-
-function Batches() {
-  const batches = useMemo(() => {
-    const atlas = facadeAtlas()
-    const material = batchedBuildingMaterial(atlas, initFades(BUILDINGS.length))
-    const tiles = new Map<string, { core: boolean; pb: PrismBuilder }>()
-    const add = (core: boolean, b: { poly: Ring; h: number }, key: string, bid: number, house: House | null | undefined) => {
-      let cx = 0
-      let cz = 0
-      for (const [x, z] of b.poly) {
-        cx += x / b.poly.length
-        cz += z / b.poly.length
-      }
-      const size = core ? CORE_TILE : CONTEXT_TILE
-      const tk = `${core ? 'c' : 'x'}:${Math.floor(cx / size)}:${Math.floor(cz / size)}`
-      let t = tiles.get(tk)
-      if (!t) {
-        t = { core, pb: new PrismBuilder(atlas.white) }
-        tiles.set(tk, t)
-      }
-      const { kind, wall } = look(b, key, !!house || onSideStreet(b.poly, b.h, ROADS))
-      t.pb.begin(bid, atlas.slot(kind, wall))
-      const u0 = Math.floor(hash(key + 'u') * 4) * 3
-      if (house) t.pb.house(b.poly, b.h, house, u0, TRIM_HOUSE)
-      else t.pb.building(b.poly, b.h, u0, kind === 'brick' ? TRIM_LIGHT : TRIM_DARK)
+// ---------- a tile's buildings: the playable ones in one mesh (they fade), the blocks around in another ----------
+function Batches({ t }: { t: TileData }) {
+  const list = useMemo(() => {
+    const { atlas } = sharedMaterial()
+    const core = new PrismBuilder(atlas.white)
+    const ctx = new PrismBuilder(atlas.white)
+    for (const b of t.buildings) {
+      const pb = b.bid >= 0 ? core : ctx
+      const { kind, wall } = look(b, b.key, !!b.house || !!b.side)
+      pb.begin(b.bid, atlas.slot(kind, wall))
+      const u0 = Math.floor(hash(b.key + 'u') * 4) * 3
+      if (b.house) pb.house(b.poly, b.h, b.house, u0, TRIM_HOUSE)
+      else pb.building(b.poly, b.h, u0, kind === 'brick' ? TRIM_LIGHT : TRIM_DARK)
     }
-    BUILDINGS.forEach((b, i) => add(true, b, b.id, i, HOUSES.get(b.id)))
-    DATA.contextBuildings.forEach((b, i) => add(false, b, `c${i}`, -1, houseFor(b.poly, b.h, ROADS, 1000 + i)))
-    return {
-      material,
-      list: [...tiles.values()].filter((t) => !t.pb.empty).map((t) => ({ core: t.core, ...t.pb.build() })),
-    }
-  }, [])
+    return [core, ctx].flatMap((pb, i) => (pb.empty ? [] : [{ core: i === 0, ...pb.build() }]))
+  }, [t])
   const refs = useRef<(THREE.Mesh | null)[]>([])
-  useDistanceCull(() => refs.current, [batches])
+  useDistanceCull(() => refs.current, [list])
   useEffect(() => {
-    const meshes = refs.current.filter((m): m is THREE.Mesh => !!m)
+    const meshes = refs.current.slice(0, list.length).filter((m): m is THREE.Mesh => !!m)
     const core = meshes.filter((m) => m.userData.core)
     const ctx = meshes.filter((m) => !m.userData.core)
-    buildingFade.meshes = core
+    buildingFade.meshes.push(...core)
     tapTargets.push(...ctx)
     return () => {
-      buildingFade.meshes = []
+      for (const m of core) buildingFade.meshes.splice(buildingFade.meshes.indexOf(m), 1)
       for (const m of ctx) tapTargets.splice(tapTargets.indexOf(m), 1)
-      for (const b of batches.list) b.geo.dispose()
-      batches.material.dispose()
+      for (const b of list) b.geo.dispose()
     }
-  }, [batches])
+  }, [list])
+  const { material } = sharedMaterial()
   return (
     <group>
-      {batches.list.map((b, i) => (
+      {list.map((b, i) => (
         <mesh
           key={i}
           ref={(m) => {
             refs.current[i] = m
           }}
           geometry={b.geo}
-          material={batches.material}
+          material={material}
           castShadow={b.core}
           receiveShadow
           userData={{ core: b.core, bids: b.bids }}
@@ -319,11 +280,11 @@ function Batches() {
   )
 }
 
-// ---------- shop signs and Graffiti Alley murals: one mesh, one texture, one draw call ----------
-function Decals() {
+// ---------- a tile's shop signs and Graffiti Alley murals: one mesh, one texture, one draw call ----------
+function Decals({ t }: { t: TileData }) {
   const { geo, mat, ranges, rest } = useMemo(() => {
     const lit = TOD.windows > 0.2
-    const atlas = decalAtlas(SIGNS, lit)
+    const atlas = decalAtlas(t.signs, lit, t.murals.length > 0)
     const pos: number[] = []
     const uv: number[] = []
     const nrm: number[] = []
@@ -344,26 +305,24 @@ function Decals() {
         nrm.push(n[0], 0, n[1])
       }
     }
-    for (const b of BUILDINGS) {
+    const bids = [...new Set([...t.signs.map((s) => +s.building.slice(1)), ...t.murals.map((m) => m.bid!)])]
+    for (const bid of bids) {
       const start = pos.length
-      SIGNS.forEach((s, i) => {
-        if (s.building === b.id) quad(s.a, s.b, s.n, s.y0, s.y1, atlas.uv[i])
+      t.signs.forEach((s, i) => {
+        if (+s.building.slice(1) === bid) quad(s.a, s.b, s.n, s.y0, s.y1, atlas.uv[i])
       })
-      for (const w of muralWalls(b)) {
+      for (const w of t.murals) {
+        if (w.bid !== bid) continue
         // painted in 8 m panels, cycling through the four murals
-        const top = Math.min(b.h - 0.4, 7)
-        const off = (p: Pt): Pt => [p[0] + w.n[0] * 0.04, p[1] + w.n[1] * 0.04]
-        const [l, r] = readable(off(w.a), off(w.c), w.n)
         const panels = Math.ceil(w.len / MURAL_TILE)
-        const k0 = Math.floor(hash(b.id + w.a[0]) * 4)
         for (let k = 0; k < panels; k++) {
           const t0 = (k * MURAL_TILE) / w.len
           const t1 = Math.min(1, ((k + 1) * MURAL_TILE) / w.len)
-          const at = (t: number): Pt => [l[0] + (r[0] - l[0]) * t, l[1] + (r[1] - l[1]) * t]
-          quad(at(t0), at(t1), w.n, 0, top, atlas.mural((k0 + k) % 4, (t1 - t0) * w.len, top))
+          const at = (f: number): Pt => [w.a[0] + (w.c[0] - w.a[0]) * f, w.a[1] + (w.c[1] - w.a[1]) * f]
+          quad(at(t0), at(t1), w.n, 0, w.top, atlas.mural((w.k0 + k) % 4, (t1 - t0) * w.len, w.top))
         }
       }
-      if (pos.length > start) ranges.set(BUILDINGS.indexOf(b), [start, pos.length])
+      if (pos.length > start) ranges.set(bid, [start, pos.length])
     }
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
@@ -380,7 +339,7 @@ function Decals() {
       polygonOffsetUnits: -4,
     })
     return { geo, mat, ranges, rest: Float32Array.from(pos) }
-  }, [])
+  }, [t])
   // a building faded out of the camera's way takes its signs and murals with it (collapsed to nothing)
   const hidden = useMemo(() => new Set<number>(), [])
   useFrame(() => {
@@ -400,6 +359,8 @@ function Decals() {
     }
     if (changed) geo.attributes.position.needsUpdate = true
   })
+  const ref = useRef<THREE.Mesh>(null)
+  useDistanceCull(() => [ref.current], [geo])
   useEffect(
     () => () => {
       geo.dispose()
@@ -409,68 +370,12 @@ function Decals() {
     },
     [geo, mat],
   )
-  return <mesh geometry={geo} material={mat} receiveShadow frustumCulled={false} />
+  return ranges.size ? <mesh ref={ref} geometry={geo} material={mat} receiveShadow /> : null
 }
 
-// ---------- shop awnings on main-street frontages ----------
-const AWNING_COLORS = [0x3f8a63, 0xc8473e, 0x2f6a9e, 0xe0a33f, 0xe8e2d0, 0x4f9aa1, 0xb85a8a, 0x5f6b78]
-const MAIN = ROADS.filter((r) => r.kind === 'secondary')
-
-function distToMain(x: number, z: number) {
-  let best = Infinity
-  let w = 0
-  for (const r of MAIN)
-    for (let i = 1; i < r.line.length; i++) {
-      const d = Math.sqrt(distSqPointSeg(x, z, r.line[i - 1][0], r.line[i - 1][1], r.line[i][0], r.line[i][1]))
-      if (d < best) {
-        best = d
-        w = r.w
-      }
-    }
-  return best - w / 2
-}
-
-function Awnings() {
-  const items = useMemo(() => {
-    const out: { x: number; z: number; yaw: number; width: number; color: number }[] = []
-    for (const b of BUILDINGS) {
-      if (b.h > 22) continue
-      const r = b.poly
-      for (let i = 0; i < r.length; i++) {
-        const a = r[i]
-        const c = r[(i + 1) % r.length]
-        const len = Math.hypot(c[0] - a[0], c[1] - a[1])
-        if (len < 3.5) continue
-        const tx = (c[0] - a[0]) / len
-        const tz = (c[1] - a[1]) / len
-        let nx = tz
-        let nz = -tx
-        const mx = (a[0] + c[0]) / 2
-        const mz = (a[1] + c[1]) / 2
-        if (pointInRing(mx + nx * 0.05, mz + nz * 0.05, r)) {
-          nx = -nx
-          nz = -nz
-        }
-        // a frontage: on the sidewalk side of Queen/Bathurst, facing the street
-        const d0 = distToMain(mx, mz)
-        if (d0 > 7 || distToMain(mx + nx * 2, mz + nz * 2) > d0 - 1.5) continue
-        const n = Math.max(1, Math.round(len / 6))
-        const seg = len / n
-        for (let k = 0; k < n; k++) {
-          if (hash(`${b.id}-${i}-${k}`) < 0.3) continue
-          const s = seg * (k + 0.5)
-          out.push({
-            x: a[0] + tx * s + nx * 0.62,
-            z: a[1] + tz * s + nz * 0.62,
-            yaw: Math.atan2(nx, nz),
-            width: Math.min(seg - 0.6, 4.6),
-            color: AWNING_COLORS[Math.floor(hash(`${b.id}-${i}-${k}c`) * AWNING_COLORS.length)],
-          })
-        }
-      }
-    }
-    return out
-  }, [])
+// ---------- a tile's shop awnings on main-street frontages ----------
+function Awnings({ t }: { t: TileData }) {
+  const items = t.awnings
   const ref = useRef<THREE.InstancedMesh>(null)
   const matrices = useMemo(() => {
     const o = new THREE.Object3D()
@@ -514,6 +419,7 @@ function Awnings() {
     }
     if (changed) m.instanceMatrix.needsUpdate = true
   })
+  if (!items.length) return null
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, items.length]} castShadow receiveShadow>
       <boxGeometry args={[1, 0.07, 1.3]} />
@@ -522,12 +428,13 @@ function Awnings() {
   )
 }
 
-export function Buildings() {
+/** One map tile's buildings, signs, murals and awnings. */
+export function TileBuildings({ t }: { t: TileData }) {
   return (
     <group>
-      <Batches />
-      <Decals />
-      <Awnings />
+      <Batches t={t} />
+      <Decals t={t} />
+      <Awnings t={t} />
     </group>
   )
 }

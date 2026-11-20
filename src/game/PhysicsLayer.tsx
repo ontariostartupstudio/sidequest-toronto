@@ -4,8 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ConvexHullCollider, CuboidCollider, Physics, RigidBody, useAfterPhysicsStep, useBeforePhysicsStep, useRapier, type RapierRigidBody } from '@react-three/rapier'
 import { camQuery as query } from './camQuery'
 import { CAM_QUERY_GROUPS, G_BUILDING, G_GROUND, G_PROP, groups } from './constants'
-import { convexPieces, signedArea } from './geom'
-import { BOUNDS, OBSTACLES } from './level'
+
+import { BOUNDS } from './level'
+import type { TileData } from './tiling'
+import { tileData, tileState, useSolidTiles } from './world/tiles'
 import { Player } from './Player'
 import { traffic } from './world/Traffic'
 import { PATH_CEILING, pathWorld } from './path'
@@ -30,16 +32,20 @@ function FirstStep() {
 }
 
 export default function PhysicsLayer() {
+  const tilesReady = useStore(tileState).ready
   return (
     <Physics timeStep="vary" interpolate={false} gravity={[0, -20, 0]}>
       <WorldColliders />
+      <TileColliders />
       <StationColliders st={OSGOODE} />
       <StationColliders st={ST_ANDREW} />
       <PathColliders />
       <TrafficBodies />
       <FirstStep />
       <CameraCollision />
-      <Player />
+      {/* the player (and with it the game) starts once the tiles around it are drawn and solid: nobody can walk
+          into a building before its colliders exist */}
+      {tilesReady && <Player />}
     </Physics>
   )
 }
@@ -81,27 +87,41 @@ function CameraCollision() {
 }
 
 
-/** Each footprint, split into convex prisms: convex shapes keep "is the camera inside a building" exact. */
-function useHulls() {
-  return useMemo(
+/** A tile's footprints as convex prisms (baked): convex shapes keep "is the camera inside a building" exact. */
+function TileHulls({ t }: { t: TileData }) {
+  const hulls = useMemo(
     () =>
-      OBSTACLES.flatMap((o) =>
-        // a zero-area sliver has no convex hull (Rapier returns null and collider creation throws)
-        convexPieces(o.poly).filter((piece) => Math.abs(signedArea(piece)) > 0.01).map((piece, k) => {
-          const base = o.y ?? 0
-          const pts = new Float32Array(piece.length * 6)
-          piece.forEach(([x, z], i) => {
-            pts.set([x, base, z, x, base + o.h, z], i * 6)
-          })
-          return { key: `${o.id}-${k}`, points: pts, groups: groups([o.kind === 'building' || o.blocksCamera ? G_BUILDING : G_PROP]) }
-        }),
-      ),
-    [],
+      t.hulls.map((h) => {
+        const pts = new Float32Array(h.ring.length * 6)
+        h.ring.forEach(([x, z], i) => {
+          pts.set([x, h.y, z, x, h.y + h.h, z], i * 6)
+        })
+        return { points: pts, groups: groups([h.camera ? G_BUILDING : G_PROP]) }
+      }),
+    [t],
+  )
+  return (
+    <RigidBody type="fixed" colliders={false}>
+      {hulls.map((h, i) => (
+        <ConvexHullCollider key={i} args={[h.points]} collisionGroups={h.groups} />
+      ))}
+    </RigidBody>
+  )
+}
+
+/** Colliders for the map tiles near the player (world/tiles.ts picks them). */
+function TileColliders() {
+  const solid = useSolidTiles()
+  return (
+    <>
+      {solid.map((k) => (
+        <TileHulls key={k} t={tileData(k)} />
+      ))}
+    </>
   )
 }
 
 function WorldColliders() {
-  const hulls = useHulls()
   const { minX, maxX, minZ, maxZ } = BOUNDS
   const cx = (minX + maxX) / 2
   const cz = (minZ + maxZ) / 2
@@ -115,9 +135,6 @@ function WorldColliders() {
       <CuboidCollider args={[0.5, 10, hd]} position={[maxX + 0.5, 10, cz]} collisionGroups={groups([G_PROP])} />
       <CuboidCollider args={[hw, 10, 0.5]} position={[cx, 10, minZ - 0.5]} collisionGroups={groups([G_PROP])} />
       <CuboidCollider args={[hw, 10, 0.5]} position={[cx, 10, maxZ + 0.5]} collisionGroups={groups([G_PROP])} />
-      {hulls.map((h) => (
-        <ConvexHullCollider key={h.key} args={[h.points]} collisionGroups={h.groups} />
-      ))}
     </RigidBody>
   )
 }

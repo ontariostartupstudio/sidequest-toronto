@@ -23,5 +23,19 @@ Add `?time=day`, `?time=dusk` (default) or `?time=night` to preview the lighting
 node scripts/import-block.mjs path/to/3DMassingShapefile_2025_WGS84.shp /tmp/osm-queen-west.json
 ```
 
+The game doesn't read the imported data directly. After any importer, bake the street world:
+
+```bash
+npm run bake
+```
+
+The bake (`scripts/bake-world.mjs`, see `src/game/bake.ts`) places everything once (houses, shop signs, furniture,
+lamps, trees, parked cars, the nav grid) and cuts it into 128 m map tiles. It writes:
+
+- `src/game/data/world/`: the map-wide part, shipped in the bundle.
+- `public/world/<version>/`: one file per tile, fetched as the player gets near (`src/game/world/tiles.ts`).
+
+Commit both. `bake.test.ts` fails if they're out of date.
+
 Building footprints and heights: City of Toronto 3D Massing, Open Government Licence – Toronto.
 Streets: © OpenStreetMap contributors, ODbL. Both are credited in the game's Settings sheet.

@@ -9,6 +9,7 @@
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc -p . --noEmit",
     "test": "vitest run",
+    "bake": "node scripts/bake-world.mjs",
     "smoke": "playwright test"
   },
   "dependencies": {

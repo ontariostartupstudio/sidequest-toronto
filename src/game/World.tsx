@@ -1,18 +1,48 @@
-// The block's visible world. Rendered immediately; physics colliders mount separately once Rapier loads.
+// The street world's visuals. Rendered immediately; physics colliders mount separately once Rapier loads.
+// Buildings, signs, furniture, street props and the ground come a map tile at a time (world/tiles.ts); transit,
+// traffic and the skyline are map-wide.
 
-import { Buildings } from './world/Buildings'
-import { Furniture } from './world/Furniture'
-import { Ground } from './world/Ground'
+import { useMemo } from 'react'
+import { GroundChunk, groundChunk, Lawn } from './world/Ground'
+import { TileBuildings } from './world/Buildings'
+import { TileFurniture } from './world/Furniture'
 import { Skyline } from './world/Skyline'
-import { Street } from './world/Street'
+import { Street, TileStreetProps } from './world/Street'
 import { Transit } from './world/Transit'
 import { TrafficVisuals } from './world/Traffic'
 import { DistanceCull } from './world/cull'
 import { Path } from './world/Path'
 import { Station } from './world/Station'
+import { prefetchAround, tileData, TileStreamer, useShownTiles } from './world/tiles'
+import { player } from './runtime'
 import { ui, useStore } from './store'
 
 export { buildingAt, buildingFade, tapTargets } from './world/registry'
+
+// the start's tiles are on their way while the rest of the game loads
+if (typeof window !== 'undefined') prefetchAround(player.pos.x, player.pos.z)
+
+function StreetTiles() {
+  const shown = useShownTiles()
+  const chunks = useMemo(() => [...new Set(shown.map(groundChunk))], [shown])
+  return (
+    <group>
+      {chunks.map((k) => (
+        <GroundChunk key={k} k={k} />
+      ))}
+      {shown.map((k) => {
+        const t = tileData(k)
+        return (
+          <group key={k}>
+            <TileBuildings t={t} />
+            <TileFurniture t={t} />
+            <TileStreetProps t={t} />
+          </group>
+        )
+      })}
+    </group>
+  )
+}
 
 export function WorldVisuals() {
   // underground, the street is hidden (it still runs: traffic keeps moving overhead)
@@ -20,11 +50,11 @@ export function WorldVisuals() {
   return (
     <group>
       <DistanceCull />
+      <TileStreamer player={player.pos} />
       <group visible={level === 'street'}>
-        <Ground />
-        <Buildings />
+        <Lawn />
+        <StreetTiles />
         <Street />
-        <Furniture />
         <Transit />
         <TrafficVisuals />
         <Skyline />

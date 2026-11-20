@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bbox, distToRingEdges, pointInRing } from './geom'
-import { BUILDINGS, FURNITURE, HOUSES, PROPS, ROADS, SIGNS } from './level'
+import { BUILDINGS, FURNITURE, HOUSES, PROPS, ROADS, SIGNS } from './place'
 import { nearestRoad, STREET_LIFE } from './streetLife'
 
 const STREETS = ROADS.filter((r) => r.w >= 7)

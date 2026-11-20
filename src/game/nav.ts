@@ -8,7 +8,182 @@ type Prepared = { poly: Ring; minX: number; minZ: number; maxX: number; maxZ: nu
 export type Vec2 = { x: number; z: number }
 export type Bounds = { minX: number; maxX: number; minZ: number; maxZ: number }
 
-export class NavGrid {
+/** Per-search working memory for A*, indexed by cell id (r * cols + c). */
+export interface SearchScratch {
+  /** cost so far, Infinity if not reached in this search */
+  g(i: number): number
+  set(i: number, g: number, from: number): void
+  from(i: number): number
+  done(i: number): boolean
+  finish(i: number): void
+}
+
+/**
+ * A walkable grid and A* over it. Subclasses say which cells are walkable, whether a straight line is clear, and
+ * where a search keeps its working memory: NavGrid is one dense grid (stations, the PATH's floors), TiledNav
+ * (tiledNav.ts) a grid stored per map tile (the street).
+ */
+export abstract class GridNav {
+  abstract readonly cell: number
+  abstract readonly cols: number
+  abstract readonly rows: number
+  abstract readonly bounds: Bounds
+  abstract walkable(c: number, r: number): boolean
+  /** True if the straight segment keeps the player's clearance all the way. */
+  abstract lineClear(a: Vec2, b: Vec2): boolean
+  /** Fresh working memory for one search. */
+  protected abstract scratch(): SearchScratch
+  /** Corner of cell (0, 0); `bounds` is the walkable area taps are clamped to (they differ for TiledNav). */
+  protected get originX() {
+    return this.bounds.minX
+  }
+  protected get originZ() {
+    return this.bounds.minZ
+  }
+  /** How much the search trusts its distance estimate over 1 (see findPath). */
+  protected greed = 1.05
+  /** Cost of stepping onto a walkable cell, per metre (1 = plain floor). */
+  protected stepCost(_c: number, _r: number) {
+    return 1
+  }
+
+  toCell(p: Vec2): [number, number] {
+    return [Math.floor((p.x - this.originX) / this.cell), Math.floor((p.z - this.originZ) / this.cell)]
+  }
+
+  toWorld(c: number, r: number): Vec2 {
+    return { x: this.originX + (c + 0.5) * this.cell, z: this.originZ + (r + 0.5) * this.cell }
+  }
+
+  inside(c: number, r: number) {
+    return c >= 0 && r >= 0 && c < this.cols && r < this.rows
+  }
+
+  walkableAt(p: Vec2) {
+    const [c, r] = this.toCell(p)
+    return this.walkable(c, r)
+  }
+
+  /** Nearest walkable cell centre to p, searching rings out to maxRadius metres. */
+  nearestWalkable(p: Vec2, maxRadius = 20): Vec2 | null {
+    const clamped = {
+      x: Math.min(this.bounds.maxX - 0.01, Math.max(this.bounds.minX, p.x)),
+      z: Math.min(this.bounds.maxZ - 0.01, Math.max(this.bounds.minZ, p.z)),
+    }
+    const [c0, r0] = this.toCell(clamped)
+    if (this.walkable(c0, r0)) return this.walkableAt(p) ? { x: p.x, z: p.z } : this.toWorld(c0, r0)
+    const maxRing = Math.ceil(maxRadius / this.cell)
+    for (let ring = 1; ring <= maxRing; ring++) {
+      let best: [number, number] | null = null
+      let bestD = Infinity
+      for (let dr = -ring; dr <= ring; dr++) {
+        for (let dc = -ring; dc <= ring; dc++) {
+          if (Math.max(Math.abs(dr), Math.abs(dc)) !== ring) continue
+          const c = c0 + dc
+          const r = r0 + dr
+          if (!this.walkable(c, r)) continue
+          const d = dc * dc + dr * dr
+          if (d < bestD) {
+            bestD = d
+            best = [c, r]
+          }
+        }
+      }
+      if (best) return this.toWorld(best[0], best[1])
+    }
+    return null
+  }
+
+  /** A* (8-connected, no corner cutting) then string-pulled. Returns waypoints excluding the start. */
+  findPath(start: Vec2, goal: Vec2): Vec2[] | null {
+    const s = this.walkableAt(start) ? start : this.nearestWalkable(start, 3)
+    const g = this.walkableAt(goal) ? goal : this.nearestWalkable(goal)
+    if (!s || !g) return null
+    if (this.lineClear(s, g)) return [g]
+    const [sc, sr] = this.toCell(s)
+    const [gc, gr] = this.toCell(g)
+    const S = this.scratch()
+    const cols = this.cols
+    const heap = new MinHeap()
+    const si = sr * cols + sc
+    const gi = gr * cols + gc
+    S.set(si, 0, -1)
+    heap.push(si, octile(sc, sr, gc, gr))
+    const D = [
+      [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+      [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2],
+    ]
+    let found = false
+    while (heap.size) {
+      const cur = heap.pop()
+      if (cur === gi) {
+        found = true
+        break
+      }
+      if (S.done(cur)) continue
+      S.finish(cur)
+      const cc = cur % cols
+      const cr = (cur - cc) / cols
+      const gCur = S.g(cur)
+      for (const [dc, dr, cost] of D) {
+        const nc = cc + dc
+        const nr = cr + dr
+        if (!this.walkable(nc, nr)) continue
+        if (dc && dr && (!this.walkable(cc + dc, cr) || !this.walkable(cc, cr + dr))) continue
+        const ni = nr * cols + nc
+        if (S.done(ni)) continue
+        const t = gCur + cost * this.stepCost(nc, nr)
+        if (t < S.g(ni)) {
+          S.set(ni, t, cur)
+          // heuristic weighted 5 % over 1: on a long open street plain A* expands a wide band of equally good cells
+          // (50 ms for a 1.2 km walk); this keeps it to a narrow one (about 10 ms), and the two straightening passes
+          // below remove the small zigzags it leaves
+          heap.push(ni, t + octile(nc, nr, gc, gr) * this.greed)
+        }
+      }
+    }
+    if (!found) return null
+    const cells: Vec2[] = []
+    for (let i = gi; i !== -1 && i !== si; i = S.from(i)) {
+      const c = i % cols
+      cells.push(this.toWorld(c, (i - c) / cols))
+    }
+    cells.reverse()
+    cells[cells.length - 1] = g
+    // string pulling: from each anchor, go as far along the cell path as the straight line stays clear. Galloping
+    // (doubling the stride while the line is clear, halving it when it isn't) keeps a 1 km walk to a few dozen
+    // sight-line checks instead of one per cell; every accepted segment is still checked clear.
+    const out: Vec2[] = []
+    let anchor = s
+    let i = 0
+    while (i < cells.length) {
+      let j = i
+      let step = 1
+      while (step >= 1) {
+        const k = Math.min(cells.length - 1, j + step)
+        if (k > j && this.lineClear(anchor, cells[k])) {
+          j = k
+          step *= 2
+        } else step = step === 1 ? 0 : step >> 1
+      }
+      out.push(cells[j])
+      anchor = cells[j]
+      i = j + 1
+    }
+    // second pass: drop any waypoint the previous one can already see past
+    const straight: Vec2[] = []
+    let from = s
+    for (let k = 0; k < out.length; k++) {
+      if (k + 1 < out.length && this.lineClear(from, out[k + 1])) continue
+      straight.push(out[k])
+      from = out[k]
+    }
+    return straight
+  }
+}
+
+/** One dense grid, rasterised from obstacle outlines or from a floor mask. */
+export class NavGrid extends GridNav {
   readonly cell: number
   readonly cols: number
   readonly rows: number
@@ -22,10 +197,11 @@ export class NavGrid {
   private gScore = new Float32Array(0)
   private came = new Int32Array(0)
   private seen = new Uint32Array(0)
-  private done = new Uint32Array(0)
+  private closed = new Uint32Array(0)
   private epoch = 0
 
   constructor(bounds: Bounds, obstacles: Obstacle[], inflate: number, cell = 0.5) {
+    super()
     this.cell = cell
     this.bounds = bounds
     this.cols = Math.ceil((bounds.maxX - bounds.minX) / cell)
@@ -76,58 +252,36 @@ export class NavGrid {
     return g
   }
 
-  toCell(p: Vec2): [number, number] {
-    return [
-      Math.floor((p.x - this.bounds.minX) / this.cell),
-      Math.floor((p.z - this.bounds.minZ) / this.cell),
-    ]
-  }
-
-  toWorld(c: number, r: number): Vec2 {
-    return { x: this.bounds.minX + (c + 0.5) * this.cell, z: this.bounds.minZ + (r + 0.5) * this.cell }
-  }
-
-  inside(c: number, r: number) {
-    return c >= 0 && r >= 0 && c < this.cols && r < this.rows
-  }
-
   walkable(c: number, r: number) {
     return this.inside(c, r) && this.blocked[r * this.cols + c] === 0
   }
 
-  walkableAt(p: Vec2) {
-    const [c, r] = this.toCell(p)
-    return this.walkable(c, r)
-  }
-
-  /** Nearest walkable cell centre to p, searching rings out to maxRadius metres. */
-  nearestWalkable(p: Vec2, maxRadius = 20): Vec2 | null {
-    const clamped = {
-      x: Math.min(this.bounds.maxX - 0.01, Math.max(this.bounds.minX, p.x)),
-      z: Math.min(this.bounds.maxZ - 0.01, Math.max(this.bounds.minZ, p.z)),
+  // search buffers are reused: a cell's entries only count if it was touched in this search (stamp === epoch),
+  // so a long walk doesn't pay for clearing three grid-sized arrays every time
+  protected scratch(): SearchScratch {
+    const N = this.cols * this.rows
+    if (this.gScore.length !== N) {
+      this.gScore = new Float32Array(N)
+      this.came = new Int32Array(N)
+      this.seen = new Uint32Array(N)
+      this.closed = new Uint32Array(N)
+      this.epoch = 0
     }
-    const [c0, r0] = this.toCell(clamped)
-    if (this.walkable(c0, r0)) return this.walkableAt(p) ? { x: p.x, z: p.z } : this.toWorld(c0, r0)
-    const maxRing = Math.ceil(maxRadius / this.cell)
-    for (let ring = 1; ring <= maxRing; ring++) {
-      let best: [number, number] | null = null
-      let bestD = Infinity
-      for (let dr = -ring; dr <= ring; dr++) {
-        for (let dc = -ring; dc <= ring; dc++) {
-          if (Math.max(Math.abs(dr), Math.abs(dc)) !== ring) continue
-          const c = c0 + dc
-          const r = r0 + dr
-          if (!this.walkable(c, r)) continue
-          const d = dc * dc + dr * dr
-          if (d < bestD) {
-            bestD = d
-            best = [c, r]
-          }
-        }
-      }
-      if (best) return this.toWorld(best[0], best[1])
+    const epoch = ++this.epoch
+    const { gScore, came, seen, closed } = this
+    return {
+      g: (i) => (seen[i] === epoch ? gScore[i] : Infinity),
+      set: (i, g, from) => {
+        gScore[i] = g
+        came[i] = from
+        seen[i] = epoch
+      },
+      from: (i) => came[i],
+      done: (i) => closed[i] === epoch,
+      finish: (i) => {
+        closed[i] = epoch
+      },
     }
-    return null
   }
 
   /**
@@ -166,107 +320,6 @@ export class NavGrid {
     }
     return true
   }
-
-  /** A* (8-connected, no corner cutting) then string-pulled. Returns waypoints excluding the start. */
-  findPath(start: Vec2, goal: Vec2): Vec2[] | null {
-    const s = this.walkableAt(start) ? start : this.nearestWalkable(start, 3)
-    const g = this.walkableAt(goal) ? goal : this.nearestWalkable(goal)
-    if (!s || !g) return null
-    if (this.lineClear(s, g)) return [g]
-    const [sc, sr] = this.toCell(s)
-    const [gc, gr] = this.toCell(g)
-    // search buffers are reused: a cell's entries only count if it was touched in this search (stamp === epoch),
-    // so a long walk doesn't pay for clearing three grid-sized arrays every time
-    const N = this.cols * this.rows
-    if (this.gScore.length !== N) {
-      this.gScore = new Float32Array(N)
-      this.came = new Int32Array(N)
-      this.seen = new Uint32Array(N)
-      this.done = new Uint32Array(N)
-      this.epoch = 0
-    }
-    const epoch = ++this.epoch
-    const { gScore, came, seen, done } = this
-    const G = (i: number) => (seen[i] === epoch ? gScore[i] : Infinity)
-    const heap = new MinHeap()
-    const si = sr * this.cols + sc
-    const gi = gr * this.cols + gc
-    gScore[si] = 0
-    came[si] = -1
-    seen[si] = epoch
-    heap.push(si, octile(sc, sr, gc, gr))
-    const D = [
-      [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
-      [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2],
-    ]
-    let found = false
-    while (heap.size) {
-      const cur = heap.pop()
-      if (cur === gi) {
-        found = true
-        break
-      }
-      if (done[cur] === epoch) continue
-      done[cur] = epoch
-      const cc = cur % this.cols
-      const cr = (cur - cc) / this.cols
-      for (const [dc, dr, cost] of D) {
-        const nc = cc + dc
-        const nr = cr + dr
-        if (!this.walkable(nc, nr)) continue
-        if (dc && dr && (!this.walkable(cc + dc, cr) || !this.walkable(cc, cr + dr))) continue
-        const ni = nr * this.cols + nc
-        if (done[ni] === epoch) continue
-        const t = gScore[cur] + cost
-        if (t < G(ni)) {
-          gScore[ni] = t
-          came[ni] = cur
-          seen[ni] = epoch
-          // heuristic weighted 5 % over 1: on a long open street plain A* expands a wide band of equally good cells
-          // (50 ms for a 1.2 km walk); this keeps it to a narrow one (about 10 ms), and the two straightening passes
-          // below remove the small zigzags it leaves
-          heap.push(ni, t + octile(nc, nr, gc, gr) * 1.05)
-        }
-      }
-    }
-    if (!found) return null
-    const cells: Vec2[] = []
-    for (let i = gi; i !== -1 && i !== si; i = came[i]) {
-      const c = i % this.cols
-      cells.push(this.toWorld(c, (i - c) / this.cols))
-    }
-    cells.reverse()
-    cells[cells.length - 1] = g
-    // string pulling: from each anchor, go as far along the cell path as the straight line stays clear. Galloping
-    // (doubling the stride while the line is clear, halving it when it isn't) keeps a 1 km walk to a few dozen
-    // sight-line checks instead of one per cell; every accepted segment is still checked clear.
-    const out: Vec2[] = []
-    let anchor = s
-    let i = 0
-    while (i < cells.length) {
-      let j = i
-      let step = 1
-      while (step >= 1) {
-        const k = Math.min(cells.length - 1, j + step)
-        if (k > j && this.lineClear(anchor, cells[k])) {
-          j = k
-          step *= 2
-        } else step = step === 1 ? 0 : step >> 1
-      }
-      out.push(cells[j])
-      anchor = cells[j]
-      i = j + 1
-    }
-    // second pass: drop any waypoint the previous one can already see past
-    const straight: Vec2[] = []
-    let from = s
-    for (let k = 0; k < out.length; k++) {
-      if (k + 1 < out.length && this.lineClear(from, out[k + 1])) continue
-      straight.push(out[k])
-      from = out[k]
-    }
-    return straight
-  }
 }
 
 function octile(c: number, r: number, gc: number, gr: number) {
@@ -275,7 +328,7 @@ function octile(c: number, r: number, gc: number, gr: number) {
   return dx + dy + (Math.SQRT2 - 2) * Math.min(dx, dy)
 }
 
-class MinHeap {
+export class MinHeap {
   private ids: number[] = []
   private keys: number[] = []
   get size() {

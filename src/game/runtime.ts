@@ -2,8 +2,11 @@
 
 import * as THREE from 'three'
 import { InputManager } from './input'
-import { BOUNDS, OBSTACLES, SPAWN } from './level'
-import { NavGrid, type Vec2 } from './nav'
+import navPages from './data/world/nav.json'
+import { BOUNDS, SPAWN } from './level'
+import { NavGrid, type GridNav, type Vec2 } from './nav'
+import { TiledNav } from './tiledNav'
+import type { NavPages } from './tiling'
 import { settings, ui } from './store'
 import { PATH_CEILING, PATH_Y, pathWorld } from './path'
 import { CEILING, OSGOODE, PLATFORM_LEN, ST_ANDREW, UNDER_Y, type Station } from './subway'
@@ -13,7 +16,7 @@ export const PLAYER_HALF_HEIGHT = 0.5 // capsule cylinder half height; total hei
 
 /** Walkable grids per level: the street, the two station platforms, and the PATH's two floors. */
 export const navs = {
-  street: new NavGrid(BOUNDS, OBSTACLES, PLAYER_RADIUS + 0.15, 0.5),
+  street: new TiledNav(navPages as NavPages, BOUNDS),
   osgoode: stationNav(OSGOODE),
   standrew: stationNav(ST_ANDREW),
   // the PATH's floors are built the first time they're needed
@@ -25,7 +28,7 @@ export const navs = {
   },
 }
 /** The grid for the level the player is on (a live binding: importers always see the current one). */
-export let nav = navs.street
+export let nav: GridNav = navs.street
 
 export type Level = keyof typeof navs
 /** Floor height of each level. */
