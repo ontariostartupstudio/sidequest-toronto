@@ -1,11 +1,12 @@
 // The street world's visuals. Rendered immediately; physics colliders mount separately once Rapier loads.
 // Buildings, signs, furniture, street props and the ground come a map tile at a time (world/tiles.ts); transit,
-// traffic and the skyline are map-wide.
+// traffic, the skyline and the far towers' stand-ins are map-wide.
 
 import { useMemo } from 'react'
 import { GroundChunk, groundChunk, Lawn } from './world/Ground'
 import { TileBuildings } from './world/Buildings'
 import { TileFurniture } from './world/Furniture'
+import { FarTowers } from './world/FarTowers'
 import { Skyline } from './world/Skyline'
 import { Street, TileStreetProps } from './world/Street'
 import { Transit } from './world/Transit'
@@ -58,6 +59,7 @@ export function WorldVisuals() {
         <Transit />
         <TrafficVisuals />
         <Skyline />
+        <FarTowers />
       </group>
       <Station />
       <Path />

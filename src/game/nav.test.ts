@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { MARKERS, SPAWN } from './level'
 import { convexPieces, pointInRing, signedArea } from './geom'
 import { NavGrid, pathLength } from './nav'
-import { BOUNDS, OBSTACLES } from './place'
+import { BOUNDS, OBSTACLES, OUTSIDE } from './place'
 import { navs, PLAYER_RADIUS } from './runtime'
 
 /** The street's grid as the game loads it (baked, stored per tile). */
 const nav = navs.street
 /** Exact outlines at the player's own radius: no straight segment of a path may bring the body into a wall. */
-const body = new NavGrid(BOUNDS, OBSTACLES, PLAYER_RADIUS, 0.5)
+const body = new NavGrid(BOUNDS, [...OBSTACLES, ...OUTSIDE], PLAYER_RADIUS, 0.5)
 const spawn = { x: SPAWN.x, z: SPAWN.z }
 
 describe('nav grid', () => {
@@ -59,14 +59,20 @@ describe('nav grid', () => {
     expect(pointInRing(p!.x, p!.z, b.poly)).toBe(false)
   })
 
-  it('a tap outside the block clamps to the nearest edge', () => {
+  it('a tap outside the playable area clamps to its nearest edge', () => {
+    // east of Bay, on Queen
     const q = nav.nearestWalkable({ x: BOUNDS.maxX + 200, z: 0 }, 30)
     expect(q).not.toBeNull()
-    expect(q!.x).toBeGreaterThan(BOUNDS.maxX - 2)
+    expect(q!.x).toBeGreaterThan(BOUNDS.maxX - 10)
+    // between the two rectangles (south of Queen West, west of University): onto University's west side
+    const h = nav.nearestWalkable({ x: 1300, z: 400 }, 30)
+    expect(h).not.toBeNull()
+    expect(h!.x).toBeGreaterThan(1399)
+    expect(Math.abs(h!.z - 400)).toBeLessThan(30)
   })
 
   it('agrees with a grid rasterised straight from the outlines, cell for cell', () => {
-    const exact = new NavGrid(BOUNDS, OBSTACLES, PLAYER_RADIUS + 0.15, 0.5)
+    const exact = new NavGrid(BOUNDS, [...OBSTACLES, ...OUTSIDE], PLAYER_RADIUS + 0.15, 0.5)
     let differ = 0
     let walk = 0
     for (let z = BOUNDS.minZ + 0.25; z < BOUNDS.maxZ; z += 0.5)

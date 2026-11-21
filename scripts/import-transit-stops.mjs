@@ -35,8 +35,7 @@ const local = (lon, lat) => {
   const n = (lat - LAT0) * KY
   return [+(e * Math.cos(-A) - n * Math.sin(-A)).toFixed(1), +(-(e * Math.sin(-A) + n * Math.cos(-A))).toFixed(1)]
 }
-const { core } = block
-const inCore = ([x, z]) => x > core.minX - 20 && x < core.maxX + 20 && z > core.minZ - 20 && z < core.maxZ + 20
+const inCore = ([x, z]) => block.regions.some((r) => x > r.minX - 20 && x < r.maxX + 20 && z > r.minZ - 20 && z < r.maxZ + 20)
 
 const csv = (l) => l.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map((x) => x.replace(/,$/, '').replace(/^"|"$/g, ''))
 const table = (f) => {

@@ -31,8 +31,9 @@ const local = (lon, lat) => {
   const s = Math.sin(-ANGLE)
   return [+(e * c - n * s).toFixed(2), +(-(e * s + n * c)).toFixed(2)]
 }
+// the playable area is the union of block.regions; block.core is their bounding box
 const CORE = block.core
-const inCore = ([x, z], pad = 0) => x >= CORE.minX - pad && x <= CORE.maxX + pad && z >= CORE.minZ - pad && z <= CORE.maxZ + pad
+const inCore = ([x, z], pad = 0) => block.regions.some((r) => x >= r.minX - pad && x <= r.maxX + pad && z >= r.minZ - pad && z <= r.maxZ + pad)
 
 async function cached(name, fetcher) {
   const f = join(cache, name)
@@ -98,13 +99,21 @@ const osm = await cached('osm-poi.json', () =>
 )
 
 const SKIP_SHOP = new Set(['cannabis', 'headshop', 'magic_mushrooms', 'e-cigarette', 'vape', 'tobacco', 'alcohol', 'wine', 'erotic'])
-const SKIP_NAME = /sex|cabaret/i
+// adult venues, and transit operators (no operator names in the game)
+const SKIP_NAME = /sex|cabaret|via rail|\bttc\b|presto|go transit|up express|metrolinx/i
 const AMENITY_SIGNS = new Set(['restaurant', 'cafe', 'fast_food', 'bar', 'pub', 'ice_cream', 'bank', 'pharmacy', 'food_court', 'events_venue', 'theatre', 'post_office', 'clinic', 'social_facility', 'community_centre', 'library'])
 // chains OSM doesn't tag with a brand
 const UNTAGGED_CHAINS = new Set([
   'CB2', 'Moscot', 'Paris Saint Germain', 'Knix', 'Club Med', 'Timbuk2', 'Icebreaker', 'Ollie Quinn', 'Reigning Champ',
   'Umbra', 'Clearly', 'Planta Queen', 'Big Way Hot Pot', 'Cotti Coffee', 'Atomy', 'QB House', 'Penguin Pickup',
   'Kinton Ramen', 'Getoutside Shoes',
+  // downtown
+  'MAC', 'Pret A Manger', 'Nine West', 'Danier', 'Laser Clinics Canada', 'Pinkberry', 'Rocky Mountain Soap Co.', 'Myodetox',
+  'Myo Brookfield Place', "The Market by Longo's", 'The Great Canadian Bagel', "Druxy's Famous Deli", "Michel's Baguette",
+  'Michel’s Bakery Café', 'Print Three', 'Freshwest', 'FreshWest Grill', 'Chop Steakhouse Bar', 'LOCAL Public Eatery Adelaide',
+  "Hy's Steakhouse", 'Paramount', 'Z-Teca', 'Nutrition House', 'True North Mortgage', 'Momofuku', 'La Durée', 'Cafe Landwer',
+  'Columbus Cafe & Co', 'Danish Pastry House', 'Chotto Matte', 'Calii Love', "Pumpernickel's", 'Kupfert & Kim',
+  'Pizzeria Libretto', 'Mercatto Restaurant', 'Greenhouse', 'Fast Fresh Foods', 'Sultan’s Mediterranean Grill', 'Mr. Souvlaki',
 ])
 // names that aren't a sign (placeholder text in the source data)
 const NOT_A_NAME = new Set(['te koop'])
@@ -118,6 +127,9 @@ function generic(t) {
   if (t.amenity === 'cafe') return 'Coffee'
   if (t.amenity === 'bank') return 'Bank'
   if (t.amenity === 'pharmacy') return 'Pharmacy'
+  if (t.amenity === 'restaurant') return c.includes('steak') ? 'Steakhouse' : c.includes('burger') ? 'Burgers' : 'Restaurant'
+  if (t.amenity === 'bar' || t.amenity === 'pub') return 'Bar'
+  if (t.amenity === 'ice_cream') return 'Frozen Yogurt'
   const byShop = {
     supermarket: 'Grocery',
     department_store: 'Department Store',
@@ -127,6 +139,13 @@ function generic(t) {
     nutrition_supplements: 'Vitamins',
     furniture: 'Furniture',
     convenience: 'Convenience',
+    bakery: 'Bakery',
+    deli: 'Deli',
+    cosmetics: 'Cosmetics',
+    beauty: 'Beauty',
+    shoes: 'Shoes',
+    copyshop: 'Print Shop',
+    nutrition: 'Vitamins',
   }
   return byShop[t.shop] ?? null
 }

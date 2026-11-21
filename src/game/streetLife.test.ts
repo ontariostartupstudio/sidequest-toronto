@@ -28,23 +28,36 @@ describe('street life placement', () => {
         }
   })
 
+  // (the checks below compare boxes first and collect failures: one expect per pair is too slow at downtown's size)
+  const near = (box: ReturnType<typeof bbox>, x: number, z: number, d: number) =>
+    x > box.minX - d && x < box.maxX + d && z > box.minZ - d && z < box.maxZ + d
+
   it('keeps furniture out of buildings and off the carriageway', () => {
     expect(FURNITURE.length).toBeGreaterThan(50)
+    const boxes = BUILDINGS.map((b) => bbox(b.poly))
+    const bad: string[] = []
     for (const f of FURNITURE) {
-      for (const b of BUILDINGS) expect(pointInRing(f.x!, f.z!, b.poly), `${f.id} inside ${b.id}`).toBe(false)
-      const near = nearestRoad(f.x!, f.z!, STREETS)
-      expect(near.d, `${f.id} on the road`).toBeGreaterThan(near.road.w / 2)
+      BUILDINGS.forEach((b, i) => {
+        if (near(boxes[i], f.x!, f.z!, 0) && pointInRing(f.x!, f.z!, b.poly)) bad.push(`${f.id} inside ${b.id}`)
+      })
+      const r = nearestRoad(f.x!, f.z!, STREETS)
+      if (r.d <= r.road.w / 2) bad.push(`${f.id} on the road`)
     }
+    expect(bad).toEqual([])
   })
 
   it('never puts a lamp or tree inside a piece of furniture', () => {
+    const boxes = FURNITURE.map((f) => bbox(f.poly))
+    const bad: string[] = []
     for (const p of PROPS.filter((q) => q.prop === 'lamp' || q.prop === 'tree')) {
       const [x, z] = p.poly.reduce(([sx, sz], [px, pz]) => [sx + px / p.poly.length, sz + pz / p.poly.length], [0, 0])
-      for (const f of FURNITURE) {
-        expect(pointInRing(x, z, f.poly), `${p.id} inside ${f.id}`).toBe(false)
-        expect(distToRingEdges(x, z, f.poly), `${p.id} against ${f.id}`).toBeGreaterThan(0.5)
-      }
+      FURNITURE.forEach((f, i) => {
+        if (!near(boxes[i], x, z, 0.6)) return
+        if (pointInRing(x, z, f.poly)) bad.push(`${p.id} inside ${f.id}`)
+        else if (distToRingEdges(x, z, f.poly) <= 0.5) bad.push(`${p.id} against ${f.id}`)
+      })
     }
+    expect(bad).toEqual([])
   })
 })
 

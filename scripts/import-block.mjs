@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Builds src/game/data/queen-west.json: the playable stretch of Queen St W (Bathurst → University, where Osgoode
-// station is) from open data.
+// Builds src/game/data/queen-west.json: the playable streets from open data. Two rectangles: Queen St W from
+// Bathurst to University (where Osgoode station is), and downtown from University to Bay, Queen down to Front
+// (the streets above the PATH).
 //
 //   Building footprints + heights: City of Toronto "3D Massing" (Open Government Licence – Toronto)
 //     https://open.toronto.ca/dataset/3d-massing/  → 3DMassingShapefile_2025_WGS84.zip (unzip anywhere)
@@ -22,12 +23,32 @@ if (!shpPath) {
 }
 
 // --- regions in the local frame ---
-const CORE = { minX: -40, maxX: 1500, minZ: -78, maxZ: 66 } // playable: physics, nav, fading
-const CONTEXT = { minX: -230, maxX: 1700, minZ: -240, maxZ: 230 } // drawn around the block, no physics
-const CENTRE = [(CORE.minX + CORE.maxX) / 2, 0] // skyline distances are measured from here
+// playable (physics, nav, fading): the union of these
+const REGIONS = [
+  { minX: -40, maxX: 1500, minZ: -78, maxZ: 66 }, // Queen St W, Bathurst → University
+  { minX: 1400, maxX: 1960, minZ: -78, maxZ: 745 }, // downtown, University → Bay, Queen → Front
+]
+// drawn around the playable streets, no physics
+const CONTEXTS = [
+  { minX: -230, maxX: 1700, minZ: -240, maxZ: 230 },
+  { minX: 1220, maxX: 2150, minZ: -240, maxZ: 900 },
+]
+const bboxOf = (rs) => ({
+  minX: Math.min(...rs.map((r) => r.minX)),
+  maxX: Math.max(...rs.map((r) => r.maxX)),
+  minZ: Math.min(...rs.map((r) => r.minZ)),
+  maxZ: Math.max(...rs.map((r) => r.maxZ)),
+})
+// downtown's blocks are offices and shops: no Victorian houses there (the game draws low side-street buildings
+// elsewhere as bay-and-gable housing)
+const DOWNTOWN = { minX: 1220, maxX: 2150, minZ: 70, maxZ: 900 }
+const CORE = bboxOf(REGIONS)
+const CONTEXT = bboxOf(CONTEXTS)
+// the middle of everything drawn: skyline distances are measured from here (and the far skyline is laid out around it)
+const CENTRE = [(CONTEXT.minX + CONTEXT.maxX) / 2, (CONTEXT.minZ + CONTEXT.maxZ) / 2]
 const SKYLINE_R = 3200 // tall buildings this far out become the skyline
 const SKYLINE_MIN_H = 35
-const OSM_BBOX = [43.6405, -79.4135, 43.6565, -79.38] // s, w, n, e
+const OSM_BBOX = [43.6405, -79.4135, 43.6565, -79.374] // s, w, n, e
 
 // --- OpenStreetMap ---
 async function overpass(query) {
@@ -98,6 +119,7 @@ const local = (lon, lat) => {
   return [+u.toFixed(2), +(-v).toFixed(2)] // x east-along-Queen, z = -north
 }
 const inRegion = (r, x, z, pad = 0) => x >= r.minX - pad && x <= r.maxX + pad && z >= r.minZ - pad && z <= r.maxZ + pad
+const inAny = (rs, x, z, pad = 0) => rs.some((r) => inRegion(r, x, z, pad))
 
 // --- City 3D Massing (Web Mercator metres) ---
 const R = 6378137
@@ -146,14 +168,17 @@ for (;;) {
   const d = Math.hypot(cx - CENTRE[0], cz - CENTRE[1])
   const h = +(p.AVG_HEIGHT || 0).toFixed(1)
   if (h < 2) continue
-  const inCore = inRegion(CORE, cx, cz)
-  const inCtx = !inCore && inRegion(CONTEXT, cx, cz)
-  if (!inCore && !inCtx && !(d < SKYLINE_R && h >= SKYLINE_MIN_H)) continue
+  const near = inAny(CONTEXTS, cx, cz, 150)
+  if (!near && !(d < SKYLINE_R && h >= SKYLINE_MIN_H)) continue
   const g = value.geometry
   const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates
   for (const poly of polys) {
     const ring = clean(poly[0].map(([x, y]) => local(...toLonLat(x, y))))
     if (ring.length < 3 || Math.abs(area(ring)) < 4) continue
+    // playable if any of it is in the playable area (so a big block straddling the edge is solid where it's reachable)
+    const inCore = ring.some(([x, z]) => inAny(REGIONS, x, z))
+    const inCtx = !inCore && inAny(CONTEXTS, cx, cz)
+    if (!inCore && !inCtx && !(d < SKYLINE_R && h >= SKYLINE_MIN_H)) continue
     if (inCore) buildings.push({ h, poly: ring })
     else if (inCtx) context.push({ h, poly: ring })
     else {
@@ -177,7 +202,7 @@ for (const w of ways) {
   const kind = w.tags.highway
   if (!WIDTH[kind] || w.tags.service === 'parking_aisle' || w.tags.area === 'yes') continue
   const line = w.geometry.map((q) => local(q.lon, q.lat))
-  if (!line.some(([x, z]) => inRegion(CONTEXT, x, z, 20))) continue
+  if (!line.some(([x, z]) => inAny(CONTEXTS, x, z, 20))) continue
   // wide avenues (University, Spadina) are wider than their class: use the lane count when OSM has it
   const lanes = +(w.tags.lanes ?? 0)
   const wid = lanes ? Math.max(WIDTH[kind], lanes * 3.2 + 1) : WIDTH[kind]
@@ -189,13 +214,13 @@ const tracks = []
 for (const w of ways) {
   if (w.tags.railway !== 'tram') continue
   const line = w.geometry.map((q) => local(q.lon, q.lat))
-  if (line.some(([x, z]) => inRegion(CONTEXT, x, z, 20))) tracks.push(line)
+  if (line.some(([x, z]) => inAny(CONTEXTS, x, z, 20))) tracks.push(line)
 }
 const parks = []
 for (const w of ways) {
   if (w.tags.leisure !== 'park' || w.nodes[0] !== w.nodes[w.nodes.length - 1]) continue
   const ring = clean(w.geometry.map((q) => local(q.lon, q.lat)))
-  if (ring.length >= 3 && ring.some(([x, z]) => inRegion(CONTEXT, x, z))) parks.push({ name: w.tags.name ?? null, poly: ring })
+  if (ring.length >= 3 && ring.some(([x, z]) => inAny(CONTEXTS, x, z))) parks.push({ name: w.tags.name ?? null, poly: ring })
 }
 
 // the CN Tower, as a landmark only (its true position in the local frame)
@@ -209,6 +234,8 @@ const out = {
     angleDeg: +((ANGLE * 180) / Math.PI).toFixed(2),
   },
   core: CORE,
+  regions: REGIONS,
+  downtown: DOWNTOWN,
   context: CONTEXT,
   centre: CENTRE,
   buildings,

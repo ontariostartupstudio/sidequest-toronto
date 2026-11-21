@@ -5,7 +5,8 @@ import { ConvexHullCollider, CuboidCollider, Physics, RigidBody, useAfterPhysics
 import { camQuery as query } from './camQuery'
 import { CAM_QUERY_GROUPS, G_BUILDING, G_GROUND, G_PROP, groups } from './constants'
 
-import { BOUNDS } from './level'
+import { BOUNDS, REGIONS } from './level'
+import { outline } from './regions'
 import type { TileData } from './tiling'
 import { tileData, tileState, useSolidTiles } from './world/tiles'
 import { Player } from './Player'
@@ -121,6 +122,20 @@ function TileColliders() {
   )
 }
 
+/**
+ * A metre-thick wall along each edge of the playable area's outline, on its outer side. Walls end flush with their
+ * edge: at an outer corner the two walls meet end to end, and at an inner corner nothing pokes into the street.
+ */
+const WALLS = outline(REGIONS).map(([x0, z0, x1, z1, out]) => {
+  const mx = (x0 + x1) / 2
+  const mz = (z0 + z1) / 2
+  const alongX = z0 === z1
+  return {
+    half: (alongX ? [Math.abs(x1 - x0) / 2, 10, 0.5] : [0.5, 10, Math.abs(z1 - z0) / 2]) as [number, number, number],
+    at: (alongX ? [mx, 10, mz + out * 0.5] : [mx + out * 0.5, 10, mz]) as [number, number, number],
+  }
+})
+
 function WorldColliders() {
   const { minX, maxX, minZ, maxZ } = BOUNDS
   const cx = (minX + maxX) / 2
@@ -130,11 +145,10 @@ function WorldColliders() {
   return (
     <RigidBody type="fixed" colliders={false}>
       <CuboidCollider args={[hw + 20, 0.5, hd + 20]} position={[cx, -0.5, cz]} collisionGroups={groups([G_GROUND])} />
-      {/* invisible walls at the edge of the block */}
-      <CuboidCollider args={[0.5, 10, hd]} position={[minX - 0.5, 10, cz]} collisionGroups={groups([G_PROP])} />
-      <CuboidCollider args={[0.5, 10, hd]} position={[maxX + 0.5, 10, cz]} collisionGroups={groups([G_PROP])} />
-      <CuboidCollider args={[hw, 10, 0.5]} position={[cx, 10, minZ - 0.5]} collisionGroups={groups([G_PROP])} />
-      <CuboidCollider args={[hw, 10, 0.5]} position={[cx, 10, maxZ + 0.5]} collisionGroups={groups([G_PROP])} />
+      {/* invisible walls just outside the edge of the playable area */}
+      {WALLS.map((w, i) => (
+        <CuboidCollider key={i} args={w.half} position={w.at} collisionGroups={groups([G_PROP])} />
+      ))}
     </RigidBody>
   )
 }

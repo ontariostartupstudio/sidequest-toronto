@@ -9,8 +9,9 @@ import { TOD } from '../timeOfDay'
 
 // ---------- skyline + CN Tower: true angular size from the block, pulled in so they sit inside the camera range ----------
 const SKY_C: Pt = CENTRE
-/** the shell the far towers are pulled into: beyond both ends of the playable stretch and its surroundings */
-const SHELL_IN = HALF_LENGTH + 380
+/** the shell the far towers are pulled into: just beyond every block that's drawn for real (world/FarTowers.tsx
+ * stands in for the tall ones of those while they're out of range) */
+const SHELL_IN = HALF_LENGTH + 100
 const SHELL_OUT = SHELL_IN + 130
 const SKY_MAX_D = 3300
 
@@ -44,6 +45,19 @@ function skylineTexture() {
   t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.colorSpace = THREE.SRGBColorSpace
   return t
+}
+
+/** The far towers' look: haze-coloured, a scatter of lit windows, not fogged (the haze colour does that). */
+export function skylineMaterial(lit: number) {
+  return new THREE.MeshStandardMaterial({
+    color: TOD.haze,
+    emissive: 0xffffff,
+    emissiveMap: skylineTexture(),
+    emissiveIntensity: lit,
+    roughness: 0.85,
+    flatShading: true,
+    fog: false,
+  })
 }
 
 export function Skyline() {
@@ -97,15 +111,7 @@ export function Skyline() {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     g.computeBoundingSphere()
-    const m = new THREE.MeshStandardMaterial({
-      color: TOD.haze,
-      emissive: 0xffffff,
-      emissiveMap: skylineTexture(),
-      emissiveIntensity: TOD.skyline,
-      roughness: 0.85,
-      flatShading: true,
-      fog: false,
-    })
+    const m = skylineMaterial(TOD.skyline)
     // CN Tower, in the same pulled-in frame
     const [tx, tz] = DATA.landmarks.cnTower
     const t = pullIn(tx, tz)

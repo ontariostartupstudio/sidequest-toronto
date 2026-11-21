@@ -2,7 +2,8 @@
 // taxi that drives to you and takes you somewhere. This module decides what the player can do right now (the HUD's
 // action buttons) and carries out the choice; Player.tsx moves the player while riding.
 
-import { BOUNDS, DATA, MARKERS } from './level'
+import { DATA, MARKERS, REGIONS } from './level'
+import { inRegions } from './regions'
 import { floorOfLevel, LANDMARKS, pathWorld, placeName } from './path'
 import { cam, nav, player, setLevel, type Level } from './runtime'
 import { arrivalAt, nextDepartures, OSGOODE, ST_ANDREW, SUBWAY, TRAIN_LEN, trainAt, type Dir, type Station } from './subway'
@@ -358,7 +359,7 @@ export function doAction(id: string, arg?: string) {
   refresh(true)
 }
 
-const offMap = (v: Vehicle) => v.x < BOUNDS.minX + 4 || v.x > BOUNDS.maxX - 4 || v.z < BOUNDS.minZ + 4 || v.z > BOUNDS.maxZ - 4
+const offMap = (v: Vehicle) => !inRegions(REGIONS, v.x, v.z, -4)
 
 let last = ''
 /** Called every frame by the ride system: rides that end on their own, and the HUD's state. */

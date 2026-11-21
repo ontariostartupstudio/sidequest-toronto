@@ -9,7 +9,7 @@ import { houseFor, onSideStreet, type House } from './houses'
 import type { Footprint, Road } from './level'
 import { NAV_CELL, NAV_INFLATE, PAGE, TILE, tileKey, type Awning, type Hull, type Mural, type NavPages, type TileBuilding, type TileData, type WorldIndex } from './tiling'
 import { NavGrid } from './nav'
-import { BOUNDS, BUILDINGS, DATA, FURNITURE, HOUSES, OBSTACLES, PROPS, ROADS, SIGNS } from './place'
+import { BOUNDS, BUILDINGS, DATA, FURNITURE, HOUSES, isDowntown, OBSTACLES, OUTSIDE, PROPS, ROADS, SIGNS } from './place'
 import { nearestRoad, readable, STREET_LIFE } from './streetLife'
 
 const r2 = (v: number) => Math.round(v * 100) / 100
@@ -146,8 +146,10 @@ const roundProp = (p: Footprint): Footprint => ({
  * never shaves a corner). Pages are run-length encoded: [value, run, value, run, ...] over the page's cells.
  */
 function navPages(): NavPages {
-  const walk = new NavGrid(BOUNDS, OBSTACLES, NAV_INFLATE, NAV_CELL)
-  const clear = new NavGrid(BOUNDS, OBSTACLES, NAV_INFLATE + (NAV_CELL * Math.SQRT2) / 2, NAV_CELL)
+  // the parts of the bounding box outside the playable area are obstacles too
+  const all = [...OBSTACLES, ...OUTSIDE]
+  const walk = new NavGrid(BOUNDS, all, NAV_INFLATE, NAV_CELL)
+  const clear = new NavGrid(BOUNDS, all, NAV_INFLATE + (NAV_CELL * Math.SQRT2) / 2, NAV_CELL)
   const pages: Record<string, number[]> = {}
   const i0 = Math.floor(BOUNDS.minX / TILE)
   const i1 = Math.floor((BOUNDS.maxX - 1e-6) / TILE)
@@ -180,6 +182,9 @@ function navPages(): NavPages {
   return { cell: NAV_CELL, pages }
 }
 
+/** Blocks this tall (metres) also get a far stand-in: from Queen West, downtown's towers are well past the tiles drawn. */
+const FAR_MIN_H = 35
+
 export function bakeWorld() {
   const tiles = new Map<string, TileData>()
   const tile = (k: string) => {
@@ -192,7 +197,7 @@ export function bakeWorld() {
     const t = tile(keyAt(cx, cz))
     const tb: TileBuilding = { bid, key, poly: ring2(b.poly), h: r2(b.h) }
     if (house) tb.house = roundHouse(house)
-    else if (onSideStreet(b.poly, b.h, ROADS)) tb.side = true
+    else if (!isDowntown(b.poly) && onSideStreet(b.poly, b.h, ROADS)) tb.side = true
     t.buildings.push(tb)
     return t
   }
@@ -202,7 +207,7 @@ export function bakeWorld() {
     for (const m of muralWalls(b)) t.murals.push({ ...m, bid: i })
     t.awnings.push(...awnings(b))
   })
-  DATA.contextBuildings.forEach((b, i) => add(b, `c${i}`, -1, houseFor(b.poly, b.h, ROADS, 1000 + i)))
+  DATA.contextBuildings.forEach((b, i) => add(b, `c${i}`, -1, isDowntown(b.poly) ? null : houseFor(b.poly, b.h, ROADS, 1000 + i)))
   for (const p of PROPS) {
     const [x, z] = p.x != null ? [p.x, p.z!] : centroid(p.poly)
     tile(keyAt(x, z)).props.push(roundProp(p))
@@ -220,15 +225,30 @@ export function bakeWorld() {
   for (const t of DATA.tracks) ground(bbox(t), 1)
   for (const p of DATA.parks) ground(bbox(p.poly), 0)
   const tileList = [...tiles.keys()].sort()
-  // how far anything reaches outside its own tile (things belong to the tile of their centre): the streamer draws
-  // and collides with tiles this much further out, so nothing inside the fog is ever left out
-  let overhang = 0
-  for (const k of tileList) {
+  // how far each tile's things reach outside its square (things belong to the tile of their centre): the streamer
+  // draws and collides with a tile this much further out, so nothing inside the fog is ever left out. Per tile, so
+  // one long footprint (Union Station's train shed) doesn't widen every other tile's reach.
+  const reach = tileList.map((k) => {
     const [i, j] = k.split('_').map(Number)
     const t = tiles.get(k)!
     const out = ([x, z]: Pt) => Math.hypot(Math.max(i * TILE - x, 0, x - (i + 1) * TILE), Math.max(j * TILE - z, 0, z - (j + 1) * TILE))
+    let m = 0
     for (const ring of [...t.buildings.map((b) => b.poly), ...t.hulls.map((h) => h.ring), ...t.props.map((p) => p.poly)])
-      for (const p of ring) overhang = Math.max(overhang, out(p))
+      for (const p of ring) m = Math.max(m, out(p))
+    return Math.ceil(m)
+  })
+  // tall blocks as plain boxes, by tile: world/FarTowers.tsx draws them while their tile is out of range
+  const far: Record<string, number[][]> = {}
+  for (const k of tileList) {
+    const boxes = tiles
+      .get(k)!
+      .buildings.filter((b) => b.h >= FAR_MIN_H)
+      .map((b) => {
+        const { minX, maxX, minZ, maxZ } = bbox(b.poly)
+        const r1 = (v: number) => Math.round(v * 10) / 10
+        return [r1((minX + maxX) / 2), r1((minZ + maxZ) / 2), r1(maxX - minX), r1(maxZ - minZ), r1(b.h)]
+      })
+    if (boxes.length) far[k] = boxes
   }
   // the tile files live in a folder named after their content, so a game page loaded before a deploy never mixes
   // its own index with a newer bake's tiles
@@ -236,9 +256,9 @@ export function bakeWorld() {
   for (const k of tileList) hash.update(k).update(JSON.stringify(tiles.get(k)))
   const index: WorldIndex = {
     version: hash.digest('hex').slice(0, 10),
-    overhang: Math.ceil(overhang),
     source: DATA.source,
     core: DATA.core,
+    regions: DATA.regions,
     context: DATA.context,
     centre: DATA.centre,
     roads: DATA.roads.map((r: Road) => ({ ...r, line: r.line.map(([x, z]) => [r2(x), r2(z)] as Pt) })),
@@ -250,6 +270,8 @@ export function bakeWorld() {
     docks: FURNITURE.filter((f) => f.prop === 'bikeshare').map(roundProp),
     signals: STREET_LIFE.furniture.filter((f) => f.k === 'signal').map((f) => [r2(f.x), r2(f.z)] as Pt),
     tiles: tileList,
+    reach,
+    far,
   }
   return { index, nav: navPages(), tiles }
 }

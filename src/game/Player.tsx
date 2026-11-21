@@ -14,6 +14,14 @@ import { markHintSeen, settings, ui } from './store'
 import { G_PLAYER, groups, RUN, WALK } from './constants'
 import { buildingAt, buildingFade, tapTargets } from './World'
 import { BIKE_SPEED, lockedBike, refresh as refreshRides } from './rides'
+import { traffic } from './world/Traffic'
+
+/** A walk blocked by traffic waits this long (seconds, in all) before it gives up. */
+const MAX_WAIT = 30
+/** A moving vehicle (not one the player rides) touching the space around the player. */
+function vehicleInTheWay(x: number, z: number) {
+  return traffic.vehicles.some((v) => v.active && !v.ridden && Math.hypot(v.x - x, v.z - z) < v.len / 2 + 2)
+}
 
 const ACCEL = 38 // m/s² — reaches full run in ~0.16 s, so the first frame after input already moves
 const DECEL = 30
@@ -62,7 +70,7 @@ export function Player() {
   const { world } = useRapier()
   const { camera, size } = useThree()
   const vy = useRef(0)
-  const stuck = useRef({ t: 0, repaths: 0 })
+  const stuck = useRef({ t: 0, repaths: 0, waited: 0 })
   const phase = useRef(0)
   const rideClock = useRef(0)
 
@@ -270,9 +278,13 @@ export function Player() {
       input.motionInputAt = null
     }
 
-    // stuck on the path: re-plan once, then give up gracefully
+    // stuck on the path: a vehicle in the way (queued at a light across a side street) is waited out, like a
+    // pedestrian would; anything else is re-planned once, then the walk gives up gracefully
     if (player.walk && desired.length() > 1 && actualSpeed < desired.length() * 0.25) {
-      stuck.current.t += dt
+      if (stuck.current.waited < MAX_WAIT && vehicleInTheWay(player.pos.x, player.pos.z)) {
+        stuck.current.waited += dt
+        stuck.current.t = 0
+      } else stuck.current.t += dt
       if (stuck.current.t > 0.5) {
         stuck.current.t = 0
         const w = player.walk
@@ -285,7 +297,10 @@ export function Player() {
       }
     } else {
       stuck.current.t = 0
-      if (!player.walk) stuck.current.repaths = 0
+      if (!player.walk) {
+        stuck.current.repaths = 0
+        stuck.current.waited = 0
+      }
     }
 
     // travel direction for the camera

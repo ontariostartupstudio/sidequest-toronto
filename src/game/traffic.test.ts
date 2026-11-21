@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOUNDS, DATA, ROADS, SPAWN } from './level'
+import { DATA, REGIONS, ROADS, SPAWN } from './level'
 import { STREET_LIFE } from './streetLife'
 import { Traffic } from './traffic'
 
@@ -8,7 +8,7 @@ const make = () =>
     roads: ROADS,
     tracks: DATA.tracks,
     signals: STREET_LIFE.furniture.filter((f) => f.k === 'signal').map((f) => [f.x, f.z]),
-    region: { minX: BOUNDS.minX - 300, maxX: BOUNDS.maxX + 300, minZ: BOUNDS.minZ - 150, maxZ: BOUNDS.maxZ + 150 },
+    regions: REGIONS.map((r) => ({ minX: r.minX - 300, maxX: r.maxX + 300, minZ: r.minZ - 150, maxZ: r.maxZ + 150 })),
     counts: { car: 30, taxi: 8, bus: 3, bike: 8, streetcar: 6 },
   })
 
