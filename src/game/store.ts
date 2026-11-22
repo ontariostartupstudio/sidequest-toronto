@@ -119,6 +119,10 @@ export type GameUI = {
   visited: string[]
   settingsOpen: boolean
   mapView: boolean
+  /** in the map view underground: the PATH level a tap walks to (null: the one the player is on) */
+  mapLevel: 'path' | 'pathLower' | null
+  /** the PATH's "Where to?" list is open */
+  whereTo: boolean
   hint: 'walk' | null
 }
 
@@ -135,5 +139,7 @@ export const ui = createStore<GameUI>({
   visited: [],
   settingsOpen: false,
   mapView: false,
+  mapLevel: null,
+  whereTo: false,
   hint: null,
 })

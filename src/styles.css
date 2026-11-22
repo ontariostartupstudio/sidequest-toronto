@@ -612,3 +612,52 @@ body.lefty .actions {
   color: #d8dce0;
   max-width: 34em;
 }
+
+/* the PATH's "Where to?" list: grouped, a distance on the right of each row */
+.dest-group h3 {
+  margin: 12px 0 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dest-name {
+  flex: 1;
+  text-align: left;
+}
+.dest-dist {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.sheet-note {
+  color: var(--muted);
+}
+/* map view underground: which level a tap walks to */
+.level-chips {
+  position: absolute;
+  left: var(--safe-l);
+  bottom: var(--safe-b);
+  display: flex;
+  gap: 8px;
+}
+.level-chip {
+  height: 48px;
+  padding: 0 12px;
+  border-radius: 24px;
+  font-size: 0.9rem;
+  border: 1px solid rgba(22, 32, 47, 0.14);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: 600;
+  box-shadow: 0 2px 10px rgba(22, 32, 47, 0.18);
+}
+.level-chip[aria-pressed='true'] {
+  background: #16324f;
+  border-color: #16324f;
+  color: #ffffff;
+}
+.level-chip:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}

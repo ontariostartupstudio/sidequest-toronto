@@ -4,8 +4,9 @@
 
 import { DATA, MARKERS, REGIONS } from './level'
 import { inRegions } from './regions'
-import { floorOfLevel, LANDMARKS, pathWorld, placeName } from './path'
-import { cam, nav, player, setLevel, type Level } from './runtime'
+import { floorOfLevel, LANDMARKS, pathWorld, placeName, type Link } from './path'
+import { cam, nav, player, requests, setLevel, type Level } from './runtime'
+import { distancesFrom, isPathLevel, planRoute } from './route'
 import { arrivalAt, nextDepartures, OSGOODE, ST_ANDREW, SUBWAY, TRAIN_LEN, trainAt, type Dir, type Station } from './subway'
 import { ENTRANCES, subwayClock } from './world/Station'
 import { ui, type RideAction } from './store'
@@ -136,6 +137,14 @@ const nextBuilt = (st: Station, dir: Dir) => (st === OSGOODE && dir === 'sb' ? S
 /** A few steps onto the platform from the stairs at `u`, between two of the centre-line columns (every 10 m). */
 const clearOfColumns = (u: number) => Math.sign(u) * (Math.floor(Math.abs(u) / 10 - 0.5) * 10 + 5)
 
+/** Take stairs in the PATH: to the other floor, or down to St Andrew's platform (a few steps onto it). */
+export function takeLink(l: Link) {
+  if (l.to.level === 'standrew') {
+    const [x, z] = ST_ANDREW.at(clearOfColumns(ST_ANDREW.toStation(l.to.x, l.to.z).u), 0)
+    setLevel('standrew', x, z)
+  } else setLevel(l.to.level, l.to.x, l.to.z)
+}
+
 /** Riding Line 1 (the HUD shows the ride; the player waits on the platform meanwhile). */
 const subwayRide = { dir: null as Dir | null, from: OSGOODE, to: null as Station | null, arriveAt: 0 }
 
@@ -157,12 +166,64 @@ function stationActions(st: Station): RideAction[] {
   return out
 }
 
-/** In the PATH: an exit up to the street, stairs to the other floor or down to the platform. */
+/** In the PATH: an exit up to the street, stairs to the other floor or down to the platform, and "Where to?". */
 function pathActions(level: Level): RideAction[] {
   const f = floorOfLevel(level)
   if (!f) return []
   const up = DOORS.flatMap((d, i) => (d.level === level && near(d.px, d.pz, LINK_REACH) ? [{ id: `path-up-${i}`, label: `Up to ${d.name}` }] : []))
-  return [...up.slice(0, 1), ...f.links.flatMap((l, i) => (near(l.x, l.z, LINK_REACH) ? [{ id: `link-${i}`, label: l.label }] : []))]
+  return [
+    ...up.slice(0, 1),
+    ...f.links.flatMap((l, i) => (near(l.x, l.z, LINK_REACH) ? [{ id: `link-${i}`, label: l.label }] : [])),
+    { id: 'where-to', label: 'Where to?', secondary: true },
+  ]
+}
+
+/** A place the PATH's "Where to?" list offers: where to walk (on which level), and stairs to take on arrival. */
+export type PathPlace = { id: string; group: 'Stations' | 'Exits'; label: string; level: Level; x: number; z: number; link?: Link; dist: number }
+
+/**
+ * The PATH's destinations from where the player stands, with walking distances (across the stairs): Union and St
+ * Andrew's platform, then each exit's nearest door, nearest first in each group. Unreachable ones are left out.
+ */
+export function pathPlaces(): PathPlace[] {
+  if (!isPathLevel(player.level)) return []
+  const dist = distancesFrom(player.level, { x: player.pos.x, z: player.pos.z })
+  const out: PathPlace[] = []
+  const add = (p: Omit<PathPlace, 'dist'>) => {
+    const d = dist(p.level, p)
+    if (d < Infinity) out.push({ ...p, dist: d })
+  }
+  // Union: the walkway nearest its Line 1 platform, on whichever level is nearer on foot
+  const union = LANDMARKS.find((l) => l.name === 'Union')!
+  const unionSpots = (['path', 'pathLower'] as const).flatMap((level) => {
+    const q = floorOfLevel(level)!.nav.nearestWalkable(union, 30)
+    return q ? [{ level, ...q, d: dist(level, q) }] : []
+  })
+  const u = unionSpots.sort((a, b) => a.d - b.d)[0]
+  if (u) add({ id: 'union', group: 'Stations', label: 'Union', level: u.level, x: u.x, z: u.z })
+  // St Andrew: the stairs down to its platform (taken on arrival)
+  const down = floorOfLevel('path')!.links.filter((l) => l.to.level === 'standrew').sort((a, b) => dist('path', a) - dist('path', b))[0]
+  if (down) add({ id: 'standrew', group: 'Stations', label: 'St Andrew · Line 1', level: 'path', x: down.x, z: down.z, link: down })
+  // each exit once, its nearest door
+  const exits = new Map<string, PathPlace>()
+  DOORS.forEach((d, i) => {
+    const dd = dist(d.level, { x: d.px, z: d.pz })
+    const had = exits.get(d.name)
+    if (dd < Infinity && (!had || dd < had.dist)) exits.set(d.name, { id: `exit-${i}`, group: 'Exits', label: `Exit · ${d.name}`, level: d.level, x: d.px, z: d.pz, dist: dd })
+  })
+  out.push(...exits.values())
+  return out.sort((a, b) => (a.group === b.group ? a.dist - b.dist : a.group === 'Stations' ? -1 : 1))
+}
+
+/** Walk to a place from the list (planned now, from wherever the player is). */
+export function goToPlace(p: PathPlace) {
+  ui.set({ whereTo: false })
+  const route = planRoute(player.level, { x: player.pos.x, z: player.pos.z }, p.level, p, p.link)
+  if (!route) {
+    ui.set({ toast: 'No way there from here' })
+    return
+  }
+  requests.route = route
 }
 
 /** What the player can do right now, most relevant first. */
@@ -357,6 +418,9 @@ export function doAction(id: string, arg?: string) {
       setLevel(levelOf(from), x, z)
       break
     }
+    case 'where-to':
+      ui.set({ whereTo: true })
+      break
     case 'taxi-where':
       ui.set({ taxiSheet: true })
       break
@@ -395,11 +459,7 @@ export function doAction(id: string, arg?: string) {
       const m = /^link-(\d+)$/.exec(id)
       const l = m ? floorOfLevel(player.level)?.links[+m[1]] : null
       if (!l) return
-      if (l.to.level === 'standrew') {
-        // down the stairs at that end of the platform, a few steps onto it
-        const [x, z] = ST_ANDREW.at(clearOfColumns(ST_ANDREW.toStation(l.to.x, l.to.z).u), 0)
-        setLevel('standrew', x, z)
-      } else setLevel(l.to.level, l.to.x, l.to.z)
+      takeLink(l)
       break
     }
   }

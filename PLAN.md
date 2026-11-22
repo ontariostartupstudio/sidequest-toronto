@@ -87,7 +87,7 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
 | P1-0 · Streaming tiles — **done, merged 2026-11-20 (PR #4)** (Bach, 2026-11-19: "tiles first", as P1-2's first slice) | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
 | P1-1 · St Andrew + the first PATH — **built, on production** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
 | P1-2 · The streets above (Bach, 2026-11-20: "University to Bay"; plan approved 2026-11-21) — **done: 2a streets (PR #5) and 2b exits (PR #6) merged 2026-11-21** | Downtown street tiles over the PATH, University → Bay and Queen → Front (57 of the 86 PATH exits), in two PRs: **2a** the streets, **2b** the exits work both ways | Every PATH exit in the slice lands on a modelled street |
-| P1-3 · Getting around the PATH | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
+| P1-3 · Getting around the PATH (Bach, 2026-11-21: "P1-3 wayfinding", plan approved with plain navy signs, tower names, street routing later) — **3a routes and map built, in review** | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
 | P1-4 · More of the network, more City missions, accounts | Per the pitch | Per the pitch |
 
 #### P1-1 detail
@@ -152,6 +152,21 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
   rock: at a dead-end exit the camera sat in the rock looking at the sky). Through a door it turns to look back at
   the player from the open side. The PATH's floors have solid rock round their edges. Off-screen marker pills that
   can't find room by sliding now take the nearest free spot on any edge (with five markers they could overlap).
+
+#### P1-3 detail (getting around the PATH)
+
+Plan with wireframes, approved 2026-11-21: https://claude.ai/artifact/FmWZQ67BTwD2pvwdQ8gEKE (Bach's picks: plain
+navy signs, real tower names in plain text, "Where to?" from the street later).
+
+- **3a, routes and the map (built):** `route.ts` plans a walk across the PATH's two levels: the stairs that make
+  it shortest (the best three by straight line, walked for real), as legs the player walks one after another,
+  taking the stairs at the end of each ("Stairs down to Bay St Promenade" on screen). The map view underground
+  shows the other level as a blue plan over this one and both levels' stairs in yellow; two chips ("Concourse",
+  "Lower level") pick the level a tap walks to. "Where to?" underground lists Union, St Andrew · Line 1 (walks to
+  its stairs and takes them down to the platform) and each exit's nearest door, nearest first with distances on
+  foot (one Dijkstra flood per level, across the stairs).
+- **3b, the signs (next PR):** overhead signs at the junctions to Union, St Andrew, the nearest exits and the
+  towers above (OSM's named buildings), plain navy like the street "PATH" signs; towers join "Where to?".
 
 #### P1-0 detail (streaming tiles)
 
@@ -401,3 +416,5 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - 2026-11-21 — PR #6 (P1-2 2b) merged into `main` on Bach's go-ahead, all checks green and no open review comments;
   production passed the smoke checks (10/10). P1-2 is done. Next: P1-3 (wayfinding across the PATH's levels), and
   Bach's call on where Phase 0 Step 3 goes.
+- 2026-11-21 — P1-3 plan approved (wireframes and a sign sample on a private page). 3a built: walks across the
+  PATH's levels (the map's level chips, "Where to?"); `/code-review` (high): 5 findings, all fixed.
