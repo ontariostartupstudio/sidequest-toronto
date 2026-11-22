@@ -101,12 +101,14 @@ test('page loads, keeps page zoom, no errors', async ({ page }) => {
 })
 
 test("the sky follows Toronto's clock through a day without compiling a shader", async ({ page }) => {
+  // two simulated days at a few seconds a step: GitHub's GPU-less desktop runner draws at 1–2 fps
+  test.setTimeout(420_000)
   const errors = watchErrors(page)
   await load(page)
   await expect(page.getByTestId('clock')).toHaveText(/^\d{1,2}:\d{2} (am|pm)$/)
   // dusk lights the shop signs: the glow texture swaps in for a black one, same shader
   const walk = async () => {
-    for (const hhmm of ['05:00', '06:30', '07:30', '10:00', '13:00', '16:30', '17:00', '18:00', '21:00', '23:30', '02:00']) {
+    for (const hhmm of ['05:00', '07:30', '13:00', '16:45', '18:00', '23:30', '02:00']) {
       await page.evaluate((t) => window.__sq!.setClock(t), hhmm)
       await page.waitForTimeout(2600)
     }
