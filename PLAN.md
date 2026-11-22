@@ -478,3 +478,11 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   it ready to be played first"; P1-4 on hold). 3a built (Toronto's clock, see Step 3 plan). `/code-review` (high):
   5 findings, all fixed (signs dimmed after midnight, a shader check that could flake, the shadow pass running all
   night, a stale time in Settings, clouds at night).
+- 2026-11-22 — Launch basics (Bach: "keep going til launchable"): a share card for shared links (`public/og.jpg`,
+  1200×630, from the game on Queen West, with Open Graph and Twitter tags), an iPhone icon, a web manifest with
+  192 and 512 px icons, and `favicon.ico`. Still to do for a public launch: a domain (production stays
+  `noindex` and `robots.txt` disallows all while it's on `*.vercel.app`; a sitemap waits for the domain), Vercel Web
+  Analytics switched on in the project's settings (the script 404s and fails the smoke check until then), and a
+  privacy note, terms and a contact address once the company approves the text. Re-shoot the share card once
+  Step 3's missions replace the test markers (it shows markers 1 and 2), and change `og:url` and `og:image` in
+  `index.html` when the domain arrives.
