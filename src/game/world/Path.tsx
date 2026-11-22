@@ -6,6 +6,8 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { floorOfLevel, PATH_CEILING, type PathFloor, type SignKind } from '../path'
 import { ui, useStore } from '../store'
+import { DATA } from '../level'
+import type { SignLine } from '../tiling'
 
 function tileTexture(draw: (g: CanvasRenderingContext2D, n: number) => void, n = 256) {
   const c = document.createElement('canvas')
@@ -139,6 +141,113 @@ function quads(list: { p: [number, number, number][]; uv: [number, number][] }[]
   return geo
 }
 
+// ---------- overhead signs at the junctions (baked: bake.ts pathSigns) ----------
+const FACE_W = 256
+const FACE_H = 96
+const FACE_COLS = 8
+/** Metres: a sign this close to the camera isn't drawn (the camera rides at sign height, under the ceiling). */
+const CAMERA_CLEAR = 1.6
+/** Metres: the panel's size, and how far its top hangs below the ceiling. */
+const PANEL_W = 2.4
+const PANEL_H = 0.9
+const PANEL_DROP = 0.12
+const ARROWS = ['↑', '→', '↓', '←']
+
+/** One face per side of each of this floor's signs: navy, white lettering, an arrow and a distance per line. */
+function overheadAtlas(faces: SignLine[][]) {
+  const rows = Math.max(1, Math.ceil(faces.length / FACE_COLS))
+  const c = document.createElement('canvas')
+  c.width = FACE_W * FACE_COLS
+  c.height = FACE_H * rows
+  const g = c.getContext('2d')!
+  const font = (px: number) => `600 ${px}px "Helvetica Neue", Arial, sans-serif`
+  faces.forEach((lines, i) => {
+    const x = (i % FACE_COLS) * FACE_W
+    const y = Math.floor(i / FACE_COLS) * FACE_H
+    g.fillStyle = '#16324f'
+    g.fillRect(x, y, FACE_W, FACE_H)
+    const lh = FACE_H / 3
+    lines.forEach(([text, arrow, dist], k) => {
+      const cy = y + lh * k + lh / 2 + 1
+      if (k) {
+        g.fillStyle = 'rgba(255,255,255,0.22)'
+        g.fillRect(x + 8, y + lh * k, FACE_W - 16, 1)
+      }
+      g.fillStyle = '#ffffff'
+      g.textBaseline = 'middle'
+      g.textAlign = 'center'
+      g.font = font(22)
+      g.fillText(ARROWS[arrow], x + 18, cy)
+      const d = `${Math.max(10, Math.round(dist / 10) * 10)} m`
+      g.textAlign = 'right'
+      g.font = font(14)
+      g.fillText(d, x + FACE_W - 8, cy)
+      const room = FACE_W - 36 - g.measureText(d).width - 14
+      let px = 17
+      g.font = font(px)
+      while (g.measureText(text).width > room && px > 11) g.font = font(--px)
+      g.textAlign = 'left'
+      g.fillText(text, x + 34, cy, room)
+    })
+  })
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  return { tex: t, rows }
+}
+
+/** This floor's junction signs: two faces back to back, hanging from the ceiling across the corridor. */
+function overheadSigns(f: PathFloor) {
+  const signs = DATA.pathSigns.filter((s) => s.level === f.level)
+  const faces = signs.flatMap((s) => [s.front, s.back])
+  const { tex, rows } = overheadAtlas(faces)
+  const y1 = f.y + PATH_CEILING - PANEL_DROP
+  const y0 = y1 - PANEL_H
+  const list = signs.flatMap((s, i) =>
+    ([1, -1] as const).map((side, k) => {
+      // a face looks along (nx, nz), read by someone looking along -n; their right is (nz, -nx), and running the
+      // quad that way also winds it to face +n
+      const nx = s.fx * side
+      const nz = s.fz * side
+      const tx = nz
+      const tz = -nx
+      const ox = s.x + nx * 0.02
+      const oz = s.z + nz * 0.02
+      const cell = i * 2 + k
+      const u0 = (cell % FACE_COLS) / FACE_COLS
+      const u1 = u0 + 1 / FACE_COLS
+      const v1 = 1 - Math.floor(cell / FACE_COLS) / rows
+      const v0 = v1 - 1 / rows
+      return {
+        p: [
+          [ox - (tx * PANEL_W) / 2, y0, oz - (tz * PANEL_W) / 2],
+          [ox + (tx * PANEL_W) / 2, y0, oz + (tz * PANEL_W) / 2],
+          [ox + (tx * PANEL_W) / 2, y1, oz + (tz * PANEL_W) / 2],
+          [ox - (tx * PANEL_W) / 2, y1, oz - (tz * PANEL_W) / 2],
+        ] as [number, number, number][],
+        uv: [
+          [u0, v0],
+          [u1, v0],
+          [u1, v1],
+          [u0, v1],
+        ] as [number, number][],
+      }
+    }),
+  )
+  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })
+  // not drawn right by the camera: walking under a sign, the camera passes through it
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSignWorld;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSignWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSignWorld;')
+      .replace('void main() {', `void main() {\n  if (distance(vSignWorld, cameraPosition) < ${CAMERA_CLEAR.toFixed(1)}) discard;`)
+  }
+  mat.customProgramCacheKey = () => 'path-overhead-signs'
+  return { geo: quads(list), mat }
+}
+
 const built = new Map<PathFloor, ReturnType<typeof build>>()
 function build(f: PathFloor) {
   const y = f.y
@@ -246,7 +355,7 @@ function build(f: PathFloor) {
       })),
   )
   const signMat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })
-  return { floor, ceil, walls, signs, glass, signMat }
+  return { floor, ceil, walls, signs, glass, signMat, overhead: overheadSigns(f) }
 }
 
 function Floor({ f }: { f: PathFloor }) {
@@ -262,6 +371,7 @@ function Floor({ f }: { f: PathFloor }) {
       <mesh geometry={g.walls} material={materials.wall} />
       <mesh geometry={g.glass} material={materials.glass} />
       <mesh geometry={g.signs} material={g.signMat} />
+      <mesh geometry={g.overhead.geo} material={g.overhead.mat} />
     </group>
   )
 }

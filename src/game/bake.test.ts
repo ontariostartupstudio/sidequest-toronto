@@ -4,6 +4,7 @@ import { bakeWorld } from './bake'
 import { BUILDINGS, DATA, OBSTACLES, PROPS, SIGNS } from './place'
 import { floorOfLevel } from './path'
 import { navs } from './runtime'
+import towersData from './data/towers.json'
 import { TILE } from './tiling'
 
 const { index, nav, tiles, exits } = bakeWorld()
@@ -68,5 +69,32 @@ describe('the baked street world', () => {
       // its sign stands clear of every wall
       expect(navs.street.walkableAt({ x: d.sx, z: d.sz }), `${d.name} sign`).toBe(true)
     }
+  })
+
+  it('signs the PATH junctions with two or three lines whose arrows agree front and back (P1-3)', () => {
+    expect(index.pathSigns.length).toBeGreaterThan(40)
+    for (const sg of index.pathSigns) {
+      expect(sg.front.length, `${sg.x},${sg.z}`).toBeGreaterThanOrEqual(2)
+      expect(sg.front.length).toBeLessThanOrEqual(3)
+      expect(floorOfLevel(sg.level)!.nav.walkableAt(sg), `${sg.x},${sg.z} on the walkway`).toBe(true)
+      sg.front.forEach(([text, arrow, dist], i) => {
+        const [btext, barrow, bdist] = sg.back[i]
+        expect(btext).toBe(text)
+        expect(bdist).toBe(dist)
+        // the same way, seen from the other side: ahead becomes behind, right becomes left
+        expect(barrow).toBe((arrow + 2) % 4)
+      })
+    }
+  })
+
+  it('puts the named towers over the PATH on its walkway', () => {
+    expect(index.pathTowers.length).toBeGreaterThanOrEqual(20)
+    for (const t of index.pathTowers) {
+      expect(floorOfLevel(t.level)!.nav.walkableAt(t), t.name).toBe(true)
+      // right beneath it, not the nearest bit of the PATH to a building blocks away
+      const o = towersData.towers.find((q) => q.name === t.name)!
+      expect(Math.hypot(o.x - t.x, o.z - t.z), t.name).toBeLessThanOrEqual(45)
+    }
+    expect(index.pathTowers.map((t) => t.name)).toEqual(expect.arrayContaining(['Royal Bank Plaza', 'First Canadian Place', 'Commerce Court']))
   })
 })

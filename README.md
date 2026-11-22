@@ -24,6 +24,9 @@ Bathurst to University, and downtown from University to Bay, Queen down to Front
 node scripts/import-block.mjs path/to/3DMassingShapefile_2025_WGS84.shp /tmp/osm-queen-west.json
 ```
 
+The PATH (`scripts/import-path.mjs` → `path.json`) and the named buildings over it (`scripts/import-towers.mjs` →
+`towers.json`, for the junction signs and "Where to?") come from OpenStreetMap too; each script caches its download.
+
 The game doesn't read the imported data directly. After any importer, bake the street world:
 
 ```bash
