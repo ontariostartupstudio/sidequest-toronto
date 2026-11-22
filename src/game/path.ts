@@ -14,7 +14,8 @@ export type PathLevel = 'path' | 'pathLower'
 type Data = {
   corridors: { floor: FloorId; line: Pt[]; w: number; name: string | null }[]
   areas: { floor: FloorId; ring: Pt[]; name: string | null }[]
-  platforms: { ring: Pt[] }[]
+  /** subway platforms, with their OSM level (-2, or -3 beneath a -2 concourse) */
+  platforms: { ring: Pt[]; level?: number }[]
   stairs: { from: { at: Pt; floor: FloorId }; to: { at: Pt; floor: FloorId }; name: string | null }[]
   exits: { floor: FloorId; at: Pt; top: Pt; name: string | null }[]
   shops: { name: string; cat: 'shop' | 'food' | 'cafe' | 'service'; floor: FloorId; x: number; z: number }[]
@@ -90,8 +91,10 @@ function rasterise(floor: FloorId) {
     })
   }
   if (floor === -2) {
-    // the subway platforms and their tracks are stations of their own, not walkway
+    // the subway platforms and their tracks are stations of their own, not walkway (those on this level: Union's
+    // Line 1 platforms are beneath its concourse)
     for (const p of PATH.platforms) {
+      if ((p.level ?? -2) < -2.5) continue
       const xs = p.ring.map((q) => q[0])
       const zs = p.ring.map((q) => q[1])
       each(Math.min(...xs) - 6, Math.min(...zs) - 6, Math.max(...xs) + 6, Math.max(...zs) + 6, (j) => (m[j] = 0))

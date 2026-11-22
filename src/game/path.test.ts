@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { pathLength } from './nav'
 import { LANDMARKS, PATH, pathWorld } from './path'
 import { navs } from './runtime'
+import { planRoute } from './route'
 import { arrivalAt, DWELL_S, OSGOODE, ST_ANDREW } from './subway'
 
 describe('the PATH, St Andrew to Union', () => {
@@ -25,15 +25,17 @@ describe('the PATH, St Andrew to Union', () => {
     expect(secs + 10 + DWELL_S).toBeLessThan(180)
   })
 
-  it('walks from St Andrew’s stairs to Union on the concourse level', () => {
+  it('walks from St Andrew’s stairs to Union’s subway concourse, over its Line 1 platform', () => {
     expect(ST_ANDREW_UP.length).toBeGreaterThan(0)
     const from = ST_ANDREW_UP[0]
     const union = LANDMARKS.find((l) => l.name === 'Union')!
-    const goal = FLOORS[-1].nav.nearestWalkable({ x: union.x, z: union.z }, 25)!
-    const path = FLOORS[-1].nav.findPath({ x: from.x, z: from.z }, goal)
-    expect(path).not.toBeNull()
+    // OSM maps the concourse over Union's platform on the lower level (the platform itself is beneath it)
+    const goal = FLOORS[-2].nav.nearestWalkable({ x: union.x, z: union.z }, 25)!
+    expect(Math.hypot(goal.x - union.x, goal.z - union.z)).toBeLessThan(25)
+    const route = planRoute('path', { x: from.x, z: from.z }, 'pathLower', goal)
+    expect(route).not.toBeNull()
     // the way round the towers' corridors is longer than the crow flies
-    expect(pathLength({ x: from.x, z: from.z }, path!)).toBeGreaterThan(Math.hypot(goal.x - from.x, goal.z - from.z))
+    expect(route!.length).toBeGreaterThan(Math.hypot(goal.x - from.x, goal.z - from.z))
   })
 
   it('puts both ends of every stairway on walkable floor', () => {

@@ -87,7 +87,7 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
 | P1-0 · Streaming tiles — **done, merged 2026-11-20 (PR #4)** (Bach, 2026-11-19: "tiles first", as P1-2's first slice) | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
 | P1-1 · St Andrew + the first PATH — **built, on production** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
 | P1-2 · The streets above (Bach, 2026-11-20: "University to Bay"; plan approved 2026-11-21) — **done: 2a streets (PR #5) and 2b exits (PR #6) merged 2026-11-21** | Downtown street tiles over the PATH, University → Bay and Queen → Front (57 of the 86 PATH exits), in two PRs: **2a** the streets, **2b** the exits work both ways | Every PATH exit in the slice lands on a modelled street |
-| P1-3 · Getting around the PATH (Bach, 2026-11-21: "P1-3 wayfinding", plan approved with plain navy signs, tower names, street routing later) — **3a routes and map (PR #7) and 3b signs built, in review** | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
+| P1-3 · Getting around the PATH (Bach, 2026-11-21: "P1-3 wayfinding", plan approved with plain navy signs, tower names, street routing later) — **3a routes and map (PR #7), 3b signs (PR #8) and 3c Union connected built, in review** | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
 | P1-4 · More of the network, more City missions, accounts | Per the pitch | Per the pitch |
 
 #### P1-1 detail
@@ -173,10 +173,13 @@ navy signs, real tower names in plain text, "Where to?" from the street later).
   (OSM's named buildings; a complex's parts under one name), and the bake keeps the 24 with connected walkway within
   45 m of their middle (Royal Bank Plaza, First Canadian Place, Commerce Court, Brookfield Place, the TD towers…);
   they join "Where to?".
-- **Found: Union's concourses aren't connected** to the rest of the PATH as OSM is imported: the whole piece south
-  of Front St (Union's concourses, its stairs to the lower level, 8 exits) has no walkway link to the network from
-  St Andrew, so nothing there is offered and the lower level gets no signs. "Union" in "Where to?" walks to the
-  connected walkway beside its Line 1 platform. Follow-up: find the link OSM leaves out under Front St.
+- **Union connected (3c):** Union's concourses south of Front St weren't connected to the rest of the PATH. Two
+  causes in the import: Union's Line 1 platforms are now tagged level -3, beneath the -2 subway concourse, and the
+  importer cut 6 m of walkway out around every platform on the lower floor, which erased the concourse over them;
+  and the -1/-2 changes there are drawn as one walkway each side of a shared point (steps tagged on one level).
+  The importer keeps each platform's level (only same-level platforms are cut out) and adds stairs where a -1 and a
+  -2 walkway meet end-on. With today's OSM: 58 of the 62 exits in the slice come up on the street (was 51), 26
+  towers, 106 signs (11 on the lower level); "Union" walks down to the subway concourse over its platform.
 
 #### P1-0 detail (streaming tiles)
 
@@ -430,3 +433,6 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   PATH's levels (the map's level chips, "Where to?"); `/code-review` (high): 5 findings, all fixed.
 - 2026-11-21 — P1-3 3b built: junction signs and towers (see P1-3 detail); found that Union's concourses south of
   Front aren't connected in the imported OSM data. `/code-review` (high): 4 findings, all fixed.
+- 2026-11-21 — P1-3 3c: Union's concourses connected (re-imported the PATH from today's OSM; platform levels kept,
+  stairs where -1 and -2 walkways meet end-on): 58 of 62 slice exits now reach the street. `/code-review` (high):
+  1 finding, fixed.
