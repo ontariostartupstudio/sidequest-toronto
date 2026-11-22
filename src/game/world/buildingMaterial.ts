@@ -91,9 +91,12 @@ export function batchedBuildingMaterial(atlas: FacadeAtlas, fade: THREE.DataText
     s.uniforms.uFade = { value: fade }
     s.uniforms.uFadeW = { value: fade.image.width }
     s.uniforms.uWin = SKY_UNIFORMS.uWin
+    s.uniforms.uSnow = SKY_UNIFORMS.uSnow
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 aTile;\nattribute float aBid;\nvarying vec2 vTile;\nvarying float vBid;')
+      .replace('#include <common>', '#include <common>\nattribute vec2 aTile;\nattribute float aBid;\nvarying vec2 vTile;\nvarying float vBid;\nvarying float vUp;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvTile = aTile;\nvBid = aBid;')
+      // how much a surface faces up (roofs, cornices), for lying snow
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvUp = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz).y;')
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
@@ -103,6 +106,8 @@ varying float vBid;
 uniform sampler2D uFade;
 uniform float uFadeW;
 uniform float uWin;
+uniform float uSnow;
+varying float vUp;
 float bayer4(vec2 p) {
   ivec2 q = ivec2(mod(p, 4.0));
   int i = q.x + q.y * 4;
@@ -122,7 +127,8 @@ if (vBid >= 0.0) {
         '#include <map_fragment>',
         `vec2 tSize = vec2(${(1 / COLS).toFixed(6)}, ${(1 / ROWS).toFixed(6)});
 vec4 facade = textureGrad(map, vTile + fract(vMapUv) * tSize, dFdx(vMapUv) * tSize, dFdy(vMapUv) * tSize);
-diffuseColor.rgb *= facade.rgb;`,
+diffuseColor.rgb *= facade.rgb;
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.97), uSnow * smoothstep(0.55, 0.9, vUp));`,
       )
       .replace(
         '#include <emissivemap_fragment>',

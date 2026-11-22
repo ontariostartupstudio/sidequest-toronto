@@ -8,6 +8,7 @@ import { cam, input, player } from './game/runtime'
 import { WorldVisuals } from './game/World'
 import { Hud } from './hud/Hud'
 import { sky, skyCss } from './game/timeOfDay'
+import { startWeather } from './game/weather'
 import { Clouds, SkyDirector, SkyLights } from './game/Sky'
 import { GRAPHICS } from './game/store'
 import { HALF_LENGTH } from './game/level'
@@ -20,6 +21,7 @@ const PhysicsLayer = lazy(() => import('./game/PhysicsLayer'))
 
 export function App() {
   const wrap = useRef<HTMLDivElement>(null)
+  useEffect(() => startWeather(), [])
   useEffect(() => {
     const el = wrap.current
     if (!el) return

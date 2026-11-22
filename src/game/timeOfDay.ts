@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { DATA } from './level'
 import { settings, type SkyPick } from './store'
 import { sunPosition } from './sun'
+import { weather, weatherNow, type Conditions } from './weather'
 
 export type TimeKey = 'day' | 'dusk' | 'dawn' | 'night'
 
@@ -206,7 +207,27 @@ export type SkyState = {
   haze: THREE.Color
   cloud: THREE.Color
   exposure: number
+  // ---- weather ----
+  /** cloud cover 0..1 */
+  clouds: number
+  /** rain and snow falling, 0..1 */
+  rain: number
+  snow: number
+  /** wet streets 0..1 */
+  wet: number
+  /** snow lying on roofs and sidewalks 0..1 */
+  cover: number
+  fogNear: number
+  fogFar: number
+  /** the wind, m/s, in the map frame (x, z) */
+  windX: number
+  windZ: number
+  /** thunder: 1 in a storm */
+  storm: number
 }
+
+/** The fog with no weather in it (FOG_FAR in world/cull.ts: the drawn area ends there). */
+export const FOG_CLEAR: [number, number] = [120, 520]
 
 const blank = (): SkyState => ({
   skyTop: new THREE.Color(),
@@ -226,9 +247,19 @@ const blank = (): SkyState => ({
   haze: new THREE.Color(),
   cloud: new THREE.Color(),
   exposure: 1,
+  clouds: 0,
+  rain: 0,
+  snow: 0,
+  wet: 0,
+  cover: 0,
+  fogNear: FOG_CLEAR[0],
+  fogFar: FOG_CLEAR[1],
+  windX: 0,
+  windZ: 0,
+  storm: 0,
 })
 
-const NUMS = ['hemiI', 'sunI', 'shadow', 'windows', 'lamps', 'skyline', 'exposure'] as const
+const NUMS = ['hemiI', 'sunI', 'shadow', 'windows', 'lamps', 'skyline', 'exposure', 'clouds', 'rain', 'snow', 'wet', 'cover', 'fogNear', 'fogFar', 'windX', 'windZ', 'storm'] as const
 const COLS = ['skyTop', 'skyMid', 'skyBottom', 'fog', 'hemiSky', 'hemiGround', 'sunColor', 'haze', 'cloud'] as const
 
 const ca = new THREE.Color()
@@ -259,8 +290,47 @@ function lookInto(out: SkyState, a: Look, b: Look, t: number) {
   out.sunDir.copy(va.set(...a.sunPos).normalize()).lerp(vb.set(...b.sunPos).normalize(), t).normalize()
 }
 
-/** The sky for Toronto at `ms`, or the pinned look. */
-export function skyAt(ms: number, pick: SkyPick, out: SkyState = blank()): SkyState {
+const grey = new THREE.Color()
+/** Pull a colour towards a grey of the same brightness (overcast), by k. */
+function overcast(c: THREE.Color, k: number) {
+  const l = (0.3 * c.r + 0.59 * c.g + 0.11 * c.b) * 0.92
+  c.lerp(grey.setRGB(l * 0.97, l, l * 1.04), k)
+}
+
+/** Weather on top of the time of day: grey skies and flat light under cloud, rain and snow, fog, wind. */
+export function weatherInto(out: SkyState, c: Conditions): SkyState {
+  const precip = c.kind === 'rain' || c.kind === 'freezing' || c.kind === 'snow' || c.kind === 'storm'
+  // fog hides the sky altogether; rain and snow come from a grey deck; plain cloud greys it less
+  const k = c.fog ? 0.95 : c.cloud * (precip ? 0.85 : 0.7)
+  for (const col of [out.skyTop, out.skyMid, out.skyBottom, out.fog, out.cloud, out.haze, out.hemiSky]) overcast(col, k)
+  out.clouds = c.cloud
+  // cloud takes most of the sun, but night's dim moonlight stays (it's what lets you see the street)
+  out.sunI = Math.max(out.sunI * (1 - c.cloud * (precip ? 0.8 : 0.65)), Math.min(out.sunI, 0.3))
+  // shadows soften from about half cover and are gone under a full deck
+  out.shadow *= 1 - Math.min(1, Math.max(0, (c.cloud - 0.45) / 0.5))
+  out.rain = c.kind === 'rain' || c.kind === 'freezing' || c.kind === 'storm' ? c.intensity : 0
+  out.snow = c.kind === 'snow' ? c.intensity : 0
+  out.wet = out.rain > 0 ? 1 : 0
+  out.cover = c.snowOnGround ? 1 : out.snow > 0 ? 0.6 : 0
+  out.storm = c.kind === 'storm' ? 1 : 0
+  // the fog closes in: to about 80 m in fog, less far in heavy rain or snow
+  const far = c.fog ? (c.intensity >= 0.7 ? 90 : 160) : out.rain > 0 ? 420 - 180 * out.rain : out.snow > 0 ? 380 - 200 * out.snow : FOG_CLEAR[1]
+  out.fogFar = far
+  out.fogNear = Math.min(FOG_CLEAR[0], far * 0.2)
+  // the wind blows towards the bearing opposite where it comes from
+  const ms = c.windFrom === null ? 0 : c.windKmh / 3.6
+  const to = sunDirection(((c.windFrom ?? 0) + 180) % 360, 0, vb)
+  out.windX = to.x * ms
+  out.windZ = to.z * ms
+  return out
+}
+
+/** The sky for Toronto at `ms`, or the pinned look, with the weather on top. */
+export function skyAt(ms: number, pick: SkyPick, out: SkyState = blank(), conditions: Conditions = weatherNow()): SkyState {
+  return weatherInto(timeAt(ms, pick, out), conditions)
+}
+
+function timeAt(ms: number, pick: SkyPick, out: SkyState): SkyState {
   if (pick !== 'toronto') {
     const l = LOOKS[pick]
     lookInto(out, l, l, 0)
@@ -285,7 +355,7 @@ export function skyAt(ms: number, pick: SkyPick, out: SkyState = blank()): SkySt
 export const sky: SkyState = skyAt(gameNow(), skyPick())
 const target = blank()
 /** Shared with the building material's shader, so lit windows follow the sky without touching each material. */
-export const SKY_UNIFORMS = { uWin: { value: sky.windows } }
+export const SKY_UNIFORMS = { uWin: { value: sky.windows }, uSnow: { value: sky.cover } }
 
 const listeners = new Set<(s: SkyState) => void>()
 /** Called now and whenever the sky changes. Returns the unsubscribe. */
@@ -328,13 +398,16 @@ export function stepSky(dt: number) {
   sky.sunDir.lerp(target.sunDir, k).normalize()
   if (moved < 0.0005) return
   SKY_UNIFORMS.uWin.value = sky.windows
+  SKY_UNIFORMS.uSnow.value = sky.cover
   listeners.forEach((f) => f(sky))
 }
 
-/** Settings changed: take the new target at the next frame. */
-settings.subscribe(() => {
+/** Settings or the weather changed: take the new target at the next frame. */
+const retarget = () => {
   since = Infinity
-})
+}
+settings.subscribe(retarget)
+weather.subscribe(retarget)
 
 /** How dark it is, for things lit all night (signs, the PATH door panels, hiding the clouds): 0 by day, 1 at night. */
 export function nightness(s: SkyState): number {

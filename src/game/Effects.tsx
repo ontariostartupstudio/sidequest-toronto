@@ -7,7 +7,8 @@ import { MARKERS } from './level'
 import { markerScreen } from './Markers'
 import { cam, feedback, perf, player } from './runtime'
 import { GRAPHICS, ui } from './store'
-import { clockLabel, gameNow, setClock } from './timeOfDay'
+import { clockLabel, gameNow, setClock, sky } from './timeOfDay'
+import { weather, weatherNow } from './weather'
 
 const MAX_DOTS = 80
 
@@ -178,6 +179,7 @@ export function TestHooks() {
         /** shader programs compiled so far: the sky must change without adding any */
         programs: gl.info.programs?.length ?? 0,
         clock: clockLabel(gameNow()),
+        weather: { status: weather.get().status, showing: weatherNow().kind, rain: +sky.rain.toFixed(2), snow: +sky.snow.toFixed(2) },
         dprChanges: perf.dprChanges,
         fadeStarts: perf.fadeStarts,
       }),

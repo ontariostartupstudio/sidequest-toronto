@@ -5,7 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CENTRE, HALF_LENGTH } from './level'
 import { player } from './runtime'
-import { GRAPHICS } from './store'
+import { GRAPHICS, settings } from './store'
 import { nightness, sky, skyCss, stepSky } from './timeOfDay'
 
 /** Shadows cover this many metres around the player; the shadow map is spent where the camera looks. */
@@ -89,17 +89,24 @@ export function Clouds() {
   useEffect(() => {
     if (group.current) gl.compile(group.current, camera, scene)
   }, [gl, camera, scene])
-  useFrame(() => {
+  useFrame((_, dt) => {
     mat.color.copy(sky.cloud)
     mat.emissive.copy(sky.cloud)
+    const g = group.current
+    if (!g) return
     // no clouds in the night sky (they'd show as pale lumps); hiding them compiles nothing
-    if (group.current) group.current.visible = nightness(sky) < 0.85
+    g.visible = nightness(sky) < 0.85
+    // drift with the wind: the whole layer turns slowly about the middle of the map
+    g.rotation.y += Math.hypot(sky.windX, sky.windZ) * dt * 0.0004
   })
   return (
-    <group ref={group}>
+    // turned about the middle of the map
+    <group ref={group} position={[CENTRE[0], 0, CENTRE[1]]}>
+      <group position={[-CENTRE[0], 0, -CENTRE[1]]}>
       {puffs.map((q, i) => (
         <mesh key={i} geometry={geo} material={mat} position={q.p} scale={q.s} />
       ))}
+      </group>
     </group>
   )
 }
@@ -112,10 +119,23 @@ export function SkyDirector() {
   const scene = useThree((s) => s.scene)
   const gl = useThree((s) => s.gl)
   const bg = useRef({ t: 0, css: '' })
+  const flash = useRef({ wait: 5, until: 0 })
   useFrame((_, dt) => {
     stepSky(Math.min(dt, 1))
-    if (scene.fog) scene.fog.color.copy(sky.fog)
-    gl.toneMappingExposure = sky.exposure
+    const fog = scene.fog as THREE.Fog | null
+    if (fog) {
+      fog.color.copy(sky.fog)
+      fog.near = sky.fogNear
+      fog.far = sky.fogFar
+    }
+    // thunder: a distant flash every 8–20 s in a storm (never with Reduce motion)
+    const f = flash.current
+    f.wait -= dt
+    if (sky.storm > 0.5 && !settings.get().reduceMotion && f.wait <= 0) {
+      f.wait = 8 + Math.random() * 12
+      f.until = performance.now() + 140
+    }
+    gl.toneMappingExposure = sky.exposure * (performance.now() < f.until ? 1.9 : 1)
     // with no shadows to see (night), skip drawing the shadow map; switching the pass off compiles nothing
     gl.shadowMap.autoUpdate = sky.shadow > 0.02
     const b = bg.current

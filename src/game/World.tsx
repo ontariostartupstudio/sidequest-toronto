@@ -7,6 +7,7 @@ import { GroundChunk, groundChunk, Lawn } from './world/Ground'
 import { TileBuildings } from './world/Buildings'
 import { TileFurniture } from './world/Furniture'
 import { FarTowers } from './world/FarTowers'
+import { Precipitation } from './world/Precipitation'
 import { PathDoors } from './world/PathDoors'
 import { Skyline } from './world/Skyline'
 import { Street, TileStreetProps } from './world/Street'
@@ -62,6 +63,7 @@ export function WorldVisuals() {
         <Skyline />
         <FarTowers />
         <PathDoors />
+        <Precipitation />
       </group>
       <Station />
       <Path />
