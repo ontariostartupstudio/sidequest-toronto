@@ -266,9 +266,53 @@ function Floor({ f }: { f: PathFloor }) {
   )
 }
 
-/** The PATH floor the player is on. */
+/** A floor's walkway as a flat plan (y = 0), and its stairs to the other floor as small squares. */
+function plan(f: PathFloor) {
+  const quad = (x0: number, z0: number, x1: number, z1: number) => [x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0]
+  const walk = new THREE.BufferGeometry()
+  walk.setAttribute('position', new THREE.Float32BufferAttribute(f.rects.flatMap((r) => quad(r.x0, r.z0, r.x1, r.z1)), 3))
+  const S = 1.6
+  const stairs = new THREE.BufferGeometry()
+  const ends = f.links.filter((l) => l.to.level === 'path' || l.to.level === 'pathLower')
+  stairs.setAttribute('position', new THREE.Float32BufferAttribute(ends.flatMap((l) => quad(l.x - S, l.z - S, l.x + S, l.z + S)), 3))
+  return { walk, stairs }
+}
+const plans = new Map<PathFloor, ReturnType<typeof plan>>()
+const planOf = (f: PathFloor) => plans.get(f) ?? (plans.set(f, plan(f)), plans.get(f)!)
+const planMaterials = {
+  other: new THREE.MeshBasicMaterial({ color: 0x5b8fc7, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }),
+  picked: new THREE.MeshBasicMaterial({ color: 0x2f6fb3, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }),
+  stairs: new THREE.MeshBasicMaterial({ color: 0xf2c230, depthWrite: false, side: THREE.DoubleSide }),
+}
+
+/**
+ * The map view underground: the other level as a see-through plan laid over this one (stronger when the level
+ * chips pick it, so taps go there), and both levels' stairs as yellow squares.
+ */
+function MapPlans({ f }: { f: PathFloor }) {
+  const { mapLevel } = useStore(ui)
+  const other = floorOfLevel(f.level === 'path' ? 'pathLower' : 'path')!
+  const mine = planOf(f)
+  const theirs = planOf(other)
+  const y = f.y + 0.04
+  return (
+    <group position={[0, y, 0]} renderOrder={2}>
+      <mesh geometry={theirs.walk} material={mapLevel === other.level ? planMaterials.picked : planMaterials.other} renderOrder={2} />
+      <mesh geometry={mine.stairs} material={planMaterials.stairs} position={[0, 0.02, 0]} renderOrder={3} />
+      <mesh geometry={theirs.stairs} material={planMaterials.stairs} position={[0, 0.02, 0]} renderOrder={3} />
+    </group>
+  )
+}
+
+/** The PATH floor the player is on (and, in the map view, the other one as a plan over it). */
 export function Path() {
-  const { level } = useStore(ui)
+  const { level, mapView } = useStore(ui)
   const f = floorOfLevel(level)
-  return f ? <Floor key={f.level} f={f} /> : null
+  if (!f) return null
+  return (
+    <>
+      <Floor key={f.level} f={f} />
+      {mapView && <MapPlans f={f} />}
+    </>
+  )
 }

@@ -8,7 +8,8 @@ import { NavGrid, type GridNav, type Vec2 } from './nav'
 import { TiledNav } from './tiledNav'
 import type { NavPages } from './tiling'
 import { settings, ui } from './store'
-import { PATH_CEILING, PATH_Y, pathWorld } from './path'
+import { PATH_CEILING, PATH_Y, pathWorld, type Link } from './path'
+import type { Leg } from './route'
 import { CEILING, OSGOODE, PLATFORM_LEN, ST_ANDREW, UNDER_Y, type Station } from './subway'
 
 export const PLAYER_RADIUS = 0.35
@@ -81,6 +82,9 @@ export type Walk = {
   /** seconds of game time spent walking (frame dt, so slow devices don't inflate it) */
   elapsed: number
   cruise: number
+  /** stairs taken at the end of this walk, and the walks after them on the next level (route.ts) */
+  link?: Link
+  next?: Leg[]
 }
 
 /** Dev builds only: `?at=x,z[,yaw]` starts somewhere else (for looking at a spot without walking there). */
@@ -138,4 +142,4 @@ export const feedback = {
 export const physicsReady = { stepped: false }
 
 /** Requests from the HUD to the player (the HUD can't import the physics chunk) */
-export const requests = { walkToMarker: null as string | null, at: 0 }
+export const requests = { walkToMarker: null as string | null, at: 0, /** a planned walk to start (route.ts) */ route: null as import('./route').Route | null }

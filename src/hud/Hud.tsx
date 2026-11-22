@@ -1,14 +1,14 @@
 // HTML/CSS overlay. Thumb zones: actions in the bottom corners, mission card as a bottom sheet,
 // nothing important at top centre. Everything sits at least 24 px from the screen edges.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { MARKERS, streetNameAt } from '../game/level'
 import { CHARACTER_ZONE, THUMB_ZONE } from './layout'
 import { KIND_COLOR } from '../game/Markers'
 import * as THREE from 'three'
 import { MARKER_Y } from '../game/Markers'
 import { cam, input, perf, player, requests, type Level } from '../game/runtime'
-import { doAction, setBoost } from '../game/rides'
+import { doAction, goToPlace, pathPlaces, setBoost } from '../game/rides'
 import { hintSeen, settings, ui, useStore, type TextSize } from '../game/store'
 import { tileState } from '../game/world/tiles'
 
@@ -422,7 +422,7 @@ function PerfOverlay() {
 /** What the player can do here: board, get off, take a bike, call a taxi. Stacked above the Map button. */
 function Actions() {
   const s = useStore(ui)
-  if (s.openMarker || s.settingsOpen || s.mapView || s.taxiSheet || !s.actions.length) return null
+  if (s.openMarker || s.settingsOpen || s.mapView || s.taxiSheet || s.whereTo || !s.actions.length) return null
   return (
     <div className="actions" data-testid="actions">
       {s.actions.map((a) => (
@@ -546,6 +546,75 @@ function SubwayRide() {
   )
 }
 
+/** The PATH's "Where to?": stations and exits, nearest first, distances on foot; a tap walks there. */
+function WhereToSheet() {
+  const s = useStore(ui)
+  // worked out when the list opens, from where the player stands
+  const places = useMemo(() => (s.whereTo ? pathPlaces() : []), [s.whereTo])
+  if (!s.whereTo) return null
+  const groups = ['Stations', 'Exits'] as const
+  return (
+    <section className="sheet" role="dialog" aria-labelledby="where-title" data-testid="where-to">
+      <div className="grab" aria-hidden="true" />
+      <h2 id="where-title">Where to?</h2>
+      {places.length === 0 && <p className="sheet-note">Nowhere to walk to from here.</p>}
+      {groups.map((g) => {
+        const list = places.filter((p) => p.group === g)
+        if (!list.length) return null
+        return (
+          <div key={g} className="dest-group">
+            <h3>{g}</h3>
+            <div className="dest-list">
+              {list.map((p) => (
+                <button key={p.id} type="button" className="dest" data-testid={`place-${p.id}`} onClick={() => goToPlace(p)}>
+                  <span className="dest-name">{p.label}</span>
+                  <span className="dest-dist">{Math.max(10, Math.round(p.dist / 10) * 10)} m</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      })}
+      <div className="row">
+        <button className="primary" type="button" onClick={() => ui.set({ whereTo: false })}>
+          Close
+        </button>
+      </div>
+    </section>
+  )
+}
+
+/** In the map view underground: which PATH level a tap walks to. */
+function LevelChips() {
+  const s = useStore(ui)
+  useEffect(() => {
+    // leaving the map, or changing level, starts from the level the player is on again
+    if (s.mapLevel && (!s.mapView || s.mapLevel === s.level)) ui.set({ mapLevel: null })
+  }, [s.mapView, s.mapLevel, s.level])
+  if (!s.mapView || (s.level !== 'path' && s.level !== 'pathLower')) return null
+  const picked = s.mapLevel ?? s.level
+  const chips = [
+    ['path', 'Concourse'],
+    ['pathLower', 'Lower level'],
+  ] as const
+  return (
+    <div className="level-chips" role="group" aria-label="Level to walk to" data-testid="level-chips">
+      {chips.map(([level, label]) => (
+        <button
+          key={level}
+          type="button"
+          className="level-chip"
+          aria-pressed={picked === level}
+          data-testid={`level-${level}`}
+          onClick={() => ui.set({ mapLevel: level === s.level ? null : level })}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /** Where should the taxi go: the places on the map. */
 function TaxiSheet() {
   const s = useStore(ui)
@@ -585,7 +654,7 @@ export function Hud() {
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.code === 'Escape') ui.set({ openMarker: null, settingsOpen: false })
+      if (e.code === 'Escape') ui.set({ openMarker: null, settingsOpen: false, whereTo: false })
       else if (e.code === 'KeyM' && !(e.target as HTMLElement)?.closest?.('input,textarea')) ui.set({ mapView: !ui.get().mapView })
     }
     window.addEventListener('keydown', k)
@@ -641,6 +710,8 @@ export function Hud() {
       <Toast />
       <Hint />
       <TaxiSheet />
+      <WhereToSheet />
+      <LevelChips />
       <SubwayRide />
       <MissionSheet />
       <SettingsSheet />

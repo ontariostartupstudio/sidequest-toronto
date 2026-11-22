@@ -7,13 +7,15 @@ import type { Collider, KinematicCharacterController } from '@dimforge/rapier3d-
 import * as THREE from 'three'
 import { JOY_RUN } from './input'
 import { pickMarker } from './Markers'
-import { pathLength } from './nav'
-import { cam, feedback, input, LEVEL_Y, nav, perf, physicsReady, player, PLAYER_HALF_HEIGHT, PLAYER_RADIUS, requests } from './runtime'
+import { pathLength, type Vec2 } from './nav'
+import type { Link } from './path'
+import { cam, feedback, input, LEVEL_Y, nav, navs, perf, physicsReady, player, PLAYER_HALF_HEIGHT, PLAYER_RADIUS, requests } from './runtime'
 import { MARKERS } from './level'
 import { markHintSeen, settings, ui } from './store'
 import { G_PLAYER, groups, RUN, WALK } from './constants'
 import { buildingAt, buildingFade, tapTargets } from './World'
-import { BIKE_SPEED, lockedBike, refresh as refreshRides } from './rides'
+import { BIKE_SPEED, lockedBike, refresh as refreshRides, takeLink } from './rides'
+import { isPathLevel, planRoute, type Leg, type Route } from './route'
 import { traffic } from './world/Traffic'
 
 /** A walk blocked by traffic waits this long (seconds, in all) before it gives up. */
@@ -41,8 +43,20 @@ function angleDelta(a: number, b: number) {
   return d
 }
 
-export function startWalkTo(goalX: number, goalZ: number, markerId: string | null, startedAt: number, elapsed = 0, silent = false): boolean {
-  const path = nav.findPath({ x: player.pos.x, z: player.pos.z }, { x: goalX, z: goalZ })
+/**
+ * Walk to a spot on this level. Inside a route (route.ts), `leg` carries the walk as planned and what comes after it:
+ * the stairs at the end and the legs on the next level.
+ */
+export function startWalkTo(
+  goalX: number,
+  goalZ: number,
+  markerId: string | null,
+  startedAt: number,
+  elapsed = 0,
+  silent = false,
+  leg?: { path?: Vec2[]; link?: Link; next?: Leg[] },
+): boolean {
+  const path = leg?.path ?? nav.findPath({ x: player.pos.x, z: player.pos.z }, { x: goalX, z: goalZ })
   if (!path || !path.length) {
     if (!silent) feedback.ring = { x: goalX, z: goalZ, t: performance.now(), ok: false }
     return false
@@ -50,10 +64,28 @@ export function startWalkTo(goalX: number, goalZ: number, markerId: string | nul
   const end = path[path.length - 1]
   // short hops walk, anything longer runs; the arrival ease-out is handled per frame
   const cruise = pathLength({ x: player.pos.x, z: player.pos.z }, path) > 6 ? RUN : WALK
-  player.walk = { path, index: 0, markerId, startedAt, elapsed, cruise }
+  player.walk = { path, index: 0, markerId, startedAt, elapsed, cruise, link: leg?.link, next: leg?.next }
   player.driver = 'path'
   if (!silent) feedback.ring = { x: end.x, z: end.z, t: performance.now(), ok: true }
   return true
+}
+
+/**
+ * Walk a planned route (route.ts): its first leg now; at the end of each leg the stairs are taken and the next leg
+ * starts on the new level.
+ */
+export function startRoute(route: Route, markerId: string | null, startedAt: number): boolean {
+  const [leg, ...rest] = route.legs
+  return startWalkTo(leg.x, leg.z, markerId, startedAt, 0, false, { ...leg, next: rest })
+}
+
+/** The end of a leg with stairs: take them (saying so), and walk on from the other end (silently: no tap ring). */
+function nextLeg(w: NonNullable<typeof player.walk>) {
+  const l = w.link!
+  takeLink(l)
+  ui.set({ toast: l.label })
+  const [leg, ...rest] = w.next ?? []
+  if (leg) startWalkTo(leg.x, leg.z, w.markerId, w.startedAt, w.elapsed, true, { ...leg, next: rest })
 }
 
 function openMarker(id: string, arrivedIn: number | null) {
@@ -134,12 +166,22 @@ export function Player() {
       gx = hitPoint.x
       gz = hitPoint.z
     } else return
-    const goal = nav.nearestWalkable({ x: gx, z: gz }, 25)
+    // in the map view underground the level chips pick which PATH level the tap walks to, across the stairs
+    const to = s.mapView && isPathLevel(player.level) && s.mapLevel ? s.mapLevel : player.level
+    const goal = navs[to].nearestWalkable({ x: gx, z: gz }, 25)
     if (!goal) {
       feedback.ring = { x: gx, z: gz, t: performance.now(), ok: false }
       return
     }
-    startWalkTo(goal.x, goal.z, null, t)
+    if (to === player.level) {
+      startWalkTo(goal.x, goal.z, null, t)
+      return
+    }
+    const route = planRoute(player.level, { x: player.pos.x, z: player.pos.z }, to, goal)
+    if (route && startRoute(route, null, t)) {
+      feedback.ring = { x: goal.x, z: goal.z, t: performance.now(), ok: true }
+      ui.set({ toast: to === 'pathLower' ? 'Walking to the lower level' : 'Walking up to the concourse' })
+    } else feedback.ring = { x: gx, z: gz, t: performance.now(), ok: false }
   }
 
   useFrame((_, rawDt) => {
@@ -175,6 +217,12 @@ export function Player() {
     if (taps.length) {
       const t = taps[taps.length - 1]
       handleTap(t.x, t.y, t.t)
+    }
+    if (requests.route) {
+      const r = requests.route
+      requests.route = null
+      if (ui.get().hint) ui.set({ hint: null })
+      startRoute(r, null, performance.now())
     }
     if (requests.walkToMarker) {
       const m = MARKERS.find((q) => q.id === requests.walkToMarker)
@@ -234,7 +282,8 @@ export function Player() {
         const elapsed = w.elapsed
         player.walk = null
         player.driver = null
-        if (id) openMarker(id, elapsed)
+        if (w.link) nextLeg(w)
+        else if (id) openMarker(id, elapsed)
       } else {
         const dir = to.clone().normalize()
         const speed = Math.min(w.cruise, Math.max(1.4, remaining * 2.4))
@@ -289,8 +338,10 @@ export function Player() {
         stuck.current.t = 0
         const w = player.walk
         const end = w.path[w.path.length - 1]
-        if (stuck.current.repaths++ < 1) startWalkTo(end.x, end.z, w.markerId, w.startedAt, w.elapsed, true)
-        else {
+        if (stuck.current.repaths++ < 1) {
+          // re-plan this leg; the stairs and legs after it stay as they were
+          startWalkTo(end.x, end.z, w.markerId, w.startedAt, w.elapsed, true, { link: w.link, next: w.next })
+        } else {
           player.walk = null
           stuck.current.repaths = 0
         }
