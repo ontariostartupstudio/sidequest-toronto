@@ -7,6 +7,7 @@ import { MARKERS } from './level'
 import { markerScreen } from './Markers'
 import { cam, feedback, perf, player } from './runtime'
 import { GRAPHICS, ui } from './store'
+import { clockLabel, gameNow, setClock } from './timeOfDay'
 
 const MAX_DOTS = 80
 
@@ -149,6 +150,8 @@ declare global {
     __sq?: {
       state: () => unknown
       markerScreen: (id: string) => { x: number; y: number } | null
+      /** set Toronto's clock ("HH:MM"): the smoke test walks the sky through a day */
+      setClock: (hhmm: string) => void
     }
   }
 }
@@ -172,9 +175,13 @@ export function TestHooks() {
         dpr: perf.dpr,
         latencyMs: perf.latencies.length ? perf.latencies.slice() : [],
         render: { calls: gl.info.render.calls, triangles: gl.info.render.triangles },
+        /** shader programs compiled so far: the sky must change without adding any */
+        programs: gl.info.programs?.length ?? 0,
+        clock: clockLabel(gameNow()),
         dprChanges: perf.dprChanges,
         fadeStarts: perf.fadeStarts,
       }),
+      setClock,
       markerScreen: (id) => {
         const m = MARKERS.find((q) => q.id === id)
         if (!m) return null

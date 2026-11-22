@@ -11,7 +11,7 @@ import { offsetRing, pointInRing, triangulate, type Pt, type Ring } from '../geo
 import type { House } from '../houses'
 import { DATA } from '../level'
 import type { TileData } from '../tiling'
-import { TOD } from '../timeOfDay'
+import { bindSky, nightness } from '../timeOfDay'
 import { batchedBuildingMaterial, facadeAtlas } from './buildingMaterial'
 import { useDistanceCull } from './cull'
 import { facadeKind, paletteFor, TILE_H, TILE_W, type FacadeKind } from './facades'
@@ -281,10 +281,14 @@ function Batches({ t }: { t: TileData }) {
 }
 
 // ---------- a tile's shop signs and Graffiti Alley murals: one mesh, one texture, one draw call ----------
+
+/** The signs' glow layer in daylight: one black texel shared by every tile. */
+const UNLIT = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat)
+UNLIT.colorSpace = THREE.SRGBColorSpace
+UNLIT.needsUpdate = true
 function Decals({ t }: { t: TileData }) {
   const { geo, mat, ranges, rest } = useMemo(() => {
-    const lit = TOD.windows > 0.2
-    const atlas = decalAtlas(t.signs, lit, t.murals.length > 0)
+    const atlas = decalAtlas(t.signs, t.murals.length > 0)
     const pos: number[] = []
     const uv: number[] = []
     const nrm: number[] = []
@@ -332,11 +336,19 @@ function Decals({ t }: { t: TileData }) {
     // decals sit a few centimetres off the wall; polygonOffset keeps them from flickering against it at a distance
     const mat = new THREE.MeshStandardMaterial({
       map: atlas.map,
-      ...(atlas.glow ? { emissive: 0xffffff, emissiveMap: atlas.glow, emissiveIntensity: TOD.windows * 1.4 } : {}),
+      emissive: 0xffffff,
+      // black until it gets dark, then the lettering: swapping one texture for another keeps the same shader
+      emissiveMap: UNLIT,
       roughness: 0.75,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -4,
+    })
+    bindSky(mat, (s) => {
+      // signs light up from dusk
+      const n = nightness(s)
+      if (n > 0.25 && mat.emissiveMap === UNLIT) mat.emissiveMap = atlas.glow()
+      mat.emissiveIntensity = mat.emissiveMap === UNLIT ? 0 : n * 1.75
     })
     return { geo, mat, ranges, rest: Float32Array.from(pos) }
   }, [t])
@@ -366,7 +378,7 @@ function Decals({ t }: { t: TileData }) {
       geo.dispose()
       mat.dispose()
       mat.map?.dispose()
-      mat.emissiveMap?.dispose()
+      if (mat.emissiveMap !== UNLIT) mat.emissiveMap?.dispose()
     },
     [geo, mat],
   )

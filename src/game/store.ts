@@ -33,6 +33,8 @@ export function useStore<T extends object>(store: Store<T>): T {
 
 export type TextSize = 's' | 'm' | 'l'
 export type Graphics = 'high' | 'low'
+/** Settings → Sky: Toronto's real time of day, or a pinned look */
+export type SkyPick = 'toronto' | 'day' | 'dusk' | 'night'
 export type Settings = {
   leftHanded: boolean
   reduceMotion: boolean
@@ -41,6 +43,7 @@ export type Settings = {
   showPerf: boolean
   /** high: sun shadows, people on the sidewalks; low: neither, and a lower resolution cap (older phones) */
   graphics: Graphics
+  sky: SkyPick
 }
 
 const KEY = 'sq.settings.v1'
@@ -54,6 +57,7 @@ function readSettings(): Settings {
     textSize: 'm',
     joystick: true,
     graphics: 'high',
+    sky: 'toronto',
     showPerf: typeof location !== 'undefined' && /[?&]debug\b/.test(location.search),
   }
   // URL overrides beat saved settings: ?debug shows the overlay, ?graphics=low|high picks the level

@@ -1,20 +1,19 @@
-// Sun (with shadows that follow the player), sky fill light, and clouds.
+// Sun (with shadows that follow the player), sky fill light, clouds, and the director that moves the sky on.
 
 import { useEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CENTRE, HALF_LENGTH } from './level'
 import { player } from './runtime'
 import { GRAPHICS } from './store'
-import { TOD } from './timeOfDay'
+import { nightness, sky, skyCss, stepSky } from './timeOfDay'
 
 /** Shadows cover this many metres around the player; the shadow map is spent where the camera looks. */
 const SHADOW_HALF = 38
 
 export function SkyLights() {
   const sun = useRef<THREE.DirectionalLight>(null)
-  const [sc, si, sp] = TOD.sun
-  const dir = useMemo(() => new THREE.Vector3(...sp).normalize(), [sp])
+  const hemi = useRef<THREE.HemisphereLight>(null)
   const big = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) > 700
   useEffect(() => {
     const l = sun.current
@@ -33,7 +32,15 @@ export function SkyLights() {
   }, [big])
   useFrame(() => {
     const l = sun.current
-    if (!l) return
+    const h = hemi.current
+    if (!l || !h) return
+    h.color.copy(sky.hemiSky)
+    h.groundColor.copy(sky.hemiGround)
+    h.intensity = sky.hemiI
+    l.color.copy(sky.sunColor)
+    l.intensity = sky.sunI
+    l.shadow.intensity = sky.shadow
+    const dir = sky.sunDir
     // follow the player in whole texels so shadow edges don't shimmer as the camera moves
     const texel = (SHADOW_HALF * 2) / l.shadow.mapSize.x
     const px = Math.round(player.pos.x / texel) * texel
@@ -44,8 +51,8 @@ export function SkyLights() {
   })
   return (
     <>
-      <hemisphereLight args={[TOD.hemi[0], TOD.hemi[1], TOD.hemi[2]]} />
-      <directionalLight ref={sun} intensity={si} color={sc} castShadow={TOD.shadows && GRAPHICS === 'high'} />
+      <hemisphereLight ref={hemi} />
+      <directionalLight ref={sun} castShadow={GRAPHICS === 'high'} />
     </>
   )
 }
@@ -54,7 +61,7 @@ export function SkyLights() {
 export function Clouds() {
   const geo = useMemo(() => new THREE.IcosahedronGeometry(1, 1), [])
   const mat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: TOD.cloud, roughness: 1, flatShading: true, fog: false, emissive: TOD.cloud, emissiveIntensity: 0.25 }),
+    () => new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true, fog: false, emissiveIntensity: 0.25 }),
     [],
   )
   const puffs = useMemo(() => {
@@ -75,12 +82,51 @@ export function Clouds() {
     }
     return out
   }, [])
-  if (!TOD.clouds) return null
+  const group = useRef<THREE.Group>(null)
+  const { gl, camera, scene } = useThree()
+  // compile the clouds' shader now, while they're still visible: a visit that starts at night hides them on the
+  // first frame, and dawn would otherwise compile it mid-game
+  useEffect(() => {
+    if (group.current) gl.compile(group.current, camera, scene)
+  }, [gl, camera, scene])
+  useFrame(() => {
+    mat.color.copy(sky.cloud)
+    mat.emissive.copy(sky.cloud)
+    // no clouds in the night sky (they'd show as pale lumps); hiding them compiles nothing
+    if (group.current) group.current.visible = nightness(sky) < 0.85
+  })
   return (
-    <group>
+    <group ref={group}>
       {puffs.map((q, i) => (
         <mesh key={i} geometry={geo} material={mat} position={q.p} scale={q.s} />
       ))}
     </group>
   )
+}
+
+/**
+ * Moves the sky on every frame: eases it towards Toronto's time (or the pinned look), and applies what isn't a
+ * light: fog colour, exposure, and the gradient behind the canvas.
+ */
+export function SkyDirector() {
+  const scene = useThree((s) => s.scene)
+  const gl = useThree((s) => s.gl)
+  const bg = useRef({ t: 0, css: '' })
+  useFrame((_, dt) => {
+    stepSky(Math.min(dt, 1))
+    if (scene.fog) scene.fog.color.copy(sky.fog)
+    gl.toneMappingExposure = sky.exposure
+    // with no shadows to see (night), skip drawing the shadow map; switching the pass off compiles nothing
+    gl.shadowMap.autoUpdate = sky.shadow > 0.02
+    const b = bg.current
+    b.t += dt
+    if (b.t < 0.5) return
+    b.t = 0
+    const css = skyCss()
+    if (css === b.css) return
+    b.css = css
+    const el = gl.domElement.parentElement?.closest<HTMLElement>('#game')
+    if (el) el.style.background = css
+  })
+  return null
 }

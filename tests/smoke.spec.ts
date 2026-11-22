@@ -100,6 +100,36 @@ test('page loads, keeps page zoom, no errors', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test("the sky follows Toronto's clock through a day without compiling a shader", async ({ page }) => {
+  // two simulated days at a few seconds a step: GitHub's GPU-less desktop runner draws at 1–2 fps
+  test.setTimeout(420_000)
+  const errors = watchErrors(page)
+  await load(page)
+  await expect(page.getByTestId('clock')).toHaveText(/^\d{1,2}:\d{2} (am|pm)$/)
+  // dusk lights the shop signs: the glow texture swaps in for a black one, same shader
+  const walk = async () => {
+    for (const hhmm of ['05:00', '07:30', '13:00', '16:45', '18:00', '23:30', '02:00']) {
+      await page.evaluate((t) => window.__sq!.setClock(t), hhmm)
+      await page.waitForTimeout(2600)
+    }
+  }
+  const programs = async () => (await page.evaluate(() => window.__sq!.state() as { programs: number })).programs
+  await page.waitForTimeout(3000)
+  const start = await programs()
+  await walk()
+  const day1 = await programs()
+  await walk()
+  const day2 = await programs()
+  console.log('PROGRAMS', JSON.stringify({ start, day1, day2 }))
+  // the player stands still, so nothing else should compile meanwhile; a change of the sky must not either
+  expect(day1, 'the first simulated day compiled new shaders').toBe(start)
+  expect(day2, 'the second simulated day compiled new shaders').toBe(day1)
+  // the game's clock, not the chip: on a GPU-less runner a frame takes seconds and the chip can lag behind
+  await page.evaluate(() => window.__sq!.setClock('22:00'))
+  expect((await page.evaluate(() => window.__sq!.state() as { clock: string })).clock).toBe('10:00 pm')
+  expect(errors).toEqual([])
+})
+
 test('tap a marker: the character walks there and the card opens', async ({ page }, info) => {
   const errors = watchErrors(page)
   await load(page)

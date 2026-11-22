@@ -9,7 +9,8 @@ import * as THREE from 'three'
 import { MARKER_Y } from '../game/Markers'
 import { cam, input, perf, player, requests, type Level } from '../game/runtime'
 import { doAction, goToPlace, pathPlaces, setBoost } from '../game/rides'
-import { hintSeen, settings, ui, useStore, type TextSize } from '../game/store'
+import { hintSeen, settings, ui, useStore, type SkyPick, type TextSize } from '../game/store'
+import { clockLabel, gameNow, onClockSet, pickSky, skyPick } from '../game/timeOfDay'
 import { tileState } from '../game/world/tiles'
 
 const KIND_LABEL = { city: 'City mission', nb: 'Neighbour mission', sp: 'Sponsored' } as const
@@ -323,6 +324,7 @@ function Toggle({ label, hint, on, onChange }: { label: string; hint?: string; o
 
 function SettingsSheet() {
   const s = useStore(settings)
+  const clock = useTorontoClock()
   const open = useStore(ui).settingsOpen
   if (!open) return null
   const sizes: [TextSize, string][] = [
@@ -359,6 +361,19 @@ function SettingsSheet() {
           {sizes.map(([k, l]) => (
             <button key={k} type="button" aria-pressed={s.textSize === k} onClick={() => settings.set({ textSize: k })}>
               {l}
+            </button>
+          ))}
+        </span>
+      </div>
+      <div className="seg" role="group" aria-label="Time of day">
+        <b>
+          Time of day
+          <small>Toronto now: {clock}</small>
+        </b>
+        <span>
+          {(['toronto', 'day', 'dusk', 'night'] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={skyPick() === k} onClick={() => pickSky(k)}>
+              {PICK_LABEL[k]}
             </button>
           ))}
         </span>
@@ -486,6 +501,23 @@ function useStreetName(onStreet: boolean) {
   }, [onStreet])
   return name
 }
+
+/** Toronto's time for the chip ("9:30 pm"), checked every 10 s. */
+function useTorontoClock() {
+  const [label, setLabel] = useState(() => clockLabel(gameNow()))
+  useEffect(() => {
+    const tick = () => setLabel(clockLabel(gameNow()))
+    const id = setInterval(tick, 10_000)
+    const off = onClockSet(tick)
+    return () => {
+      clearInterval(id)
+      off()
+    }
+  }, [])
+  return label
+}
+
+const PICK_LABEL: Record<SkyPick, string> = { toronto: 'Toronto', day: 'Day', dusk: 'Dusk', night: 'Night' }
 
 /** m:ss until the ride gets in, ticking. */
 function Countdown({ at }: { at: number }) {
@@ -645,6 +677,8 @@ export function Hud() {
   const st = useStore(settings)
   const s = useStore(ui)
   const street = useStreetName(s.level === 'street')
+  const clock = useTorontoClock()
+  const pick = skyPick()
 
   useEffect(() => {
     const px: Record<TextSize, string> = { s: '15px', m: '17px', l: '20px' }
@@ -667,7 +701,9 @@ export function Hud() {
       <OffscreenMarkersOnStreet />
       <div className="chip top-left">
         <b>{s.level === 'street' ? street : PLACE[s.level]}</b>
-        <span>{offline ? 'Map not loading · retrying' : s.ready ? 'Feel prototype' : 'Loading the block…'}</span>
+        <span data-testid="clock">
+          {offline ? 'Map not loading · retrying' : s.ready ? (pick === 'toronto' ? clock : `${clock} · ${PICK_LABEL[pick]} sky`) : 'Loading the block…'}
+        </span>
       </div>
       <PerfOverlay />
       <button
