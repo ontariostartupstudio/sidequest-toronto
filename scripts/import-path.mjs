@@ -96,7 +96,8 @@ for (const e of osm.elements) {
     if (t.subway !== 'yes' && t.level !== '-2') continue
     const f = floorOf(t.level ?? '-2')
     if (f !== -2) continue
-    platforms.push({ ring: e.geometry.map((p) => local(p.lon, p.lat)) })
+    // its own level too: Union's Line 1 platforms (-3) lie beneath the subway concourse (-2), not in it
+    platforms.push({ ring: e.geometry.map((p) => local(p.lon, p.lat)), level: +(t.level ?? -2) })
     continue
   }
   const lv = levels(t)
@@ -189,6 +190,24 @@ for (const c of connectors.filter((c) => c.to.floor === 0)) {
   exits.push({ floor: c.from.floor, at: c.from.at, top: c.to.at, name: (c.name && c.name !== 'PATH' ? c.name : null) ?? streetAt(c.to.at) })
 }
 const stairs = connectors.filter((c) => c.to.floor !== 0)
+// where a concourse walkway ends on a lower-level one (or the other way round), there's a way between them that OSM
+// tags on one level only (a few steps or a ramp drawn as part of one walkway): stairs there too. Only where one of
+// them ends: two walkways sharing a point mid-way at different depths is more likely a mapping slip than a link
+const ends = new Map()
+for (const c of corridors)
+  c.line.forEach(([x, z], i) => {
+    const k = `${x},${z}`
+    const e = ends.get(k) ?? { floors: new Set(), anEnd: false }
+    e.floors.add(c.floor)
+    if (i === 0 || i === c.line.length - 1) e.anEnd = true
+    ends.set(k, e)
+  })
+for (const [k, { floors: fl, anEnd }] of ends) {
+  if (!anEnd || !(fl.has(-1) && fl.has(-2))) continue
+  const at = k.split(',').map(Number)
+  if (stairs.some((s) => Math.hypot(s.from.at[0] - at[0], s.from.at[1] - at[1]) < 8)) continue
+  stairs.push({ from: { at, floor: -2 }, to: { at, floor: -1 }, name: null })
+}
 
 const out = {
   source: '© OpenStreetMap contributors (ODbL)',
