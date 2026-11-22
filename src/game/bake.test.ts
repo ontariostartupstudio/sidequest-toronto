@@ -2,9 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { bakeWorld } from './bake'
 import { BUILDINGS, DATA, OBSTACLES, PROPS, SIGNS } from './place'
+import { floorOfLevel } from './path'
+import { navs } from './runtime'
 import { TILE } from './tiling'
 
-const { index, nav, tiles } = bakeWorld()
+const { index, nav, tiles, exits } = bakeWorld()
 const json = (v: unknown) => JSON.parse(JSON.stringify(v))
 const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'))
 
@@ -46,5 +48,25 @@ describe('the baked street world', () => {
     // raw JSON; both compress about 6× (the nav grid's runs to ~50 KB)
     expect(JSON.stringify(index).length).toBeLessThan(400_000)
     expect(JSON.stringify(nav).length).toBeLessThan(600_000)
+  })
+
+  it('opens every PATH exit on the playable street that can be reached underground onto that street (P1-2)', () => {
+    // the rest are corridor pieces OSM doesn't connect, or past the part of the PATH built so far: no way to them
+    const ok = new Set(['door', 'shares a door', 'not connected underground', 'not in the PATH built so far'])
+    expect(exits.filter((e) => !ok.has(e.outcome)).map((e) => `${e.exit.name} ${e.exit.top}: ${e.outcome}`)).toEqual([])
+    expect(exits.filter((e) => e.outcome === 'door' || e.outcome === 'shares a door').length).toBeGreaterThanOrEqual(45)
+    expect(index.pathDoors.length).toBe(exits.filter((e) => e.outcome === 'door').length)
+  })
+
+  it('puts each PATH door on walkable ground at both ends, and in reach of a walk from Osgoode', () => {
+    const osgoode = { x: 1430, z: 14 }
+    for (const d of index.pathDoors) {
+      expect(navs.street.walkableAt(d), `${d.name} street`).toBe(true)
+      expect(floorOfLevel(d.level)!.nav.walkableAt({ x: d.px, z: d.pz }), `${d.name} below`).toBe(true)
+      expect(navs.street.findPath(osgoode, d), `${d.name} from Osgoode`).not.toBeNull()
+      expect(Math.hypot(d.nx, d.nz)).toBeCloseTo(1, 1)
+      // its sign stands clear of every wall
+      expect(navs.street.walkableAt({ x: d.sx, z: d.sz }), `${d.name} sign`).toBe(true)
+    }
   })
 })

@@ -7,9 +7,12 @@ import { bbox, convexPieces, distSqPointSeg, pointInRing, signedArea, type Pt, t
 import { hash } from './hash'
 import { houseFor, onSideStreet, type House } from './houses'
 import type { Footprint, Road } from './level'
-import { NAV_CELL, NAV_INFLATE, PAGE, TILE, tileKey, type Awning, type Hull, type Mural, type NavPages, type TileBuilding, type TileData, type WorldIndex } from './tiling'
+import { NAV_CELL, NAV_INFLATE, PAGE, TILE, tileKey, type Awning, type Hull, type Mural, type NavPages, type PathDoor, type TileBuilding, type TileData, type WorldIndex } from './tiling'
 import { NavGrid } from './nav'
-import { BOUNDS, BUILDINGS, DATA, FURNITURE, HOUSES, isDowntown, OBSTACLES, OUTSIDE, PROPS, ROADS, SIGNS } from './place'
+import { BOUNDS, BUILDINGS, DATA, FURNITURE, HOUSES, isDowntown, OBSTACLES, OUTSIDE, PROPS, REGIONS, ROADS, SIGNS } from './place'
+import { PATH, pathWorld, type FloorId, type PathFloor } from './path'
+import { inRegions } from './regions'
+import { namedStreets, shortName, streetName } from './streets'
 import { nearestRoad, readable, STREET_LIFE } from './streetLife'
 
 const r2 = (v: number) => Math.round(v * 100) / 100
@@ -145,11 +148,9 @@ const roundProp = (p: Footprint): Footprint => ({
  * obstacle), 2 = clear (every point of the cell is NAV_INFLATE clear, so a straight line through clear cells
  * never shaves a corner). Pages are run-length encoded: [value, run, value, run, ...] over the page's cells.
  */
-function navPages(): NavPages {
+function navPages(walk: NavGrid): NavPages {
   // the parts of the bounding box outside the playable area are obstacles too
-  const all = [...OBSTACLES, ...OUTSIDE]
-  const walk = new NavGrid(BOUNDS, all, NAV_INFLATE, NAV_CELL)
-  const clear = new NavGrid(BOUNDS, all, NAV_INFLATE + (NAV_CELL * Math.SQRT2) / 2, NAV_CELL)
+  const clear = new NavGrid(BOUNDS, [...OBSTACLES, ...OUTSIDE], NAV_INFLATE + (NAV_CELL * Math.SQRT2) / 2, NAV_CELL)
   const pages: Record<string, number[]> = {}
   const i0 = Math.floor(BOUNDS.minX / TILE)
   const i1 = Math.floor((BOUNDS.maxX - 1e-6) / TILE)
@@ -182,10 +183,149 @@ function navPages(): NavPages {
   return { cell: NAV_CELL, pages }
 }
 
+// ---------- the PATH's doors to the street ----------
+/**
+ * How far (metres) from where OSM maps an exit's top its street door may be: many come up inside a tower's lobby, and
+ * the door is out at the tower's frontage (one lobby in the First Canadian Place block is 70 m from its street).
+ */
+const LOBBY_REACH = 80
+/** Exits whose street ends are this close (metres) share one door. */
+const DOOR_MERGE = 6
+
+/**
+ * Which cells of each PATH floor can be walked to from St Andrew (across the stairs between the floors): OSM leaves
+ * a few corridor pieces unconnected, and a door down into one would strand the player.
+ */
+function reachableFromStAndrew(floors: Record<FloorId, PathFloor>, standrewUp: { x: number; z: number }[]) {
+  const seen = { [-1]: new Uint8Array(floors[-1].cols * floors[-1].rows), [-2]: new Uint8Array(floors[-2].cols * floors[-2].rows) } as Record<FloorId, Uint8Array>
+  const queue: [FloorId, number][] = []
+  const seed = (id: FloorId, x: number, z: number) => {
+    const n = floors[id].nav
+    const [c, r] = n.toCell({ x, z })
+    if (!n.walkable(c, r) || seen[id][r * n.cols + c]) return
+    seen[id][r * n.cols + c] = 1
+    queue.push([id, r * n.cols + c])
+  }
+  for (const u of standrewUp) seed(-1, u.x, u.z)
+  for (;;) {
+    while (queue.length) {
+      const [id, i] = queue.pop()!
+      const n = floors[id].nav
+      const c = i % n.cols
+      const r = (i - c) / n.cols
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const cc = c + dc
+        const rr = r + dr
+        if (!n.walkable(cc, rr) || seen[id][rr * n.cols + cc]) continue
+        seen[id][rr * n.cols + cc] = 1
+        queue.push([id, rr * n.cols + cc])
+      }
+    }
+    // stairs from reached ground take the search to the other floor
+    for (const id of [-1, -2] as FloorId[])
+      for (const l of floors[id].links) {
+        if (l.to.level !== 'path' && l.to.level !== 'pathLower') continue
+        const n = floors[id].nav
+        const [c, r] = n.toCell(l)
+        if (seen[id][r * n.cols + c]) seed(l.to.level === 'path' ? -1 : -2, l.to.x, l.to.z)
+      }
+    if (!queue.length) break
+  }
+  return (id: FloorId, x: number, z: number) => {
+    const n = floors[id].nav
+    const [c, r] = n.toCell({ x, z })
+    return n.walkable(c, r) && seen[id][r * n.cols + c] === 1
+  }
+}
+
+/**
+ * Where an exit whose top OSM maps at (x, z) opens onto the street: out from there towards the street it's named
+ * after, or the nearest street if it has no name: the first walkable spot on the way, the building's frontage.
+ */
+function doorOnStreet(walk: NavGrid, named: Road[], x: number, z: number, name: string | null) {
+  const here = walk.walkableAt({ x, z }) ? { x, z } : null
+  if (here) return here
+  // towards its own street, or (unnamed, or a name no street here has) the nearest one
+  const own = name ? named.filter((r) => shortName(r.name!) === name) : []
+  const on = own.length ? own : named
+  const [qx, qz] = nearestRoad(x, z, on).q
+  const len = Math.hypot(qx - x, qz - z)
+  if (len > LOBBY_REACH) return null
+  for (let t = 0; t <= len; t += 0.5) {
+    const p = { x: x + ((qx - x) * t) / len, z: z + ((qz - z) * t) / len }
+    if (walk.walkableAt(p)) return p
+  }
+  return walk.nearestWalkable({ x: qx, z: qz }, 10)
+}
+
+/**
+ * Every PATH exit whose door is on the playable street becomes a door both ways: its walkable spot on the street
+ * (nearest to where OSM maps it, often inside a tower's lobby) and its spot underground, connected to St Andrew.
+ */
+/** What became of each PATH exit whose top is on the playable street (the tests check every one is accounted for). */
+export type ExitOutcome = 'door' | 'shares a door' | 'not in the PATH built so far' | 'not connected underground' | 'no street door'
+
+function pathDoors(walk: NavGrid) {
+  const { floors, standrewUp } = pathWorld()
+  const reached = reachableFromStAndrew(floors, standrewUp)
+  const named = namedStreets(ROADS)
+  const doors: PathDoor[] = []
+  const outcomes: { exit: (typeof PATH.exits)[number]; outcome: ExitOutcome }[] = []
+  // the concourse's exits first: where two share a door, it opens onto the main level
+  for (const e of [...PATH.exits].sort((a, b) => b.floor - a.floor)) {
+    const [tx, tz] = e.top
+    if (!inRegions(REGIONS, tx, tz)) continue
+    const f = floors[e.floor]
+    const out = (outcome: ExitOutcome) => outcomes.push({ exit: e, outcome })
+    const below = f.nav.nearestWalkable({ x: e.at[0], z: e.at[1] }, 6)
+    if (!below) {
+      out('not in the PATH built so far')
+      continue
+    }
+    if (!reached(e.floor, below.x, below.z)) {
+      out('not connected underground')
+      continue
+    }
+    const street = doorOnStreet(walk, named, tx, tz, e.name)
+    if (!street) {
+      out('no street door')
+      continue
+    }
+    if (doors.some((d) => Math.hypot(d.x - street.x, d.z - street.z) < DOOR_MERGE)) {
+      out('shares a door')
+      continue
+    }
+    out('door')
+    // the sign faces the street, beside the door (where the player comes out) on whichever side has room
+    const q = nearestRoad(street.x, street.z, named).q
+    const len = Math.hypot(q[0] - street.x, q[1] - street.z) || 1
+    const nx = (q[0] - street.x) / len
+    const nz = (q[1] - street.z) / len
+    const spots = [1.3, -1.3, 2, -2].map((s) => ({ x: street.x + nx * 0.3 + nz * s, z: street.z + nz * 0.3 - nx * s }))
+    const sign = spots.find((p) => walk.walkableAt(p)) ?? { x: street.x + nx * 1.2, z: street.z + nz * 1.2 }
+    doors.push({
+      name: e.name ?? streetName(named, street.x, street.z),
+      x: r2(street.x),
+      z: r2(street.z),
+      nx: r2(nx),
+      nz: r2(nz),
+      sx: r2(sign.x),
+      sz: r2(sign.z),
+      level: f.level,
+      px: r2(below.x),
+      pz: r2(below.z),
+    })
+  }
+  return { doors, outcomes }
+}
+
 /** Blocks this tall (metres) also get a far stand-in: from Queen West, downtown's towers are well past the tiles drawn. */
 const FAR_MIN_H = 35
 
 export function bakeWorld() {
+  // the street's walkable cells (the parts of the bounding box outside the playable area are obstacles too)
+  const walk = new NavGrid(BOUNDS, [...OBSTACLES, ...OUTSIDE], NAV_INFLATE, NAV_CELL)
+  const doors = pathDoors(walk)
   const tiles = new Map<string, TileData>()
   const tile = (k: string) => {
     let t = tiles.get(k)
@@ -272,7 +412,8 @@ export function bakeWorld() {
     tiles: tileList,
     reach,
     far,
+    pathDoors: doors.doors,
   }
-  return { index, nav: navPages(), tiles }
+  return { index, nav: navPages(walk), tiles, exits: doors.outcomes }
 }
 

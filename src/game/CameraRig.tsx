@@ -116,14 +116,16 @@ export function CameraRig() {
     look.set(player.pos.x, player.pos.y + THREE.MathUtils.lerp(0.75, -0.85, z), player.pos.z).add(lookAhead)
 
     const dir = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(cam.yaw) * Math.cos(pitch))
-    let allowed = query.allowed ? query.allowed(look, dir, dist) : dist
-    // never below the street
+    // never below the street, and underground never above the ceiling (except the map, which looks down through it:
+    // ceilings are one-sided, so from above the corridors read as a plan). These come before the wall check, so it
+    // checks where the camera will really be: underground, the full distance is often above the ceiling, clear of
+    // everything, while the spot under the ceiling is inside the rock.
+    let want = dist
     const floor = LEVEL_Y[player.level] + 0.35
-    if (look.y + dir.y * allowed < floor && dir.y < 0) allowed = Math.max(0.5, (floor - look.y) / dir.y)
-    // and underground, never above the ceiling (its collider keeps the camera out, not from looking over) — except
-    // the map, which looks down through it (ceilings are one-sided: from above, the corridors read as a plan)
+    if (look.y + dir.y * want < floor && dir.y < 0) want = Math.max(0.5, (floor - look.y) / dir.y)
     const roof = LEVEL_Y[player.level] + LEVEL_CEILING[player.level] - 0.3
-    if (cam.zoom <= 0.75 && look.y + dir.y * allowed > roof && dir.y > 0) allowed = Math.max(0.5, (roof - look.y) / dir.y)
+    if (cam.zoom <= 0.75 && look.y + dir.y * want > roof && dir.y > 0) want = Math.max(0.5, (roof - look.y) / dir.y)
+    const allowed = query.allowed ? query.allowed(look, dir, want) : want
     // pull in instantly (never show a wall's inside), ease back out slowly
     cam.dist = allowed < cam.dist ? allowed : cam.dist + (allowed - cam.dist) * (1 - Math.exp(-dt * (reduce ? 30 : 3.5)))
     pc.position.copy(look).addScaledVector(dir, cam.dist)

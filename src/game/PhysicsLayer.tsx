@@ -260,6 +260,9 @@ function PathColliders() {
   return on ? <PathBoxes /> : null
 }
 
+/** How thick (metres) the rock around each PATH floor's edge is. */
+const ROCK_EDGE = 20
+
 function PathBoxes() {
   const boxes = useMemo(
     () =>
@@ -269,9 +272,16 @@ function PathBoxes() {
         const cz = (minZ + maxZ) / 2
         const hx = (maxX - minX) / 2
         const hz = (maxZ - minZ) / 2
+        // solid rock all round the floor's edge too: an exit at the edge would otherwise let the camera out
+        const E = ROCK_EDGE
+        const yc = f.y + PATH_CEILING / 2
         return [
-          { half: [hx, 0.5, hz], at: [cx, f.y - 0.5, cz], g: G_GROUND },
-          { half: [hx, 0.5, hz], at: [cx, f.y + PATH_CEILING + 0.5, cz], g: G_BUILDING },
+          { half: [hx + E, 0.5, hz + E], at: [cx, f.y - 0.5, cz], g: G_GROUND },
+          { half: [hx + E, 0.5, hz + E], at: [cx, f.y + PATH_CEILING + 0.5, cz], g: G_BUILDING },
+          { half: [E / 2, PATH_CEILING / 2, hz + E], at: [minX - E / 2, yc, cz], g: G_BUILDING },
+          { half: [E / 2, PATH_CEILING / 2, hz + E], at: [maxX + E / 2, yc, cz], g: G_BUILDING },
+          { half: [hx, PATH_CEILING / 2, E / 2], at: [cx, yc, minZ - E / 2], g: G_BUILDING },
+          { half: [hx, PATH_CEILING / 2, E / 2], at: [cx, yc, maxZ + E / 2], g: G_BUILDING },
           ...f.rock.map((r) => ({
             half: [(r.x1 - r.x0) / 2, PATH_CEILING / 2, (r.z1 - r.z0) / 2],
             at: [(r.x0 + r.x1) / 2, f.y + PATH_CEILING / 2, (r.z0 + r.z1) / 2],
