@@ -4,7 +4,8 @@
 // file has the map-wide part: streets, tracks, parks, skyline, the playable area, and the test markers.
 
 import index from './data/world/index.json'
-import { distSqPointSeg, type Pt, type Ring } from './geom'
+import type { Pt, Ring } from './geom'
+import { namedStreets, streetName } from './streets'
 import type { FurnitureKind } from './streetLife'
 import type { WorldIndex } from './tiling'
 
@@ -65,30 +66,9 @@ export const HALF_LENGTH = Math.max(
   ...[DATA.context.minX, DATA.context.maxX].flatMap((x) => [DATA.context.minZ, DATA.context.maxZ].map((z) => Math.hypot(x - CENTRE[0], z - CENTRE[1]))),
 )
 
-const NAMED = ROADS.filter((r) => r.name && r.w >= 7 && r.kind !== 'service')
-const SHORT: [RegExp, string][] = [
-  [/ Street West$/, ' St W'],
-  [/ Street East$/, ' St E'],
-  [/ Street$/, ' St'],
-  [/ Avenue$/, ' Ave'],
-]
+const NAMED = namedStreets(ROADS)
 /** The street a spot is on (the nearest named street, as the signs abbreviate it: "King St W"). */
-export function streetNameAt(x: number, z: number) {
-  let best = Infinity
-  let name = ''
-  for (const r of NAMED)
-    for (let i = 1; i < r.line.length; i++) {
-      const [ax, az] = r.line[i - 1]
-      const [bx, bz] = r.line[i]
-      const d = Math.sqrt(distSqPointSeg(x, z, ax, az, bx, bz)) - r.w / 2
-      if (d < best) {
-        best = d
-        name = r.name!
-      }
-    }
-  for (const [re, to] of SHORT) name = name.replace(re, to)
-  return name
-}
+export const streetNameAt = (x: number, z: number) => streetName(NAMED, x, z)
 
 export type MarkerKind = 'city' | 'nb' | 'sp'
 

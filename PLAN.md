@@ -86,7 +86,7 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
 |---|---|---|
 | P1-0 · Streaming tiles — **done, merged 2026-11-20 (PR #4)** (Bach, 2026-11-19: "tiles first", as P1-2's first slice) | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
 | P1-1 · St Andrew + the first PATH — **built, on production** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
-| P1-2 · The streets above (Bach, 2026-11-20: "University to Bay"; plan approved 2026-11-21) — **2a streets merged 2026-11-21 (PR #5); 2b exits next** | Downtown street tiles over the PATH, University → Bay and Queen → Front (57 of the 86 PATH exits), in two PRs: **2a** the streets, **2b** the exits work both ways | Every PATH exit in the slice lands on a modelled street |
+| P1-2 · The streets above (Bach, 2026-11-20: "University to Bay"; plan approved 2026-11-21) — **2a streets merged 2026-11-21 (PR #5); 2b exits built, in review** | Downtown street tiles over the PATH, University → Bay and Queen → Front (57 of the 86 PATH exits), in two PRs: **2a** the streets, **2b** the exits work both ways | Every PATH exit in the slice lands on a modelled street |
 | P1-3 · Getting around the PATH | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
 | P1-4 · More of the network, more City missions, accounts | Per the pitch | Per the pitch |
 
@@ -112,7 +112,7 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
 - **Levels:** `street`, `osgoode`, `standrew`, `path` (-1), `pathLower` (-2), each with its own floor height, ceiling
   and nav grid. The HUD's banner names the part of the PATH you're in (nearest named concourse or promenade) and how
   far St Andrew and Union are.
-- **Not yet:** exits are signs (their streets come with P1-2); Union's Line 1 platform isn't a station yet; a few
+- **Not yet:** exits outside P1-2's slice are signs; Union's Line 1 platform isn't a station yet; a few
   mapped corridor pieces that OSM doesn't connect stay unreachable; tap-to-walk works on one floor at a time (P1-3).
 
 #### P1-2 detail (the streets above)
@@ -139,7 +139,19 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
   for it, up to 30 s, instead of giving up (more cars now: 54 on High, 22 on Low, for the bigger map).
 - **Measured:** start-up at Queen West 5.8 s / 66 MB heap vs `main` 5.3–5.6 s / 63 MB (headless, software GL), for
   a map about 1.5× the size.
-- **2b, the exits (next PR):** tapping a PATH exit brings you up at its door; street doors signed "PATH" go down.
+- **2b, the exits (built):** every PATH exit whose top is on the playable street and that can be reached
+  underground is a door both ways: 49 doors for 51 exits (two share one). Underground, standing by an exit offers
+  "Up to King St W"; on the street, a free-standing "PATH" sign (plain lettering, no logo) stands by each door and
+  standing there offers "Down to the PATH". The bake works the doors out (`bake.ts` pathDoors): the street door is
+  the first walkable spot from the exit's mapped top towards the street it's named after (many come up inside tower
+  lobbies, up to 70 m in), and the PATH end has to connect to St Andrew across the stairs. Of the 62 exits in the
+  slice, 8 are in corridor pieces OSM doesn't connect and 3 lie past the PATH built so far: no way to them
+  underground, so no door (`bake.test.ts` accounts for every one).
+- **Camera fixes found on the way:** the camera now applies its floor and ceiling limits before checking for walls
+  (underground, the full distance was above the ceiling, clear of everything, while the spot under it was in the
+  rock: at a dead-end exit the camera sat in the rock looking at the sky). Through a door it turns to look back at
+  the player from the open side. The PATH's floors have solid rock round their edges. Off-screen marker pills that
+  can't find room by sliding now take the nearest free spot on any edge (with five markers they could overlap).
 
 #### P1-0 detail (streaming tiles)
 
@@ -383,3 +395,6 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   traffic. `/code-review` (high): 8 findings, all fixed.
 - 2026-11-21 — PR #5 (P1-2 2a) merged into `main` on Bach's go-ahead, all checks green and no open review comments;
   production passed the smoke checks (10/10) and serves the downtown tiles. Next: P1-2 2b (PATH exits both ways).
+- 2026-11-21 — P1-2 2b built (see P1-2 detail): the PATH's exits work both ways, 49 doors on the downtown streets
+  with "PATH" signs; every exit reachable underground in the slice lands on a modelled street. `/code-review`
+  (high): 5 findings, all fixed.

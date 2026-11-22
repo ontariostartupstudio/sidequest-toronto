@@ -87,6 +87,16 @@ function OffscreenMarkers() {
       for (let i = 0; i < doneCount; i++) if (Math.abs(doneX[i] - x) < PILL_W && Math.abs(doneY[i] - y) < PILL_H) return false
       return true
     }
+    /** The best free spot so far for a crowded pill (nearestFree keeps it). */
+    const spare = { d: Infinity, x: 0, y: 0 }
+    const nearestFree = (x: number, y: number, x0: number, y0: number) => {
+      const d = Math.hypot(x - x0, y - y0)
+      if (d < spare.d && free(x, y)) {
+        spare.d = d
+        spare.x = x
+        spare.y = y
+      }
+    }
     const tick = () => {
       raf = requestAnimationFrame(tick)
       const camera = cam.camera
@@ -146,7 +156,8 @@ function OffscreenMarkers() {
         if (btn.getAttribute('aria-label') !== aria) btn.setAttribute('aria-label', aria)
       }
       // Lay pills out inside the band without overlapping each other or the character: try the natural spot,
-      // then slide along the pill's own edge, then spill onto the top edge (never into the thumb zone).
+      // then slide along the pill's own edge, then spill onto the top edge, then take the nearest free spot on any
+      // edge (never into the thumb zone).
       doneCount = 0
       for (let i = 0; i < placedCount; i++) {
         const x0 = clampX(slotX[i])
@@ -175,6 +186,19 @@ function OffscreenMarkers() {
             hy = y
             found = true
           }
+        }
+        // still crowded: any free spot on the left, right or top edge, the nearest to the natural one
+        if (!found) {
+          spare.d = Infinity
+          spare.x = hx
+          spare.y = hy
+          for (let y = box.t + PILL_H / 2; y <= box.b - PILL_H / 2; y += PILL_H / 2) {
+            nearestFree(box.l + PILL_W / 2, y, x0, y0)
+            nearestFree(box.r - PILL_W / 2, y, x0, y0)
+          }
+          for (let x = box.l + PILL_W / 2; x <= box.r - PILL_W / 2; x += PILL_W / 2) nearestFree(x, box.t + PILL_H / 2, x0, y0)
+          hx = spare.x
+          hy = spare.y
         }
         slotX[i] = hx
         slotY[i] = hy

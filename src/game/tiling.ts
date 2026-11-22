@@ -45,6 +45,25 @@ export type WorldIndex = {
   reach: number[]
   /** each tile's tall blocks as boxes [x, z, width, depth, height], drawn while the tile itself isn't */
   far: Record<string, number[][]>
+  /** the PATH's doors to the playable street, both ways */
+  pathDoors: PathDoor[]
+}
+
+/**
+ * A PATH exit that works both ways: (x, z) is its door on the street, facing (nx, nz) towards the street, with its
+ * sign at (sx, sz); (px, pz) is where it comes out on `level`, underground.
+ */
+export type PathDoor = {
+  name: string
+  x: number
+  z: number
+  nx: number
+  nz: number
+  sx: number
+  sz: number
+  level: 'path' | 'pathLower'
+  px: number
+  pz: number
 }
 
 /** The nav grid, one run-length encoded page per tile with any walkable cell (see bake.ts navPages). */

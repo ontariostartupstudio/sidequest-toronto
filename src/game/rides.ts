@@ -97,6 +97,34 @@ function endRide(note?: string) {
 }
 
 const ENTRANCE_REACH = 5
+/** The PATH's doors to the street (baked: world/tiling.ts PathDoor), both ways. */
+const DOORS = DATA.pathDoors
+/** Standing this close (metres) to a PATH door on the street, the HUD offers the way down. */
+const DOOR_STAND = 4
+
+/**
+ * Just through a door: the camera looks back at the player from (dx, dz), the open side (the street, or the PATH's
+ * corridor), with the player facing it, the door behind them. Behind a player facing away from it, the camera would
+ * be pressed into the doorway.
+ */
+function lookBackFrom(dx: number, dz: number) {
+  cam.yaw = Math.atan2(dx, dz)
+  player.facing = cam.yaw + Math.PI
+}
+
+/** The way along the walkway from a spot on the current level: the direction with the longest clear run (unit). */
+function openWay(x: number, z: number) {
+  let best = { x: 0, z: 1, run: -1 }
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2
+    const dx = Math.sin(a)
+    const dz = Math.cos(a)
+    let run = 0
+    while (run < 12 && nav.walkableAt({ x: x + dx * (run + 0.5), z: z + dz * (run + 0.5) })) run += 0.5
+    if (run > best.run) best = { x: dx, z: dz, run }
+  }
+  return best
+}
 const STAIRS_REACH = 8
 const LINK_REACH = 5
 
@@ -129,11 +157,12 @@ function stationActions(st: Station): RideAction[] {
   return out
 }
 
-/** In the PATH: stairs to the other floor or down to the platform. */
+/** In the PATH: an exit up to the street, stairs to the other floor or down to the platform. */
 function pathActions(level: Level): RideAction[] {
   const f = floorOfLevel(level)
   if (!f) return []
-  return f.links.flatMap((l, i) => (near(l.x, l.z, LINK_REACH) ? [{ id: `link-${i}`, label: l.label }] : []))
+  const up = DOORS.flatMap((d, i) => (d.level === level && near(d.px, d.pz, LINK_REACH) ? [{ id: `path-up-${i}`, label: `Up to ${d.name}` }] : []))
+  return [...up.slice(0, 1), ...f.links.flatMap((l, i) => (near(l.x, l.z, LINK_REACH) ? [{ id: `link-${i}`, label: l.label }] : []))]
 }
 
 /** What the player can do right now, most relevant first. */
@@ -171,6 +200,8 @@ export function availableActions(): RideAction[] {
     if (b.along < taxi.len / 2 + 1 && b.side < TAXI_REACH) out.push({ id: 'taxi-in', label: 'Get in the taxi' })
   }
   if (ENTRANCES.some((e) => near(e.x, e.z, ENTRANCE_REACH))) out.push({ id: 'enter-station', label: 'Enter Osgoode station' })
+  const door = DOORS.findIndex((d) => near(d.x, d.z, DOOR_STAND))
+  if (door >= 0) out.push({ id: `path-down-${door}`, label: 'Down to the PATH' })
   if (docks.some((d) => near(d.x!, d.z!, DOCK_REACH))) out.push({ id: 'bike', label: 'Take a Bike Share bike' })
   if (lockedBike.at && near(lockedBike.at.x, lockedBike.at.z, DOCK_REACH)) out.push({ id: 'unlock', label: 'Ride your bike' })
   if (!taxi) out.push({ id: 'taxi-call', label: 'Call a taxi', secondary: true })
@@ -344,6 +375,22 @@ export function doAction(id: string, arg?: string) {
       break
     }
     default: {
+      // a PATH door: down into the PATH from the street, or up to the street at its door
+      const door = /^path-(up|down)-(\d+)$/.exec(id)
+      if (door) {
+        const d = DOORS[+door[2]]
+        if (!d) return
+        if (door[1] === 'down') {
+          setLevel(d.level, d.px, d.pz)
+          const open = openWay(d.px, d.pz)
+          lookBackFrom(open.x, open.z)
+        } else {
+          // (the place chip names the street)
+          setLevel('street', d.x, d.z)
+          lookBackFrom(d.nx, d.nz)
+        }
+        break
+      }
       // stairs in the PATH: to the other floor, or down to St Andrew's platform
       const m = /^link-(\d+)$/.exec(id)
       const l = m ? floorOfLevel(player.level)?.links[+m[1]] : null
