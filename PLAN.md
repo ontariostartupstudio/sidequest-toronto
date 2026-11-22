@@ -439,3 +439,12 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - 2026-11-21 — PRs #7, #8, #9 (P1-3) merged into `main` in order on Bach's go-ahead, each with all checks green and
   no open review comments; production passed the smoke checks (10/10). P1-3 is done. Next: P1-4 (more of the
   network, more City missions, accounts, per the pitch) and Bach's call on Phase 0 Step 3.
+- 2026-11-22 — Launch basics (Bach: "keep going til launchable"): a share card for shared links (`public/og.jpg`,
+  1200×630, from the game on Queen West, with Open Graph and Twitter tags), an iPhone icon, a web manifest with
+  192 and 512 px icons, and `favicon.ico`. Still to do for a public launch: a domain (production stays
+  `noindex` and `robots.txt` disallows all while it's on `*.vercel.app`; a sitemap waits for the domain), Vercel Web
+  Analytics switched on in the project's settings (the script 404s and fails the smoke check until then), and a
+  privacy note, terms and a contact address once the company approves the text. Re-shoot the share card once
+  Step 3's missions replace the test markers (it shows markers 1 and 2), and change `og:url` and `og:image` in
+  `index.html` when the domain arrives.
+
