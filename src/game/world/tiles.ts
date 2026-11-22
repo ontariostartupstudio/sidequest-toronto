@@ -12,25 +12,25 @@ import { TILE, type TileData } from '../tiling'
 import { FOG_FAR } from './cull'
 
 /**
- * Drawn: the tile's square is within this of the camera. Things belong to the tile of their centre and reach up to
- * DATA.overhang outside it, so this goes that much past the fog: nothing inside the fog is ever missing.
+ * Drawn: the tile's square is within this of the camera, plus the tile's reach. Things belong to the tile of their
+ * centre and reach up to `reach` outside it, so this goes that much past the fog: nothing inside the fog is missing.
  */
-export const SHOW_R = FOG_FAR + DATA.overhang + 15
+const SHOW = FOG_FAR + 15
 /** Fetched ahead, so a tile's data is here before it's needed. */
-const FETCH_R = SHOW_R + 160
-/** Dropped: geometry disposed (and the data forgotten) past this, well clear of SHOW_R so edges don't flap. */
-const DROP_R = SHOW_R + 240
-/** Colliders: tiles this close to the player (the player, camera and nearby vehicles are all that touch them). */
-export const PHYS_R = 120 + DATA.overhang
+const FETCH = SHOW + 160
+/** Dropped: geometry disposed (and the data forgotten) past this, well clear of SHOW so edges don't flap. */
+const DROP = SHOW + 240
+/** Colliders: tiles this close to the player, plus their reach (the player, camera and nearby vehicles are all that touch them). */
+const PHYS = 120
 /** Fetches in flight once the game has started (the first view's tiles are all asked for at once). */
 const MAX_FETCHES = 6
 /** More tiles than this missing at once means a jump, not a walk: build them all in one go. */
 const JUMP = 6
 
-type Tile = { key: string; x0: number; z0: number }
-const TILES: Tile[] = DATA.tiles.map((key) => {
+type Tile = { key: string; x0: number; z0: number; reach: number }
+const TILES: Tile[] = DATA.tiles.map((key, n) => {
   const [i, j] = key.split('_').map(Number)
-  return { key, x0: i * TILE, z0: j * TILE }
+  return { key, x0: i * TILE, z0: j * TILE, reach: DATA.reach[n] }
 })
 const data = new Map<string, TileData>()
 const fetching = new Set<string>()
@@ -46,11 +46,11 @@ export const tileState = createStore({ shown: [] as string[], solid: [] as strin
 
 export const tileData = (key: string) => data.get(key)!
 
-/** Distance from (x, z) to the nearest point of a tile's square. */
+/** Distance from (x, z) to the nearest point of a tile's things: its square, less how far they reach out of it. */
 function dist(t: Tile, x: number, z: number) {
   const dx = Math.max(t.x0 - x, 0, x - t.x0 - TILE)
   const dz = Math.max(t.z0 - z, 0, z - t.z0 - TILE)
-  return Math.hypot(dx, dz)
+  return Math.hypot(dx, dz) - t.reach
 }
 
 function fetchTile(key: string) {
@@ -78,7 +78,7 @@ const fetchable = (key: string, now: number) => !data.has(key) && !fetching.has(
 /** Ask for the tiles around a spot straight away (the start: before the canvas has drawn a frame). */
 export function prefetchAround(x: number, z: number) {
   const now = performance.now()
-  for (const t of TILES) if (dist(t, x, z) < SHOW_R && fetchable(t.key, now)) fetchTile(t.key)
+  for (const t of TILES) if (dist(t, x, z) < SHOW && fetchable(t.key, now)) fetchTile(t.key)
 }
 
 /**
@@ -96,12 +96,12 @@ export function streamTiles(camX: number, camZ: number, px: number, pz: number) 
   const near: Tile[] = []
   for (const t of TILES) {
     const d = dist(t, camX, camZ)
-    if (d >= DROP_R) continue
+    if (d >= DROP) continue
     keepData.add(t.key)
     if (was.has(t.key)) shown.push(t.key)
-    else if (d < SHOW_R) missing.push(t)
-    if (d < FETCH_R && fetchable(t.key, now)) want.push(t)
-    if (dist(t, px, pz) < PHYS_R) near.push(t)
+    else if (d < SHOW) missing.push(t)
+    if (d < FETCH && fetchable(t.key, now)) want.push(t)
+    if (dist(t, px, pz) < PHYS) near.push(t)
   }
   // fetch nearest first
   const byDist = (a: Tile, b: Tile) => dist(a, camX, camZ) - dist(b, camX, camZ)
@@ -130,7 +130,7 @@ export function streamTiles(camX: number, camZ: number, px: number, pz: number) 
 
 const BY_KEY = new Map(TILES.map((t) => [t.key, t]))
 /** A solid tile stays solid until the player is well away from it (so walking along an edge doesn't flap). */
-const stillNear = (k: string, px: number, pz: number) => dist(BY_KEY.get(k)!, px, pz) < PHYS_R + 60
+const stillNear = (k: string, px: number, pz: number) => dist(BY_KEY.get(k)!, px, pz) < PHYS + 60
 
 /** Mount once inside the Canvas: streams tiles around the camera and the player. */
 export function TileStreamer({ player }: { player: { x: number; z: number } }) {

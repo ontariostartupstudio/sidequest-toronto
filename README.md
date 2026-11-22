@@ -15,7 +15,8 @@ Add `?time=day`, `?time=dusk` (default) or `?time=night` to preview the lighting
 
 ## Map data
 
-`src/game/data/queen-west.json` is generated, not hand-edited:
+`src/game/data/queen-west.json` is generated, not hand-edited. It covers two playable rectangles (Queen St W from
+Bathurst to University, and downtown from University to Bay, Queen down to Front) and the blocks drawn around them:
 
 ```bash
 # 1. Download 3DMassingShapefile_2025_WGS84.zip from https://open.toronto.ca/dataset/3d-massing/ and unzip it

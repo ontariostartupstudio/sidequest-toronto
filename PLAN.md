@@ -86,7 +86,7 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
 |---|---|---|
 | P1-0 · Streaming tiles — **done, merged 2026-11-20 (PR #4)** (Bach, 2026-11-19: "tiles first", as P1-2's first slice) | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
 | P1-1 · St Andrew + the first PATH — **built, on production** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
-| P1-2 · The streets above | Downtown street tiles over the PATH (King, York, Bay, Front) so every exit comes up somewhere real | Every PATH exit in the slice lands on a modelled street |
+| P1-2 · The streets above (Bach, 2026-11-20: "University to Bay"; plan approved 2026-11-21) — **2a streets built, in review** | Downtown street tiles over the PATH, University → Bay and Queen → Front (57 of the 86 PATH exits), in two PRs: **2a** the streets, **2b** the exits work both ways | Every PATH exit in the slice lands on a modelled street |
 | P1-3 · Getting around the PATH | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
 | P1-4 · More of the network, more City missions, accounts | Per the pitch | Per the pitch |
 
@@ -114,6 +114,32 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
   far St Andrew and Union are.
 - **Not yet:** exits are signs (their streets come with P1-2); Union's Line 1 platform isn't a station yet; a few
   mapped corridor pieces that OSM doesn't connect stay unreachable; tap-to-walk works on one floor at a time (P1-3).
+
+#### P1-2 detail (the streets above)
+
+- **Area:** a second playable rectangle, University → Bay and Queen → Front, joined to Queen West at Queen &
+  University (Bach chose University to Bay; it runs up to Queen, not just Adelaide, so Osgoode connects). The
+  playable area is now a union of rectangles (`regions` in the data, `src/game/regions.ts`): the importers, the nav
+  grid (the bounding box's parts outside the area are obstacles), the invisible walls (along the outline) and
+  traffic all follow it. A building counts as playable (solid) if any of it is inside the area.
+- **2a, the streets (built):** City 3D Massing + OSM re-imported (OSM box widened east to Yonge): 764 playable
+  buildings (373 of them downtown, 79 over 100 m), 945 around them; 625 streets; 597 shops (271 downtown) with the
+  same rules (more chains shown by what they sell; Via Rail removed as a transit operator); City furniture, King's
+  streetcar stops. No bay-and-gable houses downtown. Lamps and trees on the primary streets too (University).
+  Test marker 5 on Front across from Union Station. The HUD chip names the street you're on.
+- **Long walks** plan in two passes (`tiledNav.ts`): a coarse 4 m grid first, then the real grid inside a corridor
+  around the coarse route, aiming along it. Downtown's big blocks made a plain search flood: 459 ms for the 2 km
+  walk from the start to Union; now 12–20 ms, routes no longer.
+- **Far towers:** downtown's towers are a kilometre and more from Queen West, past the tiles streamed in; tall
+  blocks (35 m+) have plain stand-ins (`world/FarTowers.tsx`, the skyline's look) drawn while their tile isn't. The
+  far skyline is laid out around the middle of the whole drawn area.
+- **Per-tile reach:** each tile has its own reach (Union Station's train shed reaches 213 m out of its tile), so one
+  long footprint doesn't widen every tile's draw radius.
+- **Walks wait for traffic:** a tap-to-walk blocked by a vehicle (cars queued at a light across a side street) waits
+  for it, up to 30 s, instead of giving up (more cars now: 54 on High, 22 on Low, for the bigger map).
+- **Measured:** start-up at Queen West 5.8 s / 66 MB heap vs `main` 5.3–5.6 s / 63 MB (headless, software GL), for
+  a map about 1.5× the size.
+- **2b, the exits (next PR):** tapping a PATH exit brings you up at its door; street doors signed "PATH" go down.
 
 #### P1-0 detail (streaming tiles)
 
@@ -146,8 +172,8 @@ placement and the nav grid (~0.7 s) did, and so did geometry, colliders and the 
   Osgoode, no tile within the fog was ever missing (sampled every 0.5 s). Screenshots at six spots match `main`
   (under 2 % of pixels differ, from traffic, people and the lawn's grass pattern). Draw calls are about 15 % up
   (per-tile signs and awnings), triangles about 20 % down (tiles beyond the fog aren't drawn).
-- **Seen while testing, not caused by this:** on `main` too, a long tap-to-walk gives up when cars stand in a
-  crossing (it re-plans once, then stops).
+- **Seen while testing, not caused by this:** on `main` too, a long tap-to-walk gave up when cars stood in a
+  crossing (it re-planned once, then stopped). Fixed in P1-2 2a: a walk blocked by a vehicle waits (up to 30 s).
 
 Open questions for Bach: Phase 0 Step 3 (the three missions, live weather, day/night) hasn't started — do it
 before the PATH, alongside, or move it into Phase 1?
@@ -351,3 +377,7 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - 2026-11-20 — PR #4 (P1-0) merged into `main` on Bach's go-ahead, all checks green and no open review comments;
   production passed the smoke checks (10/10) and serves the versioned tiles. Next: the rest of P1-2 (downtown
   streets), waiting on Bach's choice of area and where Phase 0 Step 3 goes.
+- 2026-11-21 — P1-2 2a built (see P1-2 detail): downtown University → Bay, Queen → Front is playable and joined to
+  Queen West at Osgoode; 57 of the 86 PATH exits now sit on a modelled street. Long walks plan through a coarse
+  corridor (2 km in 12–20 ms, was 459 ms); far towers stand in for downtown from Queen West; walks wait for
+  traffic. `/code-review` (high): 8 findings, all fixed.

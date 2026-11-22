@@ -4,7 +4,7 @@
 // file has the map-wide part: streets, tracks, parks, skyline, the playable area, and the test markers.
 
 import index from './data/world/index.json'
-import type { Pt, Ring } from './geom'
+import { distSqPointSeg, type Pt, type Ring } from './geom'
 import type { FurnitureKind } from './streetLife'
 import type { WorldIndex } from './tiling'
 
@@ -36,7 +36,12 @@ export type Region = { minX: number; maxX: number; minZ: number; maxZ: number }
 
 export type BlockData = {
   source: { massing: string; osm: string; origin: { lat: number; lon: number }; angleDeg: number }
+  /** bounding box of `regions` */
   core: Region
+  /** the playable area: the union of these */
+  regions: Region[]
+  /** offices and shops: no houses drawn here */
+  downtown: Region
   context: Region
   buildings: { h: number; poly: Ring }[]
   contextBuildings: { h: number; poly: Ring }[]
@@ -45,16 +50,45 @@ export type BlockData = {
   tracks: Pt[][]
   parks: { name: string | null; poly: Ring }[]
   landmarks: { cnTower: Pt }
-  /** middle of the playable stretch (skyline and sky are laid out around it) */
+  /** middle of the drawn area (skyline and sky are laid out around it) */
   centre: Pt
 }
 
 export const DATA = index as unknown as WorldIndex
+/** The playable area's bounding box; the area itself is the union of REGIONS. */
 export const BOUNDS: Region = DATA.core
+export const REGIONS: Region[] = DATA.regions
 export const ROADS = DATA.roads
 export const CENTRE: Pt = DATA.centre
-/** Half the playable stretch's length: anything meant to stay beyond it (skyline, clouds) starts further out. */
-export const HALF_LENGTH = (BOUNDS.maxX - BOUNDS.minX) / 2
+/** How far the drawn area reaches from CENTRE (to its furthest corner): the far skyline and clouds start beyond it. */
+export const HALF_LENGTH = Math.max(
+  ...[DATA.context.minX, DATA.context.maxX].flatMap((x) => [DATA.context.minZ, DATA.context.maxZ].map((z) => Math.hypot(x - CENTRE[0], z - CENTRE[1]))),
+)
+
+const NAMED = ROADS.filter((r) => r.name && r.w >= 7 && r.kind !== 'service')
+const SHORT: [RegExp, string][] = [
+  [/ Street West$/, ' St W'],
+  [/ Street East$/, ' St E'],
+  [/ Street$/, ' St'],
+  [/ Avenue$/, ' Ave'],
+]
+/** The street a spot is on (the nearest named street, as the signs abbreviate it: "King St W"). */
+export function streetNameAt(x: number, z: number) {
+  let best = Infinity
+  let name = ''
+  for (const r of NAMED)
+    for (let i = 1; i < r.line.length; i++) {
+      const [ax, az] = r.line[i - 1]
+      const [bx, bz] = r.line[i]
+      const d = Math.sqrt(distSqPointSeg(x, z, ax, az, bx, bz)) - r.w / 2
+      if (d < best) {
+        best = d
+        name = r.name!
+      }
+    }
+  for (const [re, to] of SHORT) name = name.replace(re, to)
+  return name
+}
 
 export type MarkerKind = 'city' | 'nb' | 'sp'
 
@@ -107,5 +141,14 @@ export const MARKERS: MarkerDef[] = [
     desc: 'Queen & University, where Line 1 runs underneath. The streetcar ride and the station come next; for now, walk it.',
     x: 1430,
     z: 14,
+  },
+  {
+    id: 'union',
+    kind: 'nb',
+    glyph: '5',
+    title: 'Test marker · Front St at Union Station, 1.9 km',
+    desc: 'Down University and along Front to the north sidewalk across from Union Station. The PATH runs underneath the whole way.',
+    x: 1758,
+    z: 653.5,
   },
 ]

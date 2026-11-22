@@ -6,7 +6,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { type Pt } from '../geom'
-import { BOUNDS, ROADS, SPAWN, type Footprint } from '../level'
+import { REGIONS, ROADS, SPAWN, type Footprint } from '../level'
 import type { TileData } from '../tiling'
 import { navs } from '../runtime'
 import { GRAPHICS, settings } from '../store'
@@ -264,9 +264,12 @@ function walkers(count: number): Walker[] {
   return out
 }
 
+/** The playable area's length of street, roughly: each rectangle's longer side. */
+const PLAY_LENGTH = REGIONS.reduce((n, r) => n + Math.max(r.maxX - r.minX, r.maxZ - r.minZ), 0)
+
 function People() {
-  // about as busy as the first block was (16 people on 440 m), whatever the length of the playable street
-  const list = useMemo(() => walkers(Math.round((16 * (BOUNDS.maxX - BOUNDS.minX)) / 440)), [])
+  // about as busy as the first block was (16 people on 440 m of street), whatever the size of the playable area
+  const list = useMemo(() => walkers(Math.round((16 * PLAY_LENGTH) / 440)), [])
   const legs = useRef<THREE.InstancedMesh>(null)
   const torso = useRef<THREE.InstancedMesh>(null)
   const head = useRef<THREE.InstancedMesh>(null)

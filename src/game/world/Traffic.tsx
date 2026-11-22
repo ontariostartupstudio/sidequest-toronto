@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { BOUNDS, DATA, ROADS } from '../level'
+import { DATA, REGIONS, ROADS } from '../level'
 import { player } from '../runtime'
 import { GRAPHICS } from '../store'
 import { Traffic, type Vehicle, type VehicleType } from '../traffic'
@@ -14,8 +14,8 @@ import { CAR_BODY, CAR_COLORS, CAR_GLASS, TYRE, cabinGeometry, carBodyGeometry, 
 import { streetcarGeometry } from './Transit'
 
 const COUNTS: Record<'high' | 'low', Partial<Record<VehicleType, number>>> = {
-  high: { car: 40, taxi: 10, bus: 3, bike: 10, streetcar: 6 },
-  low: { car: 16, taxi: 4, bus: 2, bike: 4, streetcar: 4 },
+  high: { car: 54, taxi: 14, bus: 4, bike: 12, streetcar: 8 },
+  low: { car: 22, taxi: 6, bus: 2, bike: 5, streetcar: 5 },
 }
 
 /** The one simulation (physics reads it too, to keep the player out of moving vehicles). */
@@ -23,7 +23,7 @@ export const traffic = new Traffic({
   roads: ROADS,
   tracks: DATA.tracks,
   signals: DATA.signals,
-  region: { minX: BOUNDS.minX - 300, maxX: BOUNDS.maxX + 300, minZ: BOUNDS.minZ - 150, maxZ: BOUNDS.maxZ + 150 },
+  regions: REGIONS.map((r) => ({ minX: r.minX - 300, maxX: r.maxX + 300, minZ: r.minZ - 150, maxZ: r.maxZ + 150 })),
   counts: COUNTS[GRAPHICS],
 })
 // dev builds only: the simulation, for poking at in the console

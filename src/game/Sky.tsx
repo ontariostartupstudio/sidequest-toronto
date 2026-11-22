@@ -65,7 +65,7 @@ export function Clouds() {
       const ang = rnd() * Math.PI * 2
       const r = HALF_LENGTH * 0.4 + rnd() * (HALF_LENGTH + 330)
       const cx = CENTRE[0] + Math.cos(ang) * r
-      const cz = Math.sin(ang) * r
+      const cz = CENTRE[1] + Math.sin(ang) * r
       const cy = 110 + rnd() * 70
       const n = 4 + Math.floor(rnd() * 4)
       for (let k = 0; k < n; k++) {

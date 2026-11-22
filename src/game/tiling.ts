@@ -21,10 +21,11 @@ export const tileOf = (x: number, z: number): [number, number] => [Math.floor(x 
 export type WorldIndex = {
   /** the bake's tile files are in public/world/<version>/ */
   version: string
-  /** metres anything in a tile reaches outside the tile's square */
-  overhang: number
   source: { massing: string; osm: string; origin: { lat: number; lon: number }; angleDeg: number }
+  /** bounding box of `regions` */
   core: Region
+  /** the playable area: the union of these */
+  regions: Region[]
   context: Region
   centre: Pt
   roads: Road[]
@@ -40,6 +41,10 @@ export type WorldIndex = {
   signals: Pt[]
   /** keys of the tiles that have a file */
   tiles: string[]
+  /** for each of `tiles`, metres its things reach outside its square */
+  reach: number[]
+  /** each tile's tall blocks as boxes [x, z, width, depth, height], drawn while the tile itself isn't */
+  far: Record<string, number[][]>
 }
 
 /** The nav grid, one run-length encoded page per tile with any walkable cell (see bake.ts navPages). */

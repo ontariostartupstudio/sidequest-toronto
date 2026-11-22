@@ -13,7 +13,7 @@ import { GRAPHICS } from './game/store'
 import { HALF_LENGTH } from './game/level'
 import { FOG_FAR } from './game/world/cull'
 
-/** Far enough to see the skyline shell from either end of the playable stretch. */
+/** Far enough to see the skyline shell, and the far towers, from anywhere in the drawn area. */
 const CAMERA_FAR = Math.ceil(HALF_LENGTH * 2 + 600)
 
 const PhysicsLayer = lazy(() => import('./game/PhysicsLayer'))

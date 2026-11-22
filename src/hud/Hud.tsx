@@ -2,7 +2,7 @@
 // nothing important at top centre. Everything sits at least 24 px from the screen edges.
 
 import { useEffect, useRef, useState } from 'react'
-import { MARKERS } from '../game/level'
+import { MARKERS, streetNameAt } from '../game/level'
 import { CHARACTER_ZONE, THUMB_ZONE } from './layout'
 import { KIND_COLOR } from '../game/Markers'
 import * as THREE from 'three'
@@ -449,7 +449,19 @@ function Toast() {
 }
 
 /** Where the player is, for the chip at the top. */
-const PLACE: Record<Level, string> = { street: 'Queen St W', osgoode: 'Osgoode station', standrew: 'St Andrew station', path: 'PATH', pathLower: 'PATH · lower level' }
+const PLACE: Record<Exclude<Level, 'street'>, string> = { osgoode: 'Osgoode station', standrew: 'St Andrew station', path: 'PATH', pathLower: 'PATH · lower level' }
+
+/** On the street: the street the player is on, checked twice a second (not at all off the street). */
+function useStreetName(onStreet: boolean) {
+  const [name, setName] = useState(() => streetNameAt(player.pos.x, player.pos.z))
+  useEffect(() => {
+    if (!onStreet) return
+    setName(streetNameAt(player.pos.x, player.pos.z))
+    const id = setInterval(() => setName(streetNameAt(player.pos.x, player.pos.z)), 500)
+    return () => clearInterval(id)
+  }, [onStreet])
+  return name
+}
 
 /** m:ss until the ride gets in, ticking. */
 function Countdown({ at }: { at: number }) {
@@ -539,6 +551,7 @@ export function Hud() {
   const { offline } = useStore(tileState)
   const st = useStore(settings)
   const s = useStore(ui)
+  const street = useStreetName(s.level === 'street')
 
   useEffect(() => {
     const px: Record<TextSize, string> = { s: '15px', m: '17px', l: '20px' }
@@ -560,7 +573,7 @@ export function Hud() {
       <Joystick />
       <OffscreenMarkersOnStreet />
       <div className="chip top-left">
-        <b>{PLACE[s.level]}</b>
+        <b>{s.level === 'street' ? street : PLACE[s.level]}</b>
         <span>{offline ? 'Map not loading · retrying' : s.ready ? 'Feel prototype' : 'Loading the block…'}</span>
       </div>
       <PerfOverlay />

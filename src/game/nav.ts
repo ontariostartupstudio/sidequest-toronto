@@ -46,6 +46,21 @@ export abstract class GridNav {
   protected stepCost(_c: number, _r: number) {
     return 1
   }
+  /** Cells the search may step onto (TiledNav narrows a long search to a corridor). */
+  protected allowed(_c: number, _r: number) {
+    return true
+  }
+  /** The search's distance estimate from cell (c, r) to the goal cell, in cells. */
+  protected estimate(c: number, r: number, gc: number, gr: number) {
+    return octile(c, r, gc, gr)
+  }
+  /** The nearest point of the walkable area to p (taps outside it are moved here first). */
+  protected clampToArea(p: Vec2): Vec2 {
+    return {
+      x: Math.min(this.bounds.maxX - 0.01, Math.max(this.bounds.minX, p.x)),
+      z: Math.min(this.bounds.maxZ - 0.01, Math.max(this.bounds.minZ, p.z)),
+    }
+  }
 
   toCell(p: Vec2): [number, number] {
     return [Math.floor((p.x - this.originX) / this.cell), Math.floor((p.z - this.originZ) / this.cell)]
@@ -66,10 +81,7 @@ export abstract class GridNav {
 
   /** Nearest walkable cell centre to p, searching rings out to maxRadius metres. */
   nearestWalkable(p: Vec2, maxRadius = 20): Vec2 | null {
-    const clamped = {
-      x: Math.min(this.bounds.maxX - 0.01, Math.max(this.bounds.minX, p.x)),
-      z: Math.min(this.bounds.maxZ - 0.01, Math.max(this.bounds.minZ, p.z)),
-    }
+    const clamped = this.clampToArea(p)
     const [c0, r0] = this.toCell(clamped)
     if (this.walkable(c0, r0)) return this.walkableAt(p) ? { x: p.x, z: p.z } : this.toWorld(c0, r0)
     const maxRing = Math.ceil(maxRadius / this.cell)
@@ -108,7 +120,7 @@ export abstract class GridNav {
     const si = sr * cols + sc
     const gi = gr * cols + gc
     S.set(si, 0, -1)
-    heap.push(si, octile(sc, sr, gc, gr))
+    heap.push(si, this.estimate(sc, sr, gc, gr))
     const D = [
       [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
       [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2],
@@ -128,7 +140,7 @@ export abstract class GridNav {
       for (const [dc, dr, cost] of D) {
         const nc = cc + dc
         const nr = cr + dr
-        if (!this.walkable(nc, nr)) continue
+        if (!this.walkable(nc, nr) || !this.allowed(nc, nr)) continue
         if (dc && dr && (!this.walkable(cc + dc, cr) || !this.walkable(cc, cr + dr))) continue
         const ni = nr * cols + nc
         if (S.done(ni)) continue
@@ -138,7 +150,7 @@ export abstract class GridNav {
           // heuristic weighted 5 % over 1: on a long open street plain A* expands a wide band of equally good cells
           // (50 ms for a 1.2 km walk); this keeps it to a narrow one (about 10 ms), and the two straightening passes
           // below remove the small zigzags it leaves
-          heap.push(ni, t + octile(nc, nr, gc, gr) * this.greed)
+          heap.push(ni, t + this.estimate(nc, nr, gc, gr) * this.greed)
         }
       }
     }

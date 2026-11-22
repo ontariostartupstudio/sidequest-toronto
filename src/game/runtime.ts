@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { InputManager } from './input'
 import navPages from './data/world/nav.json'
-import { BOUNDS, SPAWN } from './level'
+import { BOUNDS, REGIONS, SPAWN } from './level'
 import { NavGrid, type GridNav, type Vec2 } from './nav'
 import { TiledNav } from './tiledNav'
 import type { NavPages } from './tiling'
@@ -16,7 +16,7 @@ export const PLAYER_HALF_HEIGHT = 0.5 // capsule cylinder half height; total hei
 
 /** Walkable grids per level: the street, the two station platforms, and the PATH's two floors. */
 export const navs = {
-  street: new TiledNav(navPages as NavPages, BOUNDS),
+  street: new TiledNav(navPages as NavPages, BOUNDS, REGIONS),
   osgoode: stationNav(OSGOODE),
   standrew: stationNav(ST_ANDREW),
   // the PATH's floors are built the first time they're needed

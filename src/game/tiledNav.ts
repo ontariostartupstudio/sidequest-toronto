@@ -2,7 +2,8 @@
 // NavGrid's; what differs is memory: pages exist only for tiles with walkable ground, and a search allocates its
 // working arrays only for the tiles it reaches, so a long walk costs what it explores, not the size of the map.
 
-import { GridNav, type Bounds, type SearchScratch, type Vec2 } from './nav'
+import { GridNav, MinHeap, type Bounds, type SearchScratch, type Vec2 } from './nav'
+import { inRegions } from './regions'
 import { PAGE, TILE, type NavPages } from './tiling'
 
 const WALK = 1
@@ -17,6 +18,24 @@ const NEAR_WALL = 3
 const KEEP_SCRATCH = 24
 /** Decoded pages kept (64 KB each); the rest stay run-length encoded until a search or a tap reaches them. */
 const KEEP_DECODED = 64
+
+/**
+ * Long walks are planned twice: first on a coarse grid (CB × CB cells, 4 m), then on the real one inside a
+ * corridor CORRIDOR coarse cells either side of the coarse route. Downtown's blocks are big: a plain search toward a
+ * goal behind a tower floods everything in front of the tower first (200+ ms for 800 m); the corridor keeps it to
+ * the ground the route actually uses.
+ */
+const CB = 8
+const CPT = PAGE / CB
+const CORRIDOR = 2
+/** Inside the corridor the search aims this many coarse cells further along the coarse route. */
+const LOOK = 3
+/** Walks shorter than this (metres, straight line) skip the coarse pass. */
+const COARSE_FROM = 120
+/** coarse flags: walkable, open to the east neighbour, open to the south neighbour */
+const C_WALK = 1
+const C_EAST = 2
+const C_SOUTH = 4
 
 type ScratchPage = { g: Float32Array; from: Int32Array; mark: Uint32Array }
 
@@ -40,9 +59,41 @@ export class TiledNav extends GridNav {
   private inUse: number[] = []
   private epoch = 0
 
-  /** `bounds`: the walkable area (taps outside it are clamped to it). */
-  constructor(nav: NavPages, bounds: Bounds) {
+  /** per tile: its coarse cells' flags (C_WALK | C_EAST | C_SOUTH), built the first time a coarse search reaches it */
+  private coarse: (Uint8Array | undefined)[] = []
+  private readonly ccols: number
+  private coarseG = new Float32Array(0)
+  private coarseFrom = new Int32Array(0)
+  private coarseMark = new Uint32Array(0)
+  private coarseEpoch = 0
+  /** coarse cells in this search's corridor (marked with corridorEpoch), and whether the search is held to it */
+  private corridor = new Uint32Array(0)
+  private corridorEpoch = 0
+  private useCorridor = false
+  /** for each corridor cell, the furthest point of the coarse route within reach of it */
+  private routeAt = new Int32Array(0)
+  /** the coarse route, start to goal, its cells' centres (fine cells) and the distance left from each (fine cells) */
+  private routeC: number[] = []
+  private routeR: number[] = []
+  private routeLeft: number[] = []
+  /** where two rectangles of the walkable area overlap: the way from one to the other */
+  private readonly joins: { a: number; b: number; o: Bounds }[] = []
+  private readonly regions: Bounds[]
+
+  /**
+   * `bounds`: the bounding box of the walkable area; `regions`: the area itself, a union of rectangles (taps outside
+   * it are moved to its nearest point; a search between two rectangles aims for where they join).
+   */
+  constructor(nav: NavPages, bounds: Bounds, regions: Bounds[] = [bounds]) {
     super()
+    this.regions = regions
+    regions.forEach((a, i) =>
+      regions.forEach((b, k) => {
+        if (k <= i) return
+        const o = { minX: Math.max(a.minX, b.minX), maxX: Math.min(a.maxX, b.maxX), minZ: Math.max(a.minZ, b.minZ), maxZ: Math.min(a.maxZ, b.maxZ) }
+        if (o.minX < o.maxX && o.minZ < o.maxZ) this.joins.push({ a: i, b: k, o })
+      }),
+    )
     this.cell = nav.cell
     const keys = Object.keys(nav.pages).map((k) => k.split('_').map(Number) as [number, number])
     const is = keys.map((k) => k[0])
@@ -56,11 +107,215 @@ export class TiledNav extends GridNav {
     this.bounds = bounds
     this.ox = this.i0 * TILE
     this.oz = this.j0 * TILE
+    this.ccols = this.tilesX * CPT
     this.runs = new Array(this.tilesX * tilesZ).fill(null)
     for (const [key, runs] of Object.entries(nav.pages)) {
       const [i, j] = key.split('_').map(Number)
       this.runs[(j - this.j0) * this.tilesX + (i - this.i0)] = runs
     }
+  }
+
+  protected clampToArea(p: Vec2): Vec2 {
+    if (inRegions(this.regions, p.x, p.z)) return p
+    let best = p
+    let bestD = Infinity
+    for (const r of this.regions) {
+      const q = clampTo(r, p.x, p.z)
+      const d = Math.hypot(q.x - p.x, q.z - p.z)
+      if (d < bestD) {
+        bestD = d
+        best = { x: Math.min(q.x, r.maxX - 0.01), z: Math.min(q.z, r.maxZ - 0.01) }
+      }
+    }
+    return best
+  }
+
+  /**
+   * Straight-line distance, unless the cell and the goal are in different rectangles of the area: then the way
+   * goes through where they join (otherwise a walk from Queen West to Front St explores every street of Queen West
+   * that points at Front before turning the corner at University).
+   */
+  protected estimate(c: number, r: number, gc: number, gr: number) {
+    if (this.useCorridor) {
+      // along the coarse route: straight to a point a little further along it, then the route's length from there
+      const k = Math.min(this.routeAt[(r >> 3) * this.ccols + (c >> 3)] + LOOK, this.routeC.length - 1)
+      return Math.hypot(this.routeC[k] - c, this.routeR[k] - r) + this.routeLeft[k]
+    }
+    const straight = super.estimate(c, r, gc, gr)
+    if (!this.joins.length) return straight
+    const x = this.ox + (c + 0.5) * this.cell
+    const z = this.oz + (r + 0.5) * this.cell
+    const gx = this.ox + (gc + 0.5) * this.cell
+    const gz = this.oz + (gr + 0.5) * this.cell
+    let best = Infinity
+    for (const j of this.joins) {
+      const A = this.regions[j.a]
+      const B = this.regions[j.b]
+      const inA = inRegions([A], x, z)
+      const inB = inRegions([B], x, z)
+      const gA = inRegions([A], gx, gz)
+      const gB = inRegions([B], gx, gz)
+      // both in one rectangle: the straight estimate stands
+      if ((inA && gA) || (inB && gB)) return straight
+      if (!((inA && gB) || (inB && gA))) continue
+      for (const q of [clampTo(j.o, x, z), clampTo(j.o, gx, gz)]) {
+        const d = (Math.hypot(q.x - x, q.z - z) + Math.hypot(gx - q.x, gz - q.z)) / this.cell
+        if (d < best) best = d
+      }
+    }
+    return best === Infinity ? straight : Math.max(straight, best)
+  }
+
+  protected allowed(c: number, r: number) {
+    return !this.useCorridor || this.corridor[(r >> 3) * this.ccols + (c >> 3)] === this.corridorEpoch
+  }
+
+  findPath(start: Vec2, goal: Vec2): Vec2[] | null {
+    if (Math.hypot(goal.x - start.x, goal.z - start.z) < COARSE_FROM) return super.findPath(start, goal)
+    const s = this.walkableAt(start) ? start : this.nearestWalkable(start, 3)
+    const g = this.walkableAt(goal) ? goal : this.nearestWalkable(goal)
+    if (!s || !g) return null
+    const [sc, sr] = this.toCell(s)
+    const [gc, gr] = this.toCell(g)
+    const route = this.coarseRoute(sc, sr, gc, gr)
+    if (route) {
+      const N = this.ccols * (this.rows / CB)
+      if (this.corridor.length !== N) {
+        this.corridor = new Uint32Array(N)
+        this.routeAt = new Int32Array(N)
+      }
+      const e = ++this.corridorEpoch
+      route.reverse()
+      this.routeC = route.map((id) => (id % this.ccols) * CB + CB / 2)
+      this.routeR = route.map((id) => Math.floor(id / this.ccols) * CB + CB / 2)
+      // the last point is the goal itself
+      this.routeC[route.length - 1] = gc
+      this.routeR[route.length - 1] = gr
+      this.routeLeft = new Array(route.length).fill(0)
+      for (let k = route.length - 2; k >= 0; k--)
+        this.routeLeft[k] = this.routeLeft[k + 1] + Math.hypot(this.routeC[k + 1] - this.routeC[k], this.routeR[k + 1] - this.routeR[k])
+      route.forEach((id, k) => {
+        const C = id % this.ccols
+        const R = (id - C) / this.ccols
+        for (let dr = -CORRIDOR; dr <= CORRIDOR; dr++)
+          for (let dc = -CORRIDOR; dc <= CORRIDOR; dc++) {
+            const cc = C + dc
+            const rr = R + dr
+            if (cc < 0 || rr < 0 || cc >= this.ccols || rr >= this.rows / CB) continue
+            // walking the route in order, later points overwrite earlier ones: each cell aims at the furthest
+            this.corridor[rr * this.ccols + cc] = e
+            this.routeAt[rr * this.ccols + cc] = k
+          }
+      })
+      this.useCorridor = true
+      try {
+        const path = super.findPath(s, g)
+        if (path) return path
+      } finally {
+        this.useCorridor = false
+      }
+    }
+    // the coarse grid only approximates who connects to whom: if its corridor has no way through, search it all
+    return super.findPath(s, g)
+  }
+
+  /** Coarse cell flags, building the tile's on first use. */
+  private coarseFlags(C: number, R: number) {
+    if (C < 0 || R < 0 || C >= this.ccols || R >= this.rows / CB) return 0
+    const p = Math.floor(R / CPT) * this.tilesX + Math.floor(C / CPT)
+    if (!this.runs[p]) return 0
+    let t = this.coarse[p]
+    if (!t) {
+      t = new Uint8Array(CPT * CPT)
+      const c0 = (p % this.tilesX) * PAGE
+      const r0 = Math.floor(p / this.tilesX) * PAGE
+      for (let b = 0; b < CPT; b++)
+        for (let a = 0; a < CPT; a++) {
+          const x0 = c0 + a * CB
+          const y0 = r0 + b * CB
+          let f = 0
+          for (let y = y0; y < y0 + CB && !f; y++) for (let x = x0; x < x0 + CB; x++) if (this.walkable(x, y)) (f = C_WALK), (x = x0 + CB)
+          if (f) {
+            for (let y = y0; y < y0 + CB; y++)
+              if (this.walkable(x0 + CB - 1, y) && this.walkable(x0 + CB, y)) {
+                f |= C_EAST
+                break
+              }
+            for (let x = x0; x < x0 + CB; x++)
+              if (this.walkable(x, y0 + CB - 1) && this.walkable(x, y0 + CB)) {
+                f |= C_SOUTH
+                break
+              }
+          }
+          t[b * CPT + a] = f
+        }
+      this.coarse[p] = t
+    }
+    return t[(R % CPT) * CPT + (C % CPT)]
+  }
+
+  /** Can the coarse search step from (C, R) one cell along x (dc) or z (dr)? */
+  private coarseOpen(C: number, R: number, dc: number, dr: number) {
+    if (dc === 1) return (this.coarseFlags(C, R) & C_EAST) !== 0
+    if (dc === -1) return (this.coarseFlags(C - 1, R) & C_EAST) !== 0
+    if (dr === 1) return (this.coarseFlags(C, R) & C_SOUTH) !== 0
+    return (this.coarseFlags(C, R - 1) & C_SOUTH) !== 0
+  }
+
+  /** A* on the coarse grid between the coarse cells of two cells; the route's coarse cell ids, or null. */
+  private coarseRoute(sc: number, sr: number, gc: number, gr: number): number[] | null {
+    const cols = this.ccols
+    const N = cols * (this.rows / CB)
+    if (this.coarseG.length !== N) {
+      this.coarseG = new Float32Array(N)
+      this.coarseFrom = new Int32Array(N)
+      this.coarseMark = new Uint32Array(N)
+      this.coarseEpoch = 0
+    }
+    const reached = ++this.coarseEpoch * 2
+    const S = (sr >> 3) * cols + (sc >> 3)
+    const G = (gr >> 3) * cols + (gc >> 3)
+    const est = (id: number) => {
+      const C = id % cols
+      const R = (id - C) / cols
+      return this.estimate(C * CB + CB / 2, R * CB + CB / 2, gc, gr) / CB
+    }
+    const heap = new MinHeap()
+    this.coarseG[S] = 0
+    this.coarseFrom[S] = -1
+    this.coarseMark[S] = reached
+    heap.push(S, est(S))
+    while (heap.size) {
+      const cur = heap.pop()
+      if (cur === G) {
+        const out: number[] = []
+        for (let i = G; i !== -1; i = this.coarseFrom[i]) out.push(i)
+        return out
+      }
+      if (this.coarseMark[cur] === reached + 1) continue
+      this.coarseMark[cur] = reached + 1
+      const C = cur % cols
+      const R = (cur - C) / cols
+      for (let dr = -1; dr <= 1; dr++)
+        for (let dc = -1; dc <= 1; dc++) {
+          if (!dc && !dr) continue
+          const ok =
+            dc && dr
+              ? this.coarseOpen(C, R, dc, 0) && this.coarseOpen(C + dc, R, 0, dr) && this.coarseOpen(C, R, 0, dr) && this.coarseOpen(C, R + dr, dc, 0)
+              : this.coarseOpen(C, R, dc, dr)
+          if (!ok) continue
+          const n = cur + dr * cols + dc
+          if (this.coarseMark[n] === reached + 1) continue
+          const t = this.coarseG[cur] + (dc && dr ? Math.SQRT2 : 1)
+          if (this.coarseMark[n] !== reached || t < this.coarseG[n]) {
+            this.coarseG[n] = t
+            this.coarseFrom[n] = cur
+            this.coarseMark[n] = reached
+            heap.push(n, t + est(n) * this.greed)
+          }
+        }
+    }
+    return null
   }
 
   private page(p: number): Uint8Array | null {
@@ -191,3 +446,5 @@ export class TiledNav extends GridNav {
     }
   }
 }
+
+const clampTo = (r: Bounds, x: number, z: number) => ({ x: Math.min(r.maxX, Math.max(r.minX, x)), z: Math.min(r.maxZ, Math.max(r.minZ, z)) })

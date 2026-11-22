@@ -8,17 +8,38 @@ import raw from './data/queen-west.json'
 import { bbox, distSqPointSeg, distToRingEdges, pointInRing, type Pt, type Ring } from './geom'
 import { houseFor } from './houses'
 import type { BlockData, Footprint, Region, Road } from './level'
+import { inRegions, outsideRects } from './regions'
 import { placeFurniture, placeLaneStructures, placeSigns, type FurnitureKind } from './streetLife'
 
 export const DATA = raw as unknown as BlockData
+/** The playable area's bounding box; the area itself is the union of REGIONS. */
 export const BOUNDS: Region = DATA.core
+export const REGIONS: Region[] = DATA.regions
+/** The parts of BOUNDS outside the playable area: the nav grid treats them as obstacles. */
+export const OUTSIDE: Footprint[] = outsideRects(REGIONS).map((r, i) => ({
+  id: `out${i}`,
+  poly: [
+    [r.minX, r.minZ],
+    [r.maxX, r.minZ],
+    [r.maxX, r.maxZ],
+    [r.minX, r.maxZ],
+  ],
+  h: 0,
+  kind: 'prop',
+}))
 export const ROADS = DATA.roads
 export const BUILDINGS: Footprint[] = DATA.buildings.map((b, i) => ({ id: `b${i}`, poly: b.poly, h: b.h, kind: 'building' }))
+
+/** Downtown's blocks are offices and shops, never houses (by the footprint's centre). */
+export const isDowntown = (poly: Ring) => {
+  const [x, z] = poly.reduce(([sx, sz], [px, pz]) => [sx + px / poly.length, sz + pz / poly.length], [0, 0])
+  return inRegions([DATA.downtown], x, z)
+}
 
 /** Bay-and-gable treatment for the houses on the side streets (see houses.ts); their bay windows are solid. */
 export const HOUSES = new Map(
   BUILDINGS.flatMap((b, i) => {
-    const h = houseFor(b.poly, b.h, ROADS, i)
+    const h = isDowntown(b.poly) ? null : houseFor(b.poly, b.h, ROADS, i)
     return h ? [[b.id, h] as const] : []
   }),
 )
@@ -34,7 +55,7 @@ const square = (x: number, z: number, r: number): Ring => [
 ]
 
 /**
- * Street lamps and trees along the main streets (Queen, Bathurst): one row on each sidewalk, a metre in from
+ * Street lamps and trees along the main streets (Queen, Bathurst, University, King…): one row on each sidewalk, a metre in from
  * the kerb, skipped where a side street crosses or a building comes too close.
  */
 const CROSSING = ROADS.filter((r) => r.w >= 7)
@@ -53,7 +74,7 @@ const clearOfBuildings = (x: number, z: number, margin: number) =>
     if (x < bb.minX - margin || x > bb.maxX + margin || z < bb.minZ - margin || z > bb.maxZ + margin) return true
     return !pointInRing(x, z, b.poly) && distToRingEdges(x, z, b.poly) > margin
   })
-const inCore = (x: number, z: number) => x > BOUNDS.minX + 2 && x < BOUNDS.maxX - 2 && z > BOUNDS.minZ + 2 && z < BOUNDS.maxZ - 2
+const inCore = (x: number, z: number) => inRegions(REGIONS, x, z, -2)
 
 /** Real shop signs and street furniture (see streetLife.ts). */
 export const SIGNS = placeSigns(BUILDINGS, ROADS)
@@ -75,7 +96,7 @@ function streetFurniture(): Footprint[] {
   const taken: Pt[] = []
   const free = (x: number, z: number) => taken.every(([tx, tz]) => Math.hypot(tx - x, tz - z) > 3) && !nearFurniture(x, z, 1.2)
   for (const road of ROADS) {
-    if (road.kind !== 'secondary') continue
+    if (road.kind !== 'secondary' && road.kind !== 'primary') continue
     let along = 0
     for (let i = 1; i < road.line.length; i++) {
       const [ax, az] = road.line[i - 1]

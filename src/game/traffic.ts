@@ -145,8 +145,8 @@ export type TrafficOptions = {
   tracks: Pt[][]
   /** signal positions (intersections that have lights) */
   signals: Pt[]
-  /** only roads with a point inside this box carry traffic */
-  region: { minX: number; maxX: number; minZ: number; maxZ: number }
+  /** only roads with a point inside one of these boxes carry traffic */
+  regions: { minX: number; maxX: number; minZ: number; maxZ: number }[]
   counts: Partial<Record<VehicleType, number>>
   seed?: number
 }
@@ -165,8 +165,7 @@ export class Traffic {
   constructor(opts: TrafficOptions) {
     let seed = opts.seed ?? 12345
     this.rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-    const r = opts.region
-    const inside = (line: Pt[]) => line.some(([x, z]) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ)
+    const inside = (line: Pt[]) => line.some(([x, z]) => opts.regions.some((r) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ))
     const roads = opts.roads.filter((road) => CAR_ROADS.has(road.kind) && road.line.length >= 2 && inside(road.line))
     for (const [road, piece] of splitAtJunctions(roads.map((r) => [r, r.line] as const), (p) => this.key(p)))
       this.lanes.push(makeLane(this.lanes.length, piece, road.kind, road.name, road.w, road.oneway))
