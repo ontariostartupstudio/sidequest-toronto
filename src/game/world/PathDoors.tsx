@@ -4,7 +4,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { DATA } from '../level'
-import { TOD } from '../timeOfDay'
+import { bindSky, nightness } from '../timeOfDay'
 
 const POST_H = 2.4
 const PANEL_W = 1.1
@@ -37,18 +37,16 @@ export function PathDoors() {
   const doors = DATA.pathDoors
   const { postGeo, postMat, panelGeo, panelMat } = useMemo(() => {
     const tex = panelTexture()
-    const lit = TOD.windows > 0.2
+    const panelMat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, roughness: 0.5 })
+    // backlit from dusk: 0.15 by day, 0.9 at night
+    bindSky(panelMat, (s) => {
+      panelMat.emissiveIntensity = 0.15 + 0.75 * nightness(s)
+    })
     return {
       postGeo: new THREE.CylinderGeometry(0.05, 0.05, POST_H, 8).translate(0, POST_H / 2, 0),
       postMat: new THREE.MeshStandardMaterial({ color: 0x3a3f45, roughness: 0.6, metalness: 0.4 }),
       panelGeo: new THREE.PlaneGeometry(PANEL_W, PANEL_H),
-      panelMat: new THREE.MeshStandardMaterial({
-        map: tex,
-        emissive: 0xffffff,
-        emissiveMap: tex,
-        emissiveIntensity: lit ? 0.9 : 0.15,
-        roughness: 0.5,
-      }),
+      panelMat,
     }
   }, [])
   useLayoutEffect(() => {

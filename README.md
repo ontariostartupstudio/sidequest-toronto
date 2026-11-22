@@ -11,7 +11,8 @@ npm run smoke      # Playwright against a local production build (or BASE_URL)
 ```
 
 Add `?debug` to the URL, or turn on Settings → Performance, to see fps, pixel ratio and input-to-motion latency.
-Add `?time=day`, `?time=dusk` (default) or `?time=night` to preview the lighting.
+The sky follows Toronto's real time of day. Add `?time=day`, `?time=dusk` or `?time=night` to pin a look for one
+visit (Settings → Time of day does the same and remembers it), or `?clock=21:30` to set Toronto's clock.
 
 ## Map data
 

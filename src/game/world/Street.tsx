@@ -10,7 +10,7 @@ import { REGIONS, ROADS, SPAWN, type Footprint } from '../level'
 import type { TileData } from '../tiling'
 import { navs } from '../runtime'
 import { GRAPHICS, settings } from '../store'
-import { TOD } from '../timeOfDay'
+import { onSky } from '../timeOfDay'
 import { useDistanceCull } from './cull'
 import { hash } from './registry'
 
@@ -56,7 +56,10 @@ function useInstances(ref: React.RefObject<THREE.InstancedMesh | null>, set: (m:
 
 // ---------- lamps ----------
 const POLE = new THREE.MeshStandardMaterial({ color: 0x3a4352, roughness: 0.6, metalness: 0.3 })
-const BULB = new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xffd58a, emissiveIntensity: TOD.lamps })
+const BULB = new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xffd58a })
+onSky((s) => {
+  BULB.emissiveIntensity = s.lamps
+})
 
 function Lamps({ items: lamps }: { items: Footprint[] }) {
   const pole = useRef<THREE.InstancedMesh>(null)

@@ -36,12 +36,16 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
 |---|---|---|---|
 | **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Signed off 2026-11-17** ("overall good to go", after his iPhone test) |
 | 2 · One real block | Queen St W from OpenStreetMap + City of Toronto 3D massing. Art direction changed 2026-11-17 from the pitch's low-poly dusk to a bright, realistic-stylised look (reference: the Hạ Long game). Getting around the Hạ Long way (2026-11-18): ambient traffic, hop-on streetcars, Bike Share, taxi | Bach signs off on the look | **In progress** — look, real places, 2b and the street to University built; 2c-2 (traffic and rides) in progress (see below) |
-| 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | **Plan proposed 2026-11-21, waiting on Bach** (see below) |
+| 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | **Plan approved 2026-11-21; building** — 3a (Toronto's clock) built (see below) |
 
-### Step 3 plan (proposed)
+### Step 3 plan (approved 2026-11-21)
 
-Bach, 2026-11-21: run Step 3 alongside P1-4. Plan with wireframes, a weather and night style sample and six open
-decisions: https://claude.ai/artifact/AJVtw4F8Bz7r7HKvnBFtQH. Nothing is built until Bach approves it.
+Plan with wireframes, a weather and night style sample: https://claude.ai/artifact/AJVtw4F8Bz7r7HKvnBFtQH. Bach
+approved it with all six picks ("Yes, build Step 3") and made it the main line: "get it ready to be played first"
+(P1-4 on hold). His picks: Environment Canada for weather; missions follow live conditions, with "Play it now" for
+one that's waiting; Toronto's clock for everyone, Settings to pin a time; open Wolseley St (Bathurst → Ace Lane)
+for the cat; Thanks only, kept on the phone; the first playtest gate becomes the walk to the nearest mission in
+under 45 s.
 
 - **Missions**, all on the Queen West block: *Raccoon heist* (Neighbour, from Lam's Variety across Queen into Perry
   Lane; chase, then hold), *Save the cat* (City, a porch roof on Wolseley St after dark or at 0°C and below; flick to
@@ -56,6 +60,16 @@ decisions: https://claude.ai/artifact/AJVtw4F8Bz7r7HKvnBFtQH. Nothing is built u
   from Bathurst to Ace Lane, re-baked) · 3e shovel. Then the Phase 0 playtest.
 - **Shared with P1-4:** Step 3 builds the mission system (markers, card, objective line, mini-game frame, done card,
   Thanks on the phone). P1-4's City missions use it, and its accounts take over the Thanks.
+- **3a · Toronto's clock (built):** `sun.ts` works out the sun's position over Toronto on the device (sunrise and
+  sunset within 2 minutes of Environment Canada's and the US Naval Observatory's on five dates, unit-tested).
+  `timeOfDay.ts` blends the day, dusk, a new dawn and night looks by the sun's height, with the light coming from
+  the real sun (shadows fall the way they do on Queen at that hour) and from a fixed moon after dark (no shadows
+  then, and the shadow pass is skipped; clouds hidden); it eases every frame, so nothing jumps. Lamps, windows (fewer lit after 11 pm, fewest 2–5 am), shop signs, the PATH door panels,
+  the skyline and the CN Tower's ring follow it by uniforms and material values only: a whole simulated day compiles
+  no new shader (29 programs before and after, checked in the smoke test). Night windows are now a warm glow (the
+  big shopfront panes had saturated to flat cream). The place chip shows Toronto's time; Settings → Time of day
+  pins Day, Dusk or Night; `?clock=HH:MM` sets the clock for playtest links. Shop-sign glow is drawn per tile the
+  first time it gets dark, as before only when needed.
 
 ### Step 2 detail
 
@@ -460,3 +474,7 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   network, more City missions, accounts, per the pitch) and Bach's call on Phase 0 Step 3.
 - 2026-11-21 — Step 3 plan proposed (private page with wireframes, a weather and night style sample and six open
   decisions, linked under "Step 3 plan (proposed)"); waiting on Bach's sign-off before any build.
+- 2026-11-21 — Bach approved the Step 3 plan with all six picks ("Yes, build Step 3") and made it the main line ("get
+  it ready to be played first"; P1-4 on hold). 3a built (Toronto's clock, see Step 3 plan). `/code-review` (high):
+  5 findings, all fixed (signs dimmed after midnight, a shader check that could flake, the shadow pass running all
+  night, a stale time in Settings, clouds at night).

@@ -6,7 +6,6 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { DATA } from '../level'
-import { TOD } from '../timeOfDay'
 import { useShownTiles } from './tiles'
 import { skylineMaterial } from './Skyline'
 
@@ -59,7 +58,7 @@ function boxes() {
 /** The skyline's material, plus a one-row texture of which tiles are hidden (1) that the vertex shader reads. */
 function farMaterial() {
   const hidden = new THREE.DataTexture(new Uint8Array(KEYS.length * 4), KEYS.length, 1, THREE.RGBAFormat)
-  const m = skylineMaterial(TOD.skyline)
+  const m = skylineMaterial()
   m.onBeforeCompile = (sh) => {
     sh.uniforms.hiddenTiles = { value: hidden }
     sh.vertexShader = sh.vertexShader

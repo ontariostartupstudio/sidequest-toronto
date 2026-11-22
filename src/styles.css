@@ -380,6 +380,12 @@ body.lefty .map-btn {
   justify-content: space-between;
   padding: 12px 0;
 }
+.seg b small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
 .seg span {
   display: inline-flex;
   background: #edf0f3;
@@ -389,8 +395,9 @@ body.lefty .map-btn {
 .seg button {
   border: 0;
   background: none;
-  min-width: 48px;
+  min-width: 44px;
   min-height: 40px;
+  padding: 0 8px;
   border-radius: 10px;
   font-weight: 700;
 }

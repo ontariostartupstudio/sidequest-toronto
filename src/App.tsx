@@ -7,8 +7,8 @@ import { Markers } from './game/Markers'
 import { cam, input, player } from './game/runtime'
 import { WorldVisuals } from './game/World'
 import { Hud } from './hud/Hud'
-import { TOD } from './game/timeOfDay'
-import { Clouds, SkyLights } from './game/Sky'
+import { sky, skyCss } from './game/timeOfDay'
+import { Clouds, SkyDirector, SkyLights } from './game/Sky'
 import { GRAPHICS } from './game/store'
 import { HALF_LENGTH } from './game/level'
 import { FOG_FAR } from './game/world/cull'
@@ -35,14 +35,15 @@ export function App() {
 
   return (
     <>
-      <div id="game" ref={wrap} className="game" style={{ background: TOD.sky }} aria-label="Game view. Tap the street to walk.">
+      <div id="game" ref={wrap} className="game" style={{ background: skyCss() }} aria-label="Game view. Tap the street to walk.">
         <Canvas
-          shadows={TOD.shadows && GRAPHICS === 'high'}
+          shadows={GRAPHICS === 'high'}
           dpr={1}
-          gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: TOD.exposure }}
+          gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: sky.exposure }}
           camera={{ fov: 50, near: 0.3, far: CAMERA_FAR, position: startPos }}
-          scene={{ fog: new THREE.Fog(TOD.fog, 120, FOG_FAR) }}
+          scene={{ fog: new THREE.Fog(sky.fog.getHex(), 120, FOG_FAR) }}
         >
+          <SkyDirector />
           <SkyLights />
           <Clouds />
           <WorldVisuals />

@@ -5,7 +5,7 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { type Pt } from '../geom'
 import { CENTRE, DATA, HALF_LENGTH } from '../level'
-import { TOD } from '../timeOfDay'
+import { bindSky } from '../timeOfDay'
 
 // ---------- skyline + CN Tower: true angular size from the block, pulled in so they sit inside the camera range ----------
 const SKY_C: Pt = CENTRE
@@ -48,16 +48,19 @@ function skylineTexture() {
 }
 
 /** The far towers' look: haze-coloured, a scatter of lit windows, not fogged (the haze colour does that). */
-export function skylineMaterial(lit: number) {
-  return new THREE.MeshStandardMaterial({
-    color: TOD.haze,
+export function skylineMaterial() {
+  const m = new THREE.MeshStandardMaterial({
     emissive: 0xffffff,
     emissiveMap: skylineTexture(),
-    emissiveIntensity: lit,
     roughness: 0.85,
     flatShading: true,
     fog: false,
   })
+  bindSky(m, (s) => {
+    m.color.copy(s.haze)
+    m.emissiveIntensity = s.skyline
+  })
+  return m
 }
 
 export function Skyline() {
@@ -111,13 +114,17 @@ export function Skyline() {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     g.computeBoundingSphere()
-    const m = skylineMaterial(TOD.skyline)
+    const m = skylineMaterial()
     // CN Tower, in the same pulled-in frame
     const [tx, tz] = DATA.landmarks.cnTower
     const t = pullIn(tx, tz)
-    const conc = new THREE.MeshStandardMaterial({ color: TOD.haze, roughness: 0.8, flatShading: true, fog: false })
+    const conc = new THREE.MeshStandardMaterial({ roughness: 0.8, flatShading: true, fog: false })
+    bindSky(conc, (s) => conc.color.copy(s.haze))
     const pod = new THREE.MeshStandardMaterial({ color: 0x9aa6b4, roughness: 0.6, flatShading: true, fog: false })
-    const ring = new THREE.MeshStandardMaterial({ color: 0x9fd9ff, emissive: 0x9fd9ff, emissiveIntensity: TOD.skyline + 0.2, fog: false })
+    const ring = new THREE.MeshStandardMaterial({ color: 0x9fd9ff, emissive: 0x9fd9ff, fog: false })
+    bindSky(ring, (s) => {
+      ring.emissiveIntensity = s.skyline + 0.2
+    })
     const tip = new THREE.MeshBasicMaterial({ color: 0xff3b3b, fog: false })
     return { geo: g, mat: m, tower: { x: t.x, z: t.z, s: t.s }, towerMats: { conc, pod, ring, tip } }
   }, [])

@@ -4,7 +4,7 @@
 // faded building is dithered away using its texel in the fade texture, so fading needs no per-building meshes.
 
 import * as THREE from 'three'
-import { TOD } from '../timeOfDay'
+import { SKY_UNIFORMS } from '../timeOfDay'
 import { BRICK, emissiveCanvas, FACADE_PX, facadeCanvas, HOUSE, STUCCO, TOWER, type FacadeKind } from './facades'
 
 const COLS = 8
@@ -90,7 +90,7 @@ export function batchedBuildingMaterial(atlas: FacadeAtlas, fade: THREE.DataText
   m.onBeforeCompile = (s) => {
     s.uniforms.uFade = { value: fade }
     s.uniforms.uFadeW = { value: fade.image.width }
-    s.uniforms.uWin = { value: TOD.windows }
+    s.uniforms.uWin = SKY_UNIFORMS.uWin
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aTile;\nattribute float aBid;\nvarying vec2 vTile;\nvarying float vBid;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\nvTile = aTile;\nvBid = aBid;')
@@ -126,7 +126,7 @@ diffuseColor.rgb *= facade.rgb;`,
       )
       .replace(
         '#include <emissivemap_fragment>',
-        'totalEmissiveRadiance = vec3(1.0, 0.82, 0.58) * clamp((facade.a - 0.5) * 2.0, 0.0, 1.0) * uWin;',
+        'totalEmissiveRadiance = vec3(1.0, 0.68, 0.36) * clamp((facade.a - 0.5) * 2.0, 0.0, 1.0) * uWin;',
       )
   }
   m.customProgramCacheKey = () => 'batched-building'

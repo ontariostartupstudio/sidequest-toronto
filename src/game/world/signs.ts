@@ -55,8 +55,8 @@ const LAMS_STYLE: Style = { bg: '#f4c430', fg: '#b3261e', font: `bold 40px ${ROU
 type UV = [number, number, number, number]
 export type DecalAtlas = {
   map: THREE.Texture
-  /** lettering only, for night; null when the signs aren't lit */
-  glow: THREE.Texture | null
+  /** lettering only, lit at night: drawn the first time it's asked for, since most visits start in daylight */
+  glow: () => THREE.Texture
   /** per sign, in SIGNS order: u0, v0 (top), u1, v1 (bottom) */
   uv: UV[]
   /** mural tile k (0–3), `len` metres wide and `h` metres tall from its bottom edge (both ≤ MURAL_TILE) */
@@ -71,7 +71,7 @@ const MURAL_PX = 512
  * One slot per sign; a sign only uses as much of its slot as its own shape needs, so lettering never stretches.
  * `murals`: also paint the four Graffiti Alley murals along the bottom (only the tiles that have them need to).
  */
-export function decalAtlas(signs: ShopSign[], lit: boolean, murals = true): DecalAtlas {
+export function decalAtlas(signs: ShopSign[], murals = true): DecalAtlas {
   const rows = Math.max(1, Math.ceil(signs.length / COLS))
   const H = 2 ** Math.ceil(Math.log2(rows * SLOT_H + (murals ? MURAL_PX : 0)))
   const W = SLOT_W * COLS
@@ -82,14 +82,9 @@ export function decalAtlas(signs: ShopSign[], lit: boolean, murals = true): Deca
     return c
   }
   const base = mk()
-  // a canvas this size costs real start-up time on slow phones: only draw the night glow layer when it's used
-  const glow = lit ? mk() : document.createElement('canvas')
   const m = base.getContext('2d')!
-  const g = glow.getContext('2d')!
-  if (lit) {
-    g.fillStyle = '#000'
-    g.fillRect(0, 0, W, H)
-  }
+  /** the lettering, to draw again on the glow layer */
+  const lettering: { label: string; font: string; color: string; x: number; y: number }[] = []
   const uv: UV[] = []
   signs.forEach((s, i) => {
     // each sign sits inside a gutter of its own background colour, so mipmaps of a distant sign never pick up the
@@ -118,14 +113,9 @@ export function decalAtlas(signs: ShopSign[], lit: boolean, murals = true): Deca
     const font = (n: number) => st.font.replace(/\d+px/, `${n}px`)
     m.font = font(size)
     while (size > 12 && m.measureText(label).width > px - 26) m.font = font(--size)
-    for (const ctx of lit ? [m, g] : [m]) {
-      const color = st.fg
-      ctx.font = font(size)
-      ctx.fillStyle = color
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillText(label, x0 + px / 2, y0 + inH / 2 + 2)
-    }
+    const text = { label, font: font(size), color: st.fg, x: x0 + px / 2, y: y0 + inH / 2 + 2 }
+    lettering.push(text)
+    drawText(m, text)
     // flipY is off below, so v runs down the canvas
     uv.push([x0 / W, y0 / H, (x0 + px) / W, (y0 + inH) / H])
   })
@@ -144,7 +134,27 @@ export function decalAtlas(signs: ShopSign[], lit: boolean, murals = true): Deca
     t.generateMipmaps = true
     return t
   }
-  return { map: tex(base), glow: lit ? tex(glow) : null, uv, mural }
+  let glow: THREE.Texture | null = null
+  // a canvas this size costs real start-up time on slow phones: the glow layer is only drawn once it gets dark
+  const glowLayer = () => {
+    if (glow) return glow
+    const c = mk()
+    const g = c.getContext('2d')!
+    g.fillStyle = '#000'
+    g.fillRect(0, 0, W, H)
+    for (const t of lettering) drawText(g, t)
+    glow = tex(c)
+    return glow
+  }
+  return { map: tex(base), glow: glowLayer, uv, mural }
+}
+
+function drawText(ctx: CanvasRenderingContext2D, t: { label: string; font: string; color: string; x: number; y: number }) {
+  ctx.font = t.font
+  ctx.fillStyle = t.color
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(t.label, t.x, t.y)
 }
 
 const WORDS = ['QUEEN W', 'RUSH', '416', 'HELLO', 'T.O.', 'SIDE', 'QUEST', 'ALLEY']
