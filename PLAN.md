@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `main` @ b58528b (PR #5, P1-2 2a downtown streets, merged 2026-11-21; on production at sidequest-toronto-eight.vercel.app, where CI, unit tests, build and the Preview smoke workflow passed, and the 10 Playwright smoke checks passed again run directly against production; the new versioned tile files answer 200 and an unknown one 404). Real-phone fps not measured yet.
+Verified-at: `main` @ b7d138d (PR #6, P1-2 2b PATH exits both ways, merged 2026-11-21; on production at sidequest-toronto-eight.vercel.app, where CI, unit tests, build and the Preview smoke workflow passed, and the 10 Playwright smoke checks passed again run directly against production; the live bundle has the PATH doors, tile files answer 200 and unknown paths 404). Real-phone fps not measured yet.
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The pitch it comes from lives in [`docs/pitch/sidequest-toronto.html`](docs/pitch/sidequest-toronto.html).
@@ -86,7 +86,7 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
 |---|---|---|
 | P1-0 · Streaming tiles — **done, merged 2026-11-20 (PR #4)** (Bach, 2026-11-19: "tiles first", as P1-2's first slice) | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
 | P1-1 · St Andrew + the first PATH — **built, on production** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
-| P1-2 · The streets above (Bach, 2026-11-20: "University to Bay"; plan approved 2026-11-21) — **2a streets merged 2026-11-21 (PR #5); 2b exits built, in review** | Downtown street tiles over the PATH, University → Bay and Queen → Front (57 of the 86 PATH exits), in two PRs: **2a** the streets, **2b** the exits work both ways | Every PATH exit in the slice lands on a modelled street |
+| P1-2 · The streets above (Bach, 2026-11-20: "University to Bay"; plan approved 2026-11-21) — **done: 2a streets (PR #5) and 2b exits (PR #6) merged 2026-11-21** | Downtown street tiles over the PATH, University → Bay and Queen → Front (57 of the 86 PATH exits), in two PRs: **2a** the streets, **2b** the exits work both ways | Every PATH exit in the slice lands on a modelled street |
 | P1-3 · Getting around the PATH | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
 | P1-4 · More of the network, more City missions, accounts | Per the pitch | Per the pitch |
 
@@ -139,7 +139,7 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
   for it, up to 30 s, instead of giving up (more cars now: 54 on High, 22 on Low, for the bigger map).
 - **Measured:** start-up at Queen West 5.8 s / 66 MB heap vs `main` 5.3–5.6 s / 63 MB (headless, software GL), for
   a map about 1.5× the size.
-- **2b, the exits (built):** every PATH exit whose top is on the playable street and that can be reached
+- **2b, the exits (merged, PR #6):** every PATH exit whose top is on the playable street and that can be reached
   underground is a door both ways: 49 doors for 51 exits (two share one). Underground, standing by an exit offers
   "Up to King St W"; on the street, a free-standing "PATH" sign (plain lettering, no logo) stands by each door and
   standing there offers "Down to the PATH". The bake works the doors out (`bake.ts` pathDoors): the street door is
@@ -398,3 +398,6 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - 2026-11-21 — P1-2 2b built (see P1-2 detail): the PATH's exits work both ways, 49 doors on the downtown streets
   with "PATH" signs; every exit reachable underground in the slice lands on a modelled street. `/code-review`
   (high): 5 findings, all fixed.
+- 2026-11-21 — PR #6 (P1-2 2b) merged into `main` on Bach's go-ahead, all checks green and no open review comments;
+  production passed the smoke checks (10/10). P1-2 is done. Next: P1-3 (wayfinding across the PATH's levels), and
+  Bach's call on where Phase 0 Step 3 goes.
