@@ -36,7 +36,26 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
 |---|---|---|---|
 | **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Signed off 2026-11-17** ("overall good to go", after his iPhone test) |
 | 2 · One real block | Queen St W from OpenStreetMap + City of Toronto 3D massing. Art direction changed 2026-11-17 from the pitch's low-poly dusk to a bright, realistic-stylised look (reference: the Hạ Long game). Getting around the Hạ Long way (2026-11-18): ambient traffic, hop-on streetcars, Bike Share, taxi | Bach signs off on the look | **In progress** — look, real places, 2b and the street to University built; 2c-2 (traffic and rides) in progress (see below) |
-| 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | Not started |
+| 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | **Plan proposed 2026-11-21, waiting on Bach** (see below) |
+
+### Step 3 plan (proposed)
+
+Bach, 2026-11-21: run Step 3 alongside P1-4. Plan with wireframes, a weather and night style sample and six open
+decisions: https://claude.ai/artifact/AJVtw4F8Bz7r7HKvnBFtQH. Nothing is built until Bach approves it.
+
+- **Missions**, all on the Queen West block: *Raccoon heist* (Neighbour, from Lam's Variety across Queen into Perry
+  Lane; chase, then hold), *Save the cat* (City, a porch roof on Wolseley St after dark or at 0°C and below; flick to
+  toss), *Shovel for a stranger* (City, the westbound Queen at Augusta stop when it's snowing or there's snow on the
+  ground; drag to scrape before the sidewalk plow comes back). Thanks only, kept on the phone; the test markers go.
+- **Weather:** proposed source Environment Canada's Toronto city page (free, commercial use allowed with a credit,
+  answers the browser directly). Open-Meteo's free tier is non-commercial only. Rain, snow, cloud, fog and wind
+  drawn on the street; none underground.
+- **Day and night:** the sun's real position over Toronto from the clock; the built day/dusk/night looks blended by
+  sun height; lamps, windows and signs follow. Settings → Sky pins a time or weather on one phone.
+- **Build order:** 3a Toronto's clock · 3b live weather · 3c mission system + raccoon · 3d cat (opens Wolseley St
+  from Bathurst to Ace Lane, re-baked) · 3e shovel. Then the Phase 0 playtest.
+- **Shared with P1-4:** Step 3 builds the mission system (markers, card, objective line, mini-game frame, done card,
+  Thanks on the phone). P1-4's City missions use it, and its accounts take over the Thanks.
 
 ### Step 2 detail
 
@@ -215,8 +234,8 @@ placement and the nav grid (~0.7 s) did, and so did geometry, colliders and the 
 - **Seen while testing, not caused by this:** on `main` too, a long tap-to-walk gave up when cars stood in a
   crossing (it re-planned once, then stopped). Fixed in P1-2 2a: a walk blocked by a vehicle waits (up to 30 s).
 
-Open questions for Bach: Phase 0 Step 3 (the three missions, live weather, day/night) hasn't started — do it
-before the PATH, alongside, or move it into Phase 1?
+Phase 0 Step 3 (the three missions, live weather, day/night): Bach chose 2026-11-21 to run it alongside P1-4; its
+plan is under "Step 3 plan (proposed)" above.
 
 ## Stack
 
@@ -439,3 +458,5 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 - 2026-11-21 — PRs #7, #8, #9 (P1-3) merged into `main` in order on Bach's go-ahead, each with all checks green and
   no open review comments; production passed the smoke checks (10/10). P1-3 is done. Next: P1-4 (more of the
   network, more City missions, accounts, per the pitch) and Bach's call on Phase 0 Step 3.
+- 2026-11-21 — Step 3 plan proposed (private page with wireframes, a weather and night style sample and six open
+  decisions, linked under "Step 3 plan (proposed)"); waiting on Bach's sign-off before any build.
