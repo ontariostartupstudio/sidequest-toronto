@@ -552,7 +552,7 @@ function WhereToSheet() {
   // worked out when the list opens, from where the player stands
   const places = useMemo(() => (s.whereTo ? pathPlaces() : []), [s.whereTo])
   if (!s.whereTo) return null
-  const groups = ['Stations', 'Exits'] as const
+  const groups = ['Stations', 'Towers', 'Exits'] as const
   return (
     <section className="sheet" role="dialog" aria-labelledby="where-title" data-testid="where-to">
       <div className="grab" aria-hidden="true" />

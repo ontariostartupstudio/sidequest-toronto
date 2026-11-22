@@ -47,6 +47,10 @@ export type WorldIndex = {
   far: Record<string, number[][]>
   /** the PATH's doors to the playable street, both ways */
   pathDoors: PathDoor[]
+  /** the named buildings over the PATH, at the walkway beneath each */
+  pathTowers: PathTower[]
+  /** overhead signs at the PATH's junctions */
+  pathSigns: PathSign[]
 }
 
 /**
@@ -65,6 +69,16 @@ export type PathDoor = {
   px: number
   pz: number
 }
+
+/** A named building over the PATH, at the walkway beneath it on `level`. */
+export type PathTower = { name: string; level: 'path' | 'pathLower'; x: number; z: number }
+/** A line on a junction sign: its text, an arrow (0 ahead, 1 right, 2 behind, 3 left) and the walk's length (m). */
+export type SignLine = [string, number, number]
+/**
+ * An overhead sign at a PATH junction, at (x, z) on `level`; its front faces (fx, fz), and each face's lines have
+ * arrows for someone facing that face.
+ */
+export type PathSign = { level: 'path' | 'pathLower'; x: number; z: number; fx: number; fz: number; front: SignLine[]; back: SignLine[] }
 
 /** The nav grid, one run-length encoded page per tile with any walkable cell (see bake.ts navPages). */
 export type NavPages = { cell: number; pages: Record<string, number[]> }

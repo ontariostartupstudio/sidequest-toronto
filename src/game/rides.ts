@@ -179,11 +179,12 @@ function pathActions(level: Level): RideAction[] {
 }
 
 /** A place the PATH's "Where to?" list offers: where to walk (on which level), and stairs to take on arrival. */
-export type PathPlace = { id: string; group: 'Stations' | 'Exits'; label: string; level: Level; x: number; z: number; link?: Link; dist: number }
+export type PathPlace = { id: string; group: 'Stations' | 'Towers' | 'Exits'; label: string; level: Level; x: number; z: number; link?: Link; dist: number }
 
 /**
  * The PATH's destinations from where the player stands, with walking distances (across the stairs): Union and St
- * Andrew's platform, then each exit's nearest door, nearest first in each group. Unreachable ones are left out.
+ * Andrew's platform, the towers above, then each exit's nearest door, nearest first in each group. Unreachable ones
+ * are left out.
  */
 export function pathPlaces(): PathPlace[] {
   if (!isPathLevel(player.level)) return []
@@ -212,7 +213,9 @@ export function pathPlaces(): PathPlace[] {
     if (dd < Infinity && (!had || dd < had.dist)) exits.set(d.name, { id: `exit-${i}`, group: 'Exits', label: `Exit · ${d.name}`, level: d.level, x: d.px, z: d.pz, dist: dd })
   })
   out.push(...exits.values())
-  return out.sort((a, b) => (a.group === b.group ? a.dist - b.dist : a.group === 'Stations' ? -1 : 1))
+  DATA.pathTowers.forEach((t, i) => add({ id: `tower-${i}`, group: 'Towers', label: t.name, level: t.level, x: t.x, z: t.z }))
+  const order = { Stations: 0, Towers: 1, Exits: 2 }
+  return out.sort((a, b) => order[a.group] - order[b.group] || a.dist - b.dist)
 }
 
 /** Walk to a place from the list (planned now, from wherever the player is). */

@@ -7,10 +7,12 @@ import { bbox, convexPieces, distSqPointSeg, pointInRing, signedArea, type Pt, t
 import { hash } from './hash'
 import { houseFor, onSideStreet, type House } from './houses'
 import type { Footprint, Road } from './level'
-import { NAV_CELL, NAV_INFLATE, PAGE, TILE, tileKey, type Awning, type Hull, type Mural, type NavPages, type PathDoor, type TileBuilding, type TileData, type WorldIndex } from './tiling'
+import { NAV_CELL, NAV_INFLATE, PAGE, TILE, tileKey, type Awning, type Hull, type Mural, type NavPages, type PathDoor, type PathSign, type PathTower, type SignLine, type TileBuilding, type TileData, type WorldIndex } from './tiling'
 import { NavGrid } from './nav'
 import { BOUNDS, BUILDINGS, DATA, FURNITURE, HOUSES, isDowntown, OBSTACLES, OUTSIDE, PROPS, REGIONS, ROADS, SIGNS } from './place'
-import { PATH, pathWorld, type FloorId, type PathFloor } from './path'
+import { LANDMARKS, PATH, pathWorld, type FloorId, type PathFloor } from './path'
+import towersData from './data/towers.json'
+import { pathLength } from './nav'
 import { inRegions } from './regions'
 import { namedStreets, shortName, streetName } from './streets'
 import { nearestRoad, readable, STREET_LIFE } from './streetLife'
@@ -265,9 +267,10 @@ function doorOnStreet(walk: NavGrid, named: Road[], x: number, z: number, name: 
 /** What became of each PATH exit whose top is on the playable street (the tests check every one is accounted for). */
 export type ExitOutcome = 'door' | 'shares a door' | 'not in the PATH built so far' | 'not connected underground' | 'no street door'
 
-function pathDoors(walk: NavGrid) {
-  const { floors, standrewUp } = pathWorld()
-  const reached = reachableFromStAndrew(floors, standrewUp)
+type Reached = ReturnType<typeof reachableFromStAndrew>
+
+function pathDoors(walk: NavGrid, reached: Reached) {
+  const { floors } = pathWorld()
   const named = namedStreets(ROADS)
   const doors: PathDoor[] = []
   const outcomes: { exit: (typeof PATH.exits)[number]; outcome: ExitOutcome }[] = []
@@ -277,7 +280,9 @@ function pathDoors(walk: NavGrid) {
     if (!inRegions(REGIONS, tx, tz)) continue
     const f = floors[e.floor]
     const out = (outcome: ExitOutcome) => outcomes.push({ exit: e, outcome })
-    const below = f.nav.nearestWalkable({ x: e.at[0], z: e.at[1] }, 6)
+    // (the search starts from the floor's edge for a point outside it: check the distance too)
+    const near = f.nav.nearestWalkable({ x: e.at[0], z: e.at[1] }, 6)
+    const below = near && Math.hypot(near.x - e.at[0], near.z - e.at[1]) <= 6 ? near : null
     if (!below) {
       out('not in the PATH built so far')
       continue
@@ -319,13 +324,137 @@ function pathDoors(walk: NavGrid) {
   return { doors, outcomes }
 }
 
+// ---------- the PATH's towers and junction signs (P1-3) ----------
+/** A named building counts as over the PATH when connected walkway lies this close (metres) to its middle. */
+const TOWER_REACH = 45
+
+/** The named buildings over the PATH (towers.json), each at the walkway beneath it, connected to St Andrew. */
+function pathTowers(reached: Reached): PathTower[] {
+  const { floors } = pathWorld()
+  const out: PathTower[] = []
+  for (const t of towersData.towers) {
+    for (const id of [-1, -2] as FloorId[]) {
+      // (the search starts from the floor's edge for a point outside it: check the distance too)
+      const q = floors[id].nav.nearestWalkable({ x: t.x, z: t.z }, TOWER_REACH)
+      if (q && Math.hypot(q.x - t.x, q.z - t.z) <= TOWER_REACH && reached(id, q.x, q.z)) {
+        out.push({ name: t.name, level: floors[id].level, x: r2(q.x), z: r2(q.z) })
+        break
+      }
+    }
+  }
+  return out
+}
+
+/** Junctions closer than this (metres) get one sign. */
+const SIGN_SPACING = 18
+/** Lines a sign carries at most. */
+const SIGN_LINES = 3
+/** Candidates of each kind walked for real per junction (the nearest by straight line). */
+const SIGN_TRIED = 4
+
+/**
+ * An overhead sign at each junction of the PATH's corridors (where three or more meet, as OSM maps them), saying
+ * the way to the nearer station (Union or St Andrew), the nearest exit and the nearest tower (on the lower level, the
+ * stairs up), the arrows from the
+ * first turn of the real walk and the distances its length. Double-sided: each face's arrows are for someone
+ * facing it.
+ */
+function pathSigns(reached: Reached, doors: PathDoor[], towers: PathTower[]): PathSign[] {
+  const { floors } = pathWorld()
+  const union = LANDMARKS.find((l) => l.name === 'Union')!
+  const signs: PathSign[] = []
+  for (const id of [-1, -2] as FloorId[]) {
+    const f = floors[id]
+    // corridor nodes by how many corridor pieces meet there, and the directions they leave in
+    const nodes = new Map<string, { x: number; z: number; deg: number; dirs: Pt[] }>()
+    for (const c of PATH.corridors) {
+      if (c.floor !== id) continue
+      c.line.forEach(([x, z], k) => {
+        const key = `${x},${z}`
+        const n = nodes.get(key) ?? { x, z, deg: 0, dirs: [] }
+        for (const j of [k - 1, k + 1]) {
+          const o = c.line[j]
+          if (!o) continue
+          n.deg++
+          const len = Math.hypot(o[0] - x, o[1] - z) || 1
+          n.dirs.push([(o[0] - x) / len, (o[1] - z) / len])
+        }
+        nodes.set(key, n)
+      })
+    }
+    // what a sign can point to on this level
+    const stations: { text: string; x: number; z: number }[] = []
+    const u = f.nav.nearestWalkable(union, 30)
+    if (u && reached(id, u.x, u.z)) stations.push({ text: 'Union', ...u })
+    for (const l of f.links) if (l.to.level === 'standrew') stations.push({ text: 'St Andrew · Line 1', x: l.x, z: l.z })
+    const exits = doors.filter((d) => d.level === f.level).map((d) => ({ text: `Exit · ${d.name}`, x: d.px, z: d.pz }))
+    const tops = towers.filter((t) => t.level === f.level).map((t) => ({ text: t.name, x: t.x, z: t.z }))
+    // the lower level's exits and towers are all upstairs: its signs point to the stairs up instead
+    const ups = f.links.filter((l) => l.to.level === 'path').map((l) => ({ text: 'Stairs up to the concourse', x: l.x, z: l.z }))
+    for (const n of nodes.values()) {
+      if (n.deg < 3) continue
+      const at = f.nav.nearestWalkable(n, 3)
+      if (!at || !reached(id, at.x, at.z) || signs.some((s) => s.level === f.level && Math.hypot(s.x - at.x, s.z - at.z) < SIGN_SPACING)) continue
+      // the way to each candidate: its walk's length and the direction of its first leg
+      const ways = (list: { text: string; x: number; z: number }[], minLen: number) =>
+        list
+          .map((d) => ({ d, straight: Math.hypot(d.x - at.x, d.z - at.z) }))
+          .sort((a, b) => a.straight - b.straight)
+          .slice(0, SIGN_TRIED)
+          .flatMap(({ d }) => {
+            const p = f.nav.findPath(at, d)
+            if (!p) return []
+            const len = pathLength(at, p)
+            const first = p.find((q) => Math.hypot(q.x - at.x, q.z - at.z) > 1) ?? p[p.length - 1]
+            const dl = Math.hypot(first.x - at.x, first.z - at.z) || 1
+            return len >= minLen ? [{ text: d.text, len, dir: [(first.x - at.x) / dl, (first.z - at.z) / dl] as Pt }] : []
+          })
+          .sort((a, b) => a.len - b.len)
+      const picked = [ways(stations, 25)[0], ways(exits, 8)[0], ways(tops, 15)[0], ways(ups, 8)[0]].filter(Boolean).slice(0, SIGN_LINES)
+      // room left: the next nearest exit
+      if (picked.length < SIGN_LINES) {
+        const more = ways(exits, 8).find((w) => !picked.some((p) => p.text === w.text))
+        if (more) picked.push(more)
+      }
+      if (picked.length < 2) continue
+      // the face fronts along the corridor that runs straight through here (the two pieces that leave in the most
+      // opposite directions), so the panel hangs across it; the back faces the other way
+      let [fx, fz] = n.dirs[0]
+      let straightest = Infinity
+      n.dirs.forEach((a, i) =>
+        n.dirs.forEach((b, j) => {
+          const dot = a[0] * b[0] + a[1] * b[1]
+          if (j > i && dot < straightest) {
+            straightest = dot
+            ;[fx, fz] = a
+          }
+        }),
+      )
+      const face = (sx: number, sz: number): SignLine[] =>
+        picked.slice(0, SIGN_LINES).map((w) => {
+          // someone reading this face looks along -s: ahead, behind, or to their right (-fz, fx) or left
+          const ahead = -(w.dir[0] * sx + w.dir[1] * sz)
+          const right = w.dir[0] * sz - w.dir[1] * sx
+          const arrow = Math.abs(ahead) >= Math.abs(right) ? (ahead > 0 ? 0 : 2) : right > 0 ? 1 : 3
+          return [w.text, arrow, Math.round(w.len)]
+        })
+      signs.push({ level: f.level, x: r2(at.x), z: r2(at.z), fx: r2(fx), fz: r2(fz), front: face(fx, fz), back: face(-fx, -fz) })
+    }
+  }
+  return signs
+}
+
 /** Blocks this tall (metres) also get a far stand-in: from Queen West, downtown's towers are well past the tiles drawn. */
 const FAR_MIN_H = 35
 
 export function bakeWorld() {
   // the street's walkable cells (the parts of the bounding box outside the playable area are obstacles too)
   const walk = new NavGrid(BOUNDS, [...OBSTACLES, ...OUTSIDE], NAV_INFLATE, NAV_CELL)
-  const doors = pathDoors(walk)
+  const pw = pathWorld()
+  const reached = reachableFromStAndrew(pw.floors, pw.standrewUp)
+  const doors = pathDoors(walk, reached)
+  const towers = pathTowers(reached)
+  const signs = pathSigns(reached, doors.doors, towers)
   const tiles = new Map<string, TileData>()
   const tile = (k: string) => {
     let t = tiles.get(k)
@@ -413,6 +542,8 @@ export function bakeWorld() {
     reach,
     far,
     pathDoors: doors.doors,
+    pathTowers: towers,
+    pathSigns: signs,
   }
   return { index, nav: navPages(walk), tiles, exits: doors.outcomes }
 }
