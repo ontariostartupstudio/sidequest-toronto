@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `main` @ d7f24d6 (PR #4, P1-0 streaming tiles, merged 2026-11-20; on production at sidequest-toronto-eight.vercel.app, where CI, unit tests, build and the Preview smoke workflow passed, and the 10 Playwright smoke checks passed again run directly against production; a versioned tile file answers 200 and an unknown one 404). Real-phone fps not measured yet.
+Verified-at: `main` @ b58528b (PR #5, P1-2 2a downtown streets, merged 2026-11-21; on production at sidequest-toronto-eight.vercel.app, where CI, unit tests, build and the Preview smoke workflow passed, and the 10 Playwright smoke checks passed again run directly against production; the new versioned tile files answer 200 and an unknown one 404). Real-phone fps not measured yet.
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The pitch it comes from lives in [`docs/pitch/sidequest-toronto.html`](docs/pitch/sidequest-toronto.html).
@@ -86,7 +86,7 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
 |---|---|---|
 | P1-0 · Streaming tiles — **done, merged 2026-11-20 (PR #4)** (Bach, 2026-11-19: "tiles first", as P1-2's first slice) | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
 | P1-1 · St Andrew + the first PATH — **built, on production** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
-| P1-2 · The streets above (Bach, 2026-11-20: "University to Bay"; plan approved 2026-11-21) — **2a streets built, in review** | Downtown street tiles over the PATH, University → Bay and Queen → Front (57 of the 86 PATH exits), in two PRs: **2a** the streets, **2b** the exits work both ways | Every PATH exit in the slice lands on a modelled street |
+| P1-2 · The streets above (Bach, 2026-11-20: "University to Bay"; plan approved 2026-11-21) — **2a streets merged 2026-11-21 (PR #5); 2b exits next** | Downtown street tiles over the PATH, University → Bay and Queen → Front (57 of the 86 PATH exits), in two PRs: **2a** the streets, **2b** the exits work both ways | Every PATH exit in the slice lands on a modelled street |
 | P1-3 · Getting around the PATH | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
 | P1-4 · More of the network, more City missions, accounts | Per the pitch | Per the pitch |
 
@@ -122,7 +122,7 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
   playable area is now a union of rectangles (`regions` in the data, `src/game/regions.ts`): the importers, the nav
   grid (the bounding box's parts outside the area are obstacles), the invisible walls (along the outline) and
   traffic all follow it. A building counts as playable (solid) if any of it is inside the area.
-- **2a, the streets (built):** City 3D Massing + OSM re-imported (OSM box widened east to Yonge): 764 playable
+- **2a, the streets (merged, PR #5):** City 3D Massing + OSM re-imported (OSM box widened east to Yonge): 764 playable
   buildings (373 of them downtown, 79 over 100 m), 945 around them; 625 streets; 597 shops (271 downtown) with the
   same rules (more chains shown by what they sell; Via Rail removed as a transit operator); City furniture, King's
   streetcar stops. No bay-and-gable houses downtown. Lamps and trees on the primary streets too (University).
@@ -381,3 +381,5 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   Queen West at Osgoode; 57 of the 86 PATH exits now sit on a modelled street. Long walks plan through a coarse
   corridor (2 km in 12–20 ms, was 459 ms); far towers stand in for downtown from Queen West; walks wait for
   traffic. `/code-review` (high): 8 findings, all fixed.
+- 2026-11-21 — PR #5 (P1-2 2a) merged into `main` on Bach's go-ahead, all checks green and no open review comments;
+  production passed the smoke checks (10/10) and serves the downtown tiles. Next: P1-2 2b (PATH exits both ways).
