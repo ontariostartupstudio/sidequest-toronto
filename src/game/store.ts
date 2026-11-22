@@ -35,6 +35,8 @@ export type TextSize = 's' | 'm' | 'l'
 export type Graphics = 'high' | 'low'
 /** Settings → Sky: Toronto's real time of day, or a pinned look */
 export type SkyPick = 'toronto' | 'day' | 'dusk' | 'night'
+/** Settings → Weather: Toronto's live weather, or a pinned one */
+export type WeatherPick = 'toronto' | 'clear' | 'rain' | 'snow'
 export type Settings = {
   leftHanded: boolean
   reduceMotion: boolean
@@ -44,6 +46,7 @@ export type Settings = {
   /** high: sun shadows, people on the sidewalks; low: neither, and a lower resolution cap (older phones) */
   graphics: Graphics
   sky: SkyPick
+  weather: WeatherPick
 }
 
 const KEY = 'sq.settings.v1'
@@ -58,6 +61,7 @@ function readSettings(): Settings {
     joystick: true,
     graphics: 'high',
     sky: 'toronto',
+    weather: 'toronto',
     showPerf: typeof location !== 'undefined' && /[?&]debug\b/.test(location.search),
   }
   // URL overrides beat saved settings: ?debug shows the overlay, ?graphics=low|high picks the level

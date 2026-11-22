@@ -36,7 +36,7 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
 |---|---|---|---|
 | **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Signed off 2026-11-17** ("overall good to go", after his iPhone test) |
 | 2 · One real block | Queen St W from OpenStreetMap + City of Toronto 3D massing. Art direction changed 2026-11-17 from the pitch's low-poly dusk to a bright, realistic-stylised look (reference: the Hạ Long game). Getting around the Hạ Long way (2026-11-18): ambient traffic, hop-on streetcars, Bike Share, taxi | Bach signs off on the look | **In progress** — look, real places, 2b and the street to University built; 2c-2 (traffic and rides) in progress (see below) |
-| 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | **Plan approved 2026-11-21; building** — 3a (Toronto's clock) built (see below) |
+| 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | **Plan approved 2026-11-21; building** — 3a (Toronto's clock, PR #10) and 3b (live weather) built (see below) |
 
 ### Step 3 plan (approved 2026-11-21)
 
@@ -70,6 +70,19 @@ under 45 s.
   big shopfront panes had saturated to flat cream). The place chip shows Toronto's time; Settings → Time of day
   pins Day, Dusk or Night; `?clock=HH:MM` sets the clock for playtest links. Shop-sign glow is drawn per tile the
   first time it gets dark, as before only when needed.
+- **3b · Live weather (built):** `weather.ts` reads Environment Canada's Toronto city page from the phone (no key,
+  any origin allowed, cached 15 min, refreshed every 15 min; about half of Canada's city pages carry no observed
+  condition, so it falls back to the first hourly forecast) and the Toronto City station's daily record for snow on
+  the ground (today's or yesterday's only, and not above 3°C). The words map to what's drawn: cloud cover greys the
+  sky and flattens the light (no shadows under a full deck; night's moonlight stays), rain and snow fall
+  (`world/Precipitation.tsx`: one draw call each, moved on the GPU in a box that follows the camera, 1,600 drops /
+  1,100 flakes on High, 600 / 450 on Low, halved with Reduce motion, slanted by the real wind), wet streets darken,
+  lying snow whitens roofs, cornices, yards and sidewalks (less on roads) in the shader, fog closes to 90 m and
+  hides the far skyline (mist and haze only soften it), thunder flashes in a storm. The chip reads "10:00 pm · 5°C
+  · Clear"; Settings → Weather pins Clear, Rain or Snow (the chip then adds "showing Snow"), with the credit and a
+  link to the licence. If Environment Canada is down the sky is clear and Settings says "Weather unavailable".
+  Rain and snow shaders compile the first time the street is on screen, so weather arriving mid-game compiles
+  nothing (smoke test). Tested against 10 real city-page responses saved 2026-11-21 (`src/game/fixtures/`).
 
 ### Step 2 detail
 
@@ -486,3 +499,7 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   privacy note, terms and a contact address once the company approves the text. Re-shoot the share card once
   Step 3's missions replace the test markers (it shows markers 1 and 2), and change `og:url` and `og:image` in
   `index.html` when the domain arrives.
+- 2026-11-22 — 3b built (live weather, see Step 3 plan). `/code-review` (high): 5 findings, all fixed (a two-day-old
+  snow reading left snow lying at 5°C, mist and haze drawn as thick fog, a cached reading could be 30 minutes old,
+  rain shaders not precompiled when a visit starts underground, no link to the weather licence). PR #10 (3a) is
+  green and mergeable; its merge needs Bach's own go-ahead in this session.

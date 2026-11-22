@@ -11,6 +11,7 @@ import { cam, input, perf, player, requests, type Level } from '../game/runtime'
 import { doAction, goToPlace, pathPlaces, setBoost } from '../game/rides'
 import { hintSeen, settings, ui, useStore, type SkyPick, type TextSize } from '../game/store'
 import { clockLabel, gameNow, onClockSet, pickSky, skyPick } from '../game/timeOfDay'
+import { CREDIT, LICENCE_URL, pickWeather, weather, weatherLabel, weatherPick, windLabel } from '../game/weather'
 import { tileState } from '../game/world/tiles'
 
 const KIND_LABEL = { city: 'City mission', nb: 'Neighbour mission', sp: 'Sponsored' } as const
@@ -325,6 +326,7 @@ function Toggle({ label, hint, on, onChange }: { label: string; hint?: string; o
 function SettingsSheet() {
   const s = useStore(settings)
   const clock = useTorontoClock()
+  const wx = useStore(weather)
   const open = useStore(ui).settingsOpen
   if (!open) return null
   const sizes: [TextSize, string][] = [
@@ -378,6 +380,19 @@ function SettingsSheet() {
           ))}
         </span>
       </div>
+      <div className="seg" role="group" aria-label="Weather">
+        <b>
+          Weather
+          <small>{wx.live ? `Toronto now: ${weatherLabel(wx.live)}, ${windLabel(wx.live)}` : wx.status === 'loading' ? 'Loading Toronto’s weather…' : 'Weather unavailable'}</small>
+        </b>
+        <span>
+          {(['toronto', 'clear', 'rain', 'snow'] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={weatherPick() === k} onClick={() => pickWeather(k)}>
+              {WEATHER_LABEL[k]}
+            </button>
+          ))}
+        </span>
+      </div>
       <div className="seg" role="group" aria-label="Graphics">
         <b>Graphics</b>
         <span>
@@ -405,7 +420,11 @@ function SettingsSheet() {
       <p className="credits">
         Map, shops and places © OpenStreetMap contributors (ODbL). Buildings and street furniture: contains
         information licensed under the Open Government Licence – Toronto (City of Toronto 3D Massing, Street
-        furniture).
+        furniture). Weather: {CREDIT} (
+        <a href={LICENCE_URL} target="_blank" rel="noopener noreferrer">
+          licence
+        </a>
+        ).
       </p>
       <div className="row">
         <button className="primary" type="button" onClick={() => ui.set({ settingsOpen: false })}>
@@ -518,6 +537,16 @@ function useTorontoClock() {
 }
 
 const PICK_LABEL: Record<SkyPick, string> = { toronto: 'Toronto', day: 'Day', dusk: 'Dusk', night: 'Night' }
+const WEATHER_LABEL: Record<string, string> = { toronto: 'Toronto', clear: 'Clear', rain: 'Rain', snow: 'Snow', fog: 'Fog', storm: 'Storm' }
+
+/** The chip's second line: Toronto's time and weather, and what's pinned if anything is. */
+function chipLine(clock: string, live: ReturnType<typeof weather.get>['live']) {
+  const parts = [clock]
+  if (live) parts.push(weatherLabel(live))
+  const pinned = [skyPick() !== 'toronto' ? `${PICK_LABEL[skyPick()]} sky` : null, weatherPick() !== 'toronto' ? WEATHER_LABEL[weatherPick()] : null].filter(Boolean)
+  if (pinned.length) parts.push(`showing ${pinned.join(', ')}`)
+  return parts.join(' · ')
+}
 
 /** m:ss until the ride gets in, ticking. */
 function Countdown({ at }: { at: number }) {
@@ -678,7 +707,7 @@ export function Hud() {
   const s = useStore(ui)
   const street = useStreetName(s.level === 'street')
   const clock = useTorontoClock()
-  const pick = skyPick()
+  const wx = useStore(weather)
 
   useEffect(() => {
     const px: Record<TextSize, string> = { s: '15px', m: '17px', l: '20px' }
@@ -702,7 +731,7 @@ export function Hud() {
       <div className="chip top-left">
         <b>{s.level === 'street' ? street : PLACE[s.level]}</b>
         <span data-testid="clock">
-          {offline ? 'Map not loading · retrying' : s.ready ? (pick === 'toronto' ? clock : `${clock} · ${PICK_LABEL[pick]} sky`) : 'Loading the block…'}
+          {offline ? 'Map not loading · retrying' : s.ready ? chipLine(clock, wx.live) : 'Loading the block…'}
         </span>
       </div>
       <PerfOverlay />

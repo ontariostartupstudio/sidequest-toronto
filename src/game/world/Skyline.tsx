@@ -5,7 +5,7 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { type Pt } from '../geom'
 import { CENTRE, DATA, HALF_LENGTH } from '../level'
-import { bindSky } from '../timeOfDay'
+import { bindSky, type SkyState } from '../timeOfDay'
 
 // ---------- skyline + CN Tower: true angular size from the block, pulled in so they sit inside the camera range ----------
 const SKY_C: Pt = CENTRE
@@ -48,6 +48,9 @@ function skylineTexture() {
 }
 
 /** The far towers' look: haze-coloured, a scatter of lit windows, not fogged (the haze colour does that). */
+/** In thick fog the far skyline is gone (it isn't fogged itself: its haze colour stands in for distance). */
+const inFog = (s: SkyState) => s.fogFar < 200
+
 export function skylineMaterial() {
   const m = new THREE.MeshStandardMaterial({
     emissive: 0xffffff,
@@ -59,6 +62,7 @@ export function skylineMaterial() {
   bindSky(m, (s) => {
     m.color.copy(s.haze)
     m.emissiveIntensity = s.skyline
+    m.visible = !inFog(s)
   })
   return m
 }
@@ -126,6 +130,9 @@ export function Skyline() {
       ring.emissiveIntensity = s.skyline + 0.2
     })
     const tip = new THREE.MeshBasicMaterial({ color: 0xff3b3b, fog: false })
+    for (const tm of [conc, pod, ring, tip]) bindSky(tm, (s) => {
+      tm.visible = !inFog(s)
+    })
     return { geo: g, mat: m, tower: { x: t.x, z: t.z, s: t.s }, towerMats: { conc, pod, ring, tip } }
   }, [])
   const s = tower.s

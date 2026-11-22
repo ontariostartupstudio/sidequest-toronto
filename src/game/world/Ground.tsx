@@ -9,6 +9,8 @@ import * as THREE from 'three'
 import { bbox, distSqPointSeg, triangulate, type Pt } from '../geom'
 import { DATA, ROADS, type Road } from '../level'
 import { GRAPHICS } from '../store'
+import { onSky, type SkyState } from '../timeOfDay'
+import { snowy } from './snow'
 import { TILE } from '../tiling'
 import { FOG_FAR, useDistanceCull } from './cull'
 import { tiledTexture } from './facades'
@@ -332,8 +334,23 @@ function sharedMaterials() {
         layer({ color: 0xf2f2ee }, 4),
       ],
     }
+    const mats = shared.mats as THREE.MeshStandardMaterial[]
+    const base = mats.map((m, i) => {
+      snowy(m, SNOW_ON[i])
+      return { color: m.color.clone(), rough: m.roughness }
+    })
+    onSky((s) => mats.forEach((m, i) => groundWeather(m, base[i].color, base[i].rough, s)))
   }
   return shared
+}
+
+/** How much lying snow shows on each layer (frontage, yards, sidewalks, kerbs, lanes, roads, rails, lines). */
+const SNOW_ON = [0.85, 1, 0.55, 1, 0.9, 0.25, 0, 0.3, 0.3]
+
+/** Rain darkens the ground and makes it shine (colour and roughness); lying snow is in the shader (snowy()). */
+function groundWeather(m: THREE.MeshStandardMaterial, color: THREE.Color, rough: number, s: SkyState) {
+  m.color.copy(color).multiplyScalar(1 - 0.3 * s.wet * (1 - s.cover))
+  m.roughness = rough + (Math.min(rough, 0.3) - rough) * s.wet * (1 - s.cover)
 }
 /** Texture repeat (metres) per layer, in the same order as the materials. */
 const UV_SCALE = [4, 6, 4, 4, 8, 8, 1, 1, 1]
@@ -496,7 +513,11 @@ export function Lawn() {
     const t = textures().grass
     t.repeat.set(LAWN / GRASS_TILE, LAWN / GRASS_TILE)
     // pushed back in depth as well as down: paving 1 cm above it must always win
-    return new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 })
+    const m = new THREE.MeshStandardMaterial({ map: t, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 })
+    const white = new THREE.Color(0xffffff)
+    snowy(m, 1)
+    onSky((s) => groundWeather(m, white, 1, s))
+    return m
   }, [])
   const ref = useRef<THREE.Mesh>(null)
   useFrame(({ camera }) => {

@@ -19,7 +19,10 @@ function watchErrors(page: Page) {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(`console: ${m.text()}`)
+    // Environment Canada being down is handled (a clear sky, "Weather unavailable"); the browser still logs the
+    // failed request, which says nothing about the game
+    const weatherFeed = /weather\.gc\.ca/.test(m.location().url ?? '') || /weather\.gc\.ca/.test(m.text())
+    if (m.type() === 'error' && !weatherFeed) errors.push(`console: ${m.text()}`)
   })
   return errors
 }
@@ -105,7 +108,7 @@ test("the sky follows Toronto's clock through a day without compiling a shader",
   test.setTimeout(420_000)
   const errors = watchErrors(page)
   await load(page)
-  await expect(page.getByTestId('clock')).toHaveText(/^\d{1,2}:\d{2} (am|pm)$/)
+  await expect(page.getByTestId('clock')).toHaveText(/^\d{1,2}:\d{2} (am|pm)( · |$)/)
   // dusk lights the shop signs: the glow texture swaps in for a black one, same shader
   const walk = async () => {
     for (const hhmm of ['05:00', '07:30', '13:00', '16:45', '18:00', '23:30', '02:00']) {
@@ -127,6 +130,31 @@ test("the sky follows Toronto's clock through a day without compiling a shader",
   // the game's clock, not the chip: on a GPU-less runner a frame takes seconds and the chip can lag behind
   await page.evaluate(() => window.__sq!.setClock('22:00'))
   expect((await page.evaluate(() => window.__sq!.state() as { clock: string })).clock).toBe('10:00 pm')
+  expect(errors).toEqual([])
+})
+
+test('weather: Environment Canada down means a clear sky; rain and snow arrive without compiling a shader', async ({ page }) => {
+  test.setTimeout(300_000)
+  const errors = watchErrors(page)
+  // the feed fails: the game must carry on with a clear sky and say so in Settings
+  await page.route(/api\.weather\.gc\.ca/, (r) => r.abort())
+  await load(page)
+  type W = { programs: number; weather: { status: string; showing: string; rain: number; snow: number } }
+  const st = () => page.evaluate(() => window.__sq!.state() as unknown) as Promise<W>
+  await expect.poll(async () => (await st()).weather.status, { timeout: 30_000 }).toBe('unavailable')
+  expect((await st()).weather.showing).toBe('clear')
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByText('Weather unavailable')).toBeVisible()
+  const before = (await st()).programs
+  // pin rain, then snow, from Settings: drops start falling, and no shader is compiled for them mid-game
+  const weatherGroup = page.getByRole('group', { name: 'Weather' })
+  await weatherGroup.getByRole('button', { name: 'Rain' }).click()
+  await expect.poll(async () => (await st()).weather.rain, { timeout: 30_000 }).toBeGreaterThan(0.5)
+  await weatherGroup.getByRole('button', { name: 'Snow' }).click()
+  await expect.poll(async () => (await st()).weather.snow, { timeout: 30_000 }).toBeGreaterThan(0.5)
+  await weatherGroup.getByRole('button', { name: 'Toronto' }).click()
+  await expect.poll(async () => (await st()).weather.snow, { timeout: 30_000 }).toBeLessThan(0.05)
+  expect((await st()).programs, 'rain or snow compiled a shader mid-game').toBe(before)
   expect(errors).toEqual([])
 })
 
