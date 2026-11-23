@@ -364,6 +364,24 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 4. Lam's Variety (the Step 3 mission store) stands on the Queen & Bathurst north-east corner in place of the real
    shop there ("Convenience Canada"); it is the one fictional storefront on the block.
 
+## Post-launch ideas (not scheduled)
+
+Picked up from [PHỐ CÓ HẸN](https://www.spawn.co/@lukasgame/pho-co-hen), a browser life sim of Hà Nội's Old
+Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's sign-off before it's built.
+
+1. **Real-place photo spots.** A few landmarks on the map (Osgoode Hall, a PATH junction, a Queen West corner) get a
+   marked spot. The player takes an in-game photo, then sees it beside a photo of the real place. Ours is the real
+   map, so this shows it off. Needs our own or openly licensed real photos.
+2. **An early reward that also brings friends.** The first finished mission gives a shareable card (the mission,
+   the street, the time and weather it was done in) with a link back to the game. This is the invite loop, with no
+   accounts needed.
+3. **Never an empty street.** Whenever a player arrives, there is something to do. Weather and the clock change
+   *which* missions show up, never whether any do. Worth checking against Step 3's missions before launch, not only
+   after.
+4. **A sit-down game at a real public spot.** For example, a chess table in a park or square: sit, play a short
+   game, and a second player who sits down plays you. This belongs with Phase 4's crews, once there are other
+   players to meet.
+
 ## Measured so far (local, headless Chromium, software GL)
 
 - 50 m laneway marker: reached in 10.6 s of game time from the tap (gate: under 15 s).
@@ -520,6 +538,8 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   snow reading left snow lying at 5°C, mist and haze drawn as thick fog, a cached reading could be 30 minutes old,
   rain shaders not precompiled when a visit starts underground, no link to the weather licence). PR #10 (3a) is
   green and mergeable; its merge needs Bach's own go-ahead in this session.
+- 2026-11-23 — Added "Post-launch ideas" (photo spots at real places, a shareable first-mission card, never an empty
+  street, a sit-down game at a real spot), picked up from another browser city game. None is scheduled.
 - 2026-11-25 — Bach wants to launch sooner: 3c wrapped as it stands (missions + the Raccoon heist), 3d and 3e held
   so he can launch with one mission and add the cat and the shovel as updates. `/code-review` (high): 5 findings,
   all fixed (the mission store re-rendered the HUD every frame, the playtest checklist still used the test
