@@ -382,7 +382,7 @@ const WALKS = [
   { id: 'courthouse', title: 'The courthouse gate', query: '&clock=11:00&weather=clear', at: [1085, -14], to: ['street', 1505, -24], thanks: 15 },
   { id: 'walk-home', title: 'Walk them home', query: '&clock=22:00&weather=clear', at: [1444, -31], to: ['street', 732, -58], thanks: 20 },
   { id: 'path-visitor', title: 'Lost in the PATH', query: '&clock=11:00&weather=clear', at: [1780, 316, 'path'], to: ['pathLower', 1839, 677], thanks: 15 },
-  { id: 'wrong-exit', title: 'Wrong exit', query: '&clock=10:00&weather=clear', at: [1533, 389, 'path'], to: ['path', 1788.3, 460.9], thanks: 15 },
+  { id: 'wrong-exit', title: 'Wrong exit', query: '&clock=10:00&weather=clear', at: [1524, 389, 'path'], to: ['path', 1788.3, 460.9], thanks: 15 },
 ] as const
 
 for (const w of WALKS) {
