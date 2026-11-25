@@ -94,9 +94,11 @@ under 45 s.
   pad (or Space) for 2 s; let go early and it startles and the hold starts again; walk off and the chase is back
   on. Done: +20 Thanks, the clerk's thank-you, the next mission nearby. HUD: the card (tag, story, place, minutes,
   reward), an objective line under the place chip with a way out, the hold pad, the done card, and the Thanks
-  count beside Settings. The pin carries a drawn raccoon face. Smoke: tap the marker and the card opens; and the
-  whole heist end to end on desktop (the test picks the chase up south of Queen: on a GPU-less runner the cars
-  queued at Bathurst hold a walk across for minutes). The playtest checklist now times the walk to the nearest
+  count beside Settings. The pin carries a drawn raccoon face. Smoke: tap the marker and the card opens (from 6 m:
+  GitHub's GPU-less runner plays about 30× slower than real time); and the whole heist end to end on desktop,
+  locally only (`npm run smoke`; skipped when `CI` is set, where it would take over an hour; the unit tests play the
+  chase on every push). The heist test picks the chase up south of Queen: in software rendering the cars queued at
+  Bathurst hold a walk across for minutes. The playtest checklist now times the walk to the nearest
   mission (under 45 s).
 
 ### Step 2 detail
