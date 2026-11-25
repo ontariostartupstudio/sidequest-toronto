@@ -36,7 +36,7 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
 |---|---|---|---|
 | **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Signed off 2026-11-17** ("overall good to go", after his iPhone test) |
 | 2 · One real block | Queen St W from OpenStreetMap + City of Toronto 3D massing. Art direction changed 2026-11-17 from the pitch's low-poly dusk to a bright, realistic-stylised look (reference: the Hạ Long game). Getting around the Hạ Long way (2026-11-18): ambient traffic, hop-on streetcars, Bike Share, taxi | Bach signs off on the look | **In progress** — look, real places, 2b and the street to University built; 2c-2 (traffic and rides) in progress (see below) |
-| 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | **Plan approved 2026-11-21** — 3a (Toronto's clock, PR #10) and 3b (live weather, PR #12) merged; 3c (missions + the Raccoon heist) built; 3d (cat) and 3e (shovel) wait: Bach may launch with one mission and add them as updates (see below) |
+| 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | **Plan approved 2026-11-21** — 3a (Toronto's clock, PR #10), 3b (live weather, PR #12) and 3c (missions + the Raccoon heist, PR #13) merged. Launch with the raccoon; the cat and the shovel move to the mission batches (see Launch plan) |
 
 ### Step 3 plan (approved 2026-11-21)
 
@@ -100,6 +100,45 @@ under 45 s.
   chase on every push). The heist test picks the chase up south of Queen: in software rendering the cars queued at
   Bathurst hold a walk across for minutes. The playtest checklist now times the walk to the nearest
   mission (under 45 s).
+
+### Launch plan (Bach, 2026-11-25)
+
+Bach: "It's taking forever", then "Yes, launch with one" and "Launch, then batches". The public launch ships with
+the raccoon heist (3c) as the only mission; the cat (3d) and the shovel (3e) move into the batches below.
+
+- **Launch:** 3c merged, then `launch/indexing` (production host open to search engines, every other host keeps
+  `noindex`; `robots.txt` allows crawling; `sitemap.xml`; canonical link; the production smoke run checks all three).
+  Still from Bach: a contact address to show in the game, Web Analytics switched on in the Vercel project, five
+  minutes on his iPhone once 3c is live, and whether to move to a domain (one value each in `vercel.json`,
+  `robots.txt`, `sitemap.xml` and `index.html`).
+- **20 missions, in batches after launch.** Four reusable mission types, each built once, so a mission is data on
+  places that already exist: *Show the way* (someone follows you; uses the PATH routing and "Where to?"),
+  *Delivery* (pick up, drop off, sometimes timed), *Find it* (a warmer/colder hint), *Chase* (the raccoon's, with
+  a new route and animal). Weather and the clock pick which are out; every hour has several. Each batch gets a
+  sign-off sample of its new on-screen pieces before it's built.
+
+| # | Mission | Type | Where | When | Batch |
+|---|---|---|---|---|---|
+| 1 | Raccoon heist | Chase | Lam's, Queen & Bathurst | Any time | Launch (3c) |
+| 2 | Lost in the PATH: walk a visitor to Union's train hall | Show the way | First Canadian Place | Any time | 1 |
+| 3 | Wrong exit: a nervous student to their interview lobby | Show the way | TD Centre | Weekday day | 1 |
+| 4 | Late for the streetcar: the westbound stop before it pulls in | Show the way, timed | Queen & Spadina | Any time | 1 |
+| 5 | Stay dry: Osgoode station to Royal Bank Plaza, never outside | Show the way | PATH | Rain | 1 |
+| 6 | The courthouse gate: a tourist wants Osgoode Hall | Show the way | Queen & University | Day | 1 |
+| 7 | Walk them home after a late shift | Show the way | Osgoode station to a side street | Night | 1 |
+| 8 | Lunch order: café to office before it goes cold | Delivery, timed | Queen to First Canadian Place | Lunch hours | 2 |
+| 9 | Left-behind keys, back to someone waiting at an exit | Delivery | Lam's to the Osgoode exit | Any time | 2 |
+| 10 | Closing-time bouquet for someone in Royal Bank Plaza | Delivery | Queen to the PATH | Evening | 2 |
+| 11 | Hot drinks for a busker | Delivery | PATH concourse | Below 5°C | 2 |
+| 12 | Umbrella run: three spares to the people at a stop | Delivery | Lam's to a streetcar stop | Rain | 2 |
+| 13 | A lost mitten between Spadina and Bathurst | Find it | Queen West | Cold | 2 |
+| 14 | A dropped phone: follow its ring | Find it | TD Centre concourse | Any time | 2 |
+| 15 | A dog's lost tag in the laneway | Find it | Perry Lane | Day | 2 |
+| 16 | Off the leash: a dog bolts; hold still and it comes back | Chase | Queen & Spadina | Day | 3 |
+| 17 | Bagel thief: a squirrel runs up a fence | Chase | Osgoode Hall lawn | Day | 3 |
+| 18 | Return a stranger's bike to a dock with space | Ride | Bike Share docks | Not in snow | 3 |
+| 19 | Save the cat (was 3d; opens Wolseley St) | Hand-built | Wolseley St | After dark or 0°C and below | 3 |
+| 20 | Shovel for a stranger (was 3e) | Hand-built | Queen & Augusta | Snow | 3 |
 
 ### Step 2 detail
 
@@ -545,3 +584,6 @@ Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's 
   all fixed (the mission store re-rendered the HUD every frame, the playtest checklist still used the test
   markers, a done mission didn't return after midnight, an emoji pin glyph could render as a box, the hold counted
   from a block away).
+- 2026-11-25 — Launch plan (Bach: "Launch, then batches"): launch with the raccoon heist only, then 20 missions in
+  three batches built on four reusable mission types (see Launch plan). `launch/indexing` prepared and held until
+  3c merges.
