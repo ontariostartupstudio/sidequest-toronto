@@ -107,7 +107,7 @@ Bach: "It's taking forever", then "Yes, launch with one" and "Launch, then batch
 the raccoon heist (3c) as the only mission; the cat (3d) and the shovel (3e) move into the batches below.
 
 - **Launch:** 3c merged, then `launch/indexing` (production host open to search engines, every other host keeps
-  `noindex`; `robots.txt` allows crawling; `sitemap.xml`; canonical link; the production smoke run checks all three).
+  `noindex`; `robots.txt` allows crawling; `sitemap.xml`; canonical link; the production smoke run checks all three); the share card re-shot from the live game at 11 am with the test markers gone).
   Still from Bach: a contact address to show in the game, Web Analytics switched on in the Vercel project, five
   minutes on his iPhone once 3c is live, and whether to move to a domain (one value each in `vercel.json`,
   `robots.txt`, `sitemap.xml` and `index.html`).
