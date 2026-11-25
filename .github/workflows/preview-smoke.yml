@@ -43,6 +43,26 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/this-page-does-not-exist")
           echo "unknown path -> $code"
           test "$code" = "404"
+      - name: Launch host is open to search engines (production only)
+        if: always() && github.event.deployment.environment == 'Production'
+        run: |
+          # Every other host (previews, each deployment's own URL) keeps noindex; see vercel.json.
+          HOST=https://sidequest-toronto-eight.vercel.app
+          ok=
+          for i in 1 2 3 4 5 6; do
+            curl -sI "$HOST/" > launch.txt
+            if grep -q "^HTTP/[0-9.]* 200" launch.txt; then ok=1; break; fi
+            sleep 10
+          done
+          cat launch.txt
+          if [ -z "$ok" ]; then echo "launch host did not answer 200"; exit 1; fi
+          if grep -qi '^x-robots-tag: .*noindex' launch.txt; then echo "launch host still sends noindex"; exit 1; fi
+          curl -sf "$HOST/robots.txt" | grep -q '^Allow: /$'
+          curl -sf "$HOST/sitemap.xml" | grep -q "<loc>$HOST/</loc>"
+          # the host is written in several files; all must agree
+          for f in vercel.json public/robots.txt public/sitemap.xml index.html; do
+            grep -q "sidequest-toronto-eight.vercel.app" "$f" || { echo "$f does not name the launch host"; exit 1; }
+          done
       - name: Performance summary
         if: always()
         run: |
