@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import type { MarkerDef, MarkerKind } from './level'
-import { liveMarkers, mission, progress } from './missions'
-import { cam, player } from './runtime'
+import type { MarkerKind } from './level'
+import { levelOf, liveMarkers, mission, progress, type MissionDef } from './missions'
+import { cam, LEVEL_Y, player } from './runtime'
 import { settings, ui, useStore } from './store'
 
 export const MARKER_Y = 2.7
@@ -77,7 +77,7 @@ function pinTexture(kind: MarkerKind, glyph: string) {
   return t
 }
 
-function Marker({ m, i }: { m: MarkerDef; i: number }) {
+function Marker({ m, i }: { m: MissionDef; i: number }) {
   const sprite = useRef<THREE.Sprite>(null)
   const ring = useRef<THREE.Mesh>(null)
   const mat = useMemo(
@@ -99,7 +99,7 @@ function Marker({ m, i }: { m: MarkerDef; i: number }) {
     if (ring.current) ring.current.rotation.z = settings.get().reduceMotion ? 0 : clock.elapsedTime * 0.8
   })
   return (
-    <group position={[m.x, 0, m.z]}>
+    <group position={[m.x, LEVEL_Y[levelOf(m)], m.z]}>
       <sprite ref={sprite} material={mat} scale={[1.6, 2.1, 1]} renderOrder={10} />
       <mesh ref={ring} rotation-x={-Math.PI / 2} position={[0, 0.2, 0]}>
         <ringGeometry args={[0.7, 0.9, 24, 1, 0, Math.PI * 1.6]} />
@@ -121,10 +121,12 @@ export function Markers() {
   // while a mission is on, its marker (and the others) step back: the objective line leads the way
   const playing = useStore(mission).stage !== null
   return (
-    <group visible={level === 'street' && !playing}>
-      {liveMarkers().map((m, i) => (
-        <Marker key={m.id} m={m} i={i} />
-      ))}
+    <group visible={!playing}>
+      {liveMarkers()
+        .filter((m) => levelOf(m) === level)
+        .map((m, i) => (
+          <Marker key={m.id} m={m} i={i} />
+        ))}
     </group>
   )
 }
@@ -139,20 +141,21 @@ export function toScreen(p: THREE.Vector3, camera: THREE.Camera, width: number, 
 }
 
 /** Height of the pin's centre, matching the scaling done per frame in <Marker>. */
-const pinY = () => MARKER_Y + 0.4 + (Math.max(1, cam.dist / 14) - 1)
+const pinY = (m: MissionDef) => LEVEL_Y[levelOf(m)] + MARKER_Y + 0.4 + (Math.max(1, cam.dist / 14) - 1)
 
-export function markerScreen(m: MarkerDef, camera: THREE.Camera, width: number, height: number) {
-  return toScreen(new THREE.Vector3(m.x, pinY(), m.z), camera, width, height)
+export function markerScreen(m: MissionDef, camera: THREE.Camera, width: number, height: number) {
+  return toScreen(new THREE.Vector3(m.x, pinY(m), m.z), camera, width, height)
 }
 
 /** The marker whose pin or ground ring is within the hit radius of a tap, nearest first. */
-export function pickMarker(x: number, y: number, camera: THREE.Camera, width: number, height: number): MarkerDef | null {
-  let best: MarkerDef | null = null
+export function pickMarker(x: number, y: number, camera: THREE.Camera, width: number, height: number): MissionDef | null {
+  let best: MissionDef | null = null
   let bestD = Infinity
   if (mission.get().stage !== null) return null
   for (const m of liveMarkers()) {
-    const top = toScreen(new THREE.Vector3(m.x, pinY(), m.z), camera, width, height)
-    const base = toScreen(new THREE.Vector3(m.x, 0.2, m.z), camera, width, height)
+    if (levelOf(m) !== player.level) continue
+    const top = toScreen(new THREE.Vector3(m.x, pinY(m), m.z), camera, width, height)
+    const base = toScreen(new THREE.Vector3(m.x, LEVEL_Y[levelOf(m)] + 0.2, m.z), camera, width, height)
     const d = Math.min(segDist(x, y, top, base), top ? Math.hypot(x - top.x, y - top.y) : Infinity)
     if (d < MARKER_HIT_PX && d < bestD) {
       bestD = d

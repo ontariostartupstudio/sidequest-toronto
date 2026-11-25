@@ -45,7 +45,7 @@ describe('Raccoon heist: playing it', () => {
 
   /** The raccoon cornered at the fence, the player next to it. */
   const cornered = () => {
-    startMission('raccoon')
+    startMission('raccoon', { level: 'street', x: 10, z: -8 })
     const last = RACCOON_PATH[RACCOON_PATH.length - 1]
     Object.assign(raccoon, { x: last.x, z: last.z, y: 0, seg: RACCOON_PATH.length - 1, t: 0 })
     mission.set({ stage: 'hold', running: false, spot: 3 })
@@ -57,7 +57,7 @@ describe('Raccoon heist: playing it', () => {
   }
 
   it('bolts from spot to spot as you close in, is cornered at the fence, and drops the lunch after a hold', () => {
-    startMission('raccoon')
+    startMission('raccoon', { level: 'street', x: 10, z: -8 })
     run(30, 300, 300) // far away: it runs to the first spot and hides
     expect(mission.get()).toMatchObject({ stage: 'chase', spot: 1, running: false })
     run(1, raccoon.x - 3, raccoon.z) // come close: off to the garage roof
@@ -102,7 +102,7 @@ describe('Raccoon heist: playing it', () => {
   })
 
   it('waits while the player is underground, and a stopped mission leaves no trace', () => {
-    startMission('raccoon')
+    startMission('raccoon', { level: 'street', x: 10, z: -8 })
     run(30, null, null)
     expect(mission.get()).toMatchObject({ spot: 1, running: false })
     stopMission()

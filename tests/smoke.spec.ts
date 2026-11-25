@@ -31,8 +31,8 @@ function watchErrors(page: Page) {
  * CI runners have no GPU, so shadows and street life make the scene crawl (about 1 fps). Gameplay checks run at
  * Graphics Low; the page-load check runs the default (High) so a broken high-quality scene still fails the gate.
  */
-async function load(page: Page, graphics: 'low' | 'high' = 'low') {
-  await page.goto(`/?graphics=${graphics}`)
+async function load(page: Page, graphics: 'low' | 'high' = 'low', query = '') {
+  await page.goto(`/?graphics=${graphics}${query}`)
   await page.waitForFunction(() => {
     const s = window.__sq?.state() as { ready?: boolean } | undefined
     return !!s?.ready
@@ -311,4 +311,129 @@ test('off-screen marker pills stay out of the bottom thumb zone and never overla
       }
   }
   expect(seen, 'some pills were shown while turning').toBeGreaterThan(0)
+})
+
+// ---------- Show the way (mission batch 1) ----------
+
+type G = {
+  walking: boolean
+  fps: number
+  player: { x: number; z: number }
+  mission: { stage: string | null; follow: string | null; why: string | null; gap: number; left: number | null; late: boolean; thanks: number }
+}
+const gstate = (page: Page) => page.evaluate(() => window.__sq!.state() as unknown) as Promise<G>
+const follower = (page: Page) => page.evaluate(() => window.__sq!.guide())
+
+test('Show the way: the person follows you and the countdown runs', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one is enough per run: the GPU-less runner is slow')
+  test.setTimeout(300_000)
+  const errors = watchErrors(page)
+  await load(page, 'low', '&clock=11:00&weather=clear')
+  await page.evaluate(() => window.__sq!.jump(870, -12))
+  await page.waitForTimeout(1500)
+  await walkToMarker(page, info, 'streetcar', 60_000)
+  await expect(page.getByTestId('mission-card')).toContainText('Late for the streetcar')
+  await page.getByTestId('mission-start').click()
+  await expect(page.getByTestId('objective')).toContainText('Westbound stop · Spadina')
+  await expect(page.getByTestId('countdown')).toBeVisible()
+  await expect(page.getByTestId('follow')).toContainText('With you')
+  const before = await follower(page)
+  // a few steps west along Queen: they come too
+  await page.evaluate(() => window.__sq!.walkTo(852, -12))
+  await expect.poll(async () => (await follower(page)).x, { timeout: 120_000 }).toBeLessThan(before.x - 5)
+  expect((await gstate(page)).mission.left).toBeLessThan(100)
+  await page.getByTestId('which-way').click()
+  await page.getByRole('button', { name: 'Stop Late for the streetcar' }).click()
+  await expect(page.getByTestId('objective')).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+/** Walk somewhere (across the PATH's stairs if need be), again whenever the walk stops short, until the mission's done. */
+async function walkThemTo(page: Page, level: string, x: number, z: number, budgetMs: number) {
+  let last = { x: 0, z: 0 }
+  let still = 0
+  await expect
+    .poll(
+      async () => {
+        const s = await gstate(page)
+        // pinned beside a streetcar that has stopped for you (see Known limits): hop 40 m on, as the heist test does
+        // at Bathurst; the person with you comes along
+        still = Math.hypot(s.player.x - last.x, s.player.z - last.z) < 0.5 ? still + 1 : 0
+        last = s.player
+        if (s.mission.stage === 'guide' && still >= 4) {
+          const d = Math.hypot(x - s.player.x, z - s.player.z)
+          const k = Math.min(1, 40 / d)
+          console.log('GUIDE pinned: hop on', JSON.stringify(s.player))
+          await page.evaluate(([l, px, pz]) => window.__sq!.jump(px as number, pz as number, l as never), [level, s.player.x + (x - s.player.x) * k, s.player.z + (z - s.player.z) * k])
+          still = 0
+        } else if (s.mission.stage === 'guide' && !s.walking) await page.evaluate(([l, x, z]) => window.__sq!.goTo(l as never, x as number, z as number), [level, x, z])
+        console.log('GUIDE', JSON.stringify({ fps: s.fps, at: s.player, walking: s.walking, follow: s.mission.follow, gap: s.mission.gap, left: s.mission.left, them: await follower(page) }))
+        return s.mission.stage
+      },
+      { timeout: budgetMs, intervals: [2000] },
+    )
+    .toBe('done')
+}
+
+const isWeekendInToronto = () => /Sat|Sun/.test(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', weekday: 'short' }).format(Date.now()))
+
+const WALKS = [
+  { id: 'streetcar', title: 'Late for the streetcar', query: '&clock=11:00&weather=clear', at: [870, -12], to: ['street', 668, -14], thanks: 25 },
+  { id: 'courthouse', title: 'The courthouse gate', query: '&clock=11:00&weather=clear', at: [1085, -14], to: ['street', 1505, -24], thanks: 15 },
+  { id: 'walk-home', title: 'Walk them home', query: '&clock=22:00&weather=clear', at: [1444, -31], to: ['street', 732, -58], thanks: 20 },
+  { id: 'path-visitor', title: 'Lost in the PATH', query: '&clock=11:00&weather=clear', at: [1780, 316, 'path'], to: ['pathLower', 1839, 677], thanks: 15 },
+  { id: 'wrong-exit', title: 'Wrong exit', query: '&clock=10:00&weather=clear', at: [1533, 389, 'path'], to: ['path', 1788.3, 460.9], thanks: 15 },
+] as const
+
+for (const w of WALKS) {
+  test(`Show the way end to end: ${w.title}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'one walk each is enough per run')
+    // hundreds of metres at 1/30 speed would take hours on GitHub's GPU-less runner: these run locally (npm run smoke)
+    test.skip(!!process.env.CI, 'the full walks run locally; CI covers the follower and the unit tests cover the rest')
+    test.skip(w.id === 'wrong-exit' && isWeekendInToronto(), 'out on weekdays only')
+    test.setTimeout(600_000)
+    const errors = watchErrors(page)
+    await load(page, 'low', w.query)
+    await page.evaluate(([x, z, level]) => window.__sq!.jump(x as number, z as number, level as never), [w.at[0], w.at[1], w.at[2]])
+    await page.waitForTimeout(1500)
+    await walkToMarker(page, info, w.id, 60_000)
+    await page.getByTestId('mission-start').click()
+    await expect(page.getByTestId('follow')).toBeVisible()
+    await walkThemTo(page, w.to[0], w.to[1], w.to[2], 480_000)
+    await expect(page.getByTestId('done-card')).toContainText(`+${w.thanks} Thanks`)
+    await expect(page.getByTestId('thanks')).toContainText(String(w.thanks))
+    expect(errors).toEqual([])
+  })
+}
+
+test('Show the way end to end: Stay dry, underground the whole way', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one walk each is enough per run')
+  test.skip(!!process.env.CI, 'the full walks run locally; CI covers the follower and the unit tests cover the rest')
+  test.setTimeout(600_000)
+  const errors = watchErrors(page)
+  await load(page, 'low', '&clock=11:00&weather=rain')
+  await page.evaluate(() => window.__sq!.jump(1436, 8))
+  await page.waitForTimeout(1500)
+  await walkToMarker(page, info, 'stay-dry', 60_000)
+  await page.getByTestId('mission-start').click()
+  // there's no line to draw past a train ride: the way comes in words
+  await page.getByTestId('which-way').click()
+  await expect(page.getByText('Line 1 south one stop to St Andrew')).toBeVisible()
+  // out along Queen in the rain: they won't come
+  await page.evaluate(() => window.__sq!.walkTo(1400, 10))
+  await expect(page.getByTestId('follow')).toContainText('Not out in this', { timeout: 120_000 })
+  // back to them, and down into Osgoode station together
+  await page.evaluate(() => window.__sq!.walkTo(1433, 5))
+  await expect(page.getByTestId('follow')).toContainText('With you', { timeout: 120_000 })
+  await page.getByTestId('act-enter-station').click()
+  await expect.poll(async () => (await follower(page)).level, { timeout: 30_000 }).toBe('osgoode')
+  // the ride south to St Andrew (the train's arrival puts you on its platform, as here)
+  await page.evaluate(() => window.__sq!.jump(1507.1, 400.8, 'standrew'))
+  await expect.poll(async () => (await follower(page)).level, { timeout: 30_000 }).toBe('standrew')
+  await page.evaluate(() => window.__sq!.walkTo(1507.1, 404))
+  await page.getByTestId('act-station-up').click({ timeout: 60_000 })
+  await expect.poll(async () => (await follower(page)).level, { timeout: 30_000 }).toBe('path')
+  await walkThemTo(page, 'path', 1837.5, 589.5, 480_000)
+  await expect(page.getByTestId('done-card')).toContainText('+20 Thanks')
+  expect(errors).toEqual([])
 })

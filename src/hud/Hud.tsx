@@ -3,7 +3,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { PLACES, streetNameAt } from '../game/level'
-import { doneToday, LAST_SPOT, liveMarkers, mission, missionById, MISSIONS, progress, setHolding, startMission, stopMission } from '../game/missions'
+import { LAST_SPOT, levelOf, liveMarkers, mission, missionById, MISSIONS, progress, rewardOf, setHolding, startMission, stopMission, thanksOf } from '../game/missions'
+import { showWay } from '../game/guideWay'
 import { CHARACTER_ZONE, THUMB_ZONE } from './layout'
 import { KIND_COLOR } from '../game/Markers'
 import * as THREE from 'three'
@@ -67,6 +68,9 @@ function OffscreenMarkers() {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({})
   useEffect(() => {
     let raf = 0
+    // which missions are out changes with the clock and the weather: checked once a second, not every frame
+    let live = liveMarkers()
+    let liveAt = performance.now()
     const v = new THREE.Vector3()
     const p = new THREE.Vector3()
     // per-frame layout state, allocated once (this runs every frame on low-end phones)
@@ -120,8 +124,14 @@ function OffscreenMarkers() {
       charZone.y0 = H * CHARACTER_ZONE.top
       charZone.y1 = H * CHARACTER_ZONE.bottom
       placedCount = 0
-      // no pills while a mission is on (the objective line says where to go) or for missions done today
+      // no pills while a mission is on (the objective line says where to go), for missions done today or not out now,
+      // or for ones down in the PATH
       const playing = mission.get().stage !== null
+      // (and every frame while one's on, so the one just done is gone the moment its card closes)
+      if (playing || performance.now() - liveAt > 1000) {
+        live = liveMarkers()
+        liveAt = performance.now()
+      }
       for (const m of MISSIONS) {
         const btn = refs.current[m.id]
         if (!btn) continue
@@ -132,7 +142,7 @@ function OffscreenMarkers() {
           onScreen = Math.abs(p.x) <= 0.97 && Math.abs(p.y) <= 0.97
         }
         const here = Math.hypot(m.x - player.pos.x, m.z - player.pos.z) < 4
-        if (onScreen || here || playing || doneToday(m.id) || s.settingsOpen || s.openMarker) {
+        if (onScreen || here || playing || !live.includes(m) || levelOf(m) !== 'street' || s.settingsOpen || s.openMarker) {
           btn.style.display = 'none'
           continue
         }
@@ -321,7 +331,7 @@ function MissionSheet() {
           data-testid="mission-start"
           onClick={() => {
             ui.set({ openMarker: null })
-            startMission(m.id)
+            startMission(m.id, { level: player.level, x: player.pos.x, z: player.pos.z })
           }}
         >
           {m.verb}
@@ -339,8 +349,12 @@ function ObjectiveLine() {
   const s = useStore(mission)
   const m = missionById(s.id)
   if (!m || !s.stage || s.stage === 'done') return null
-  const text =
-    s.stage === 'hold'
+  const g = m.guide
+  const text = g
+    ? s.late
+      ? `${g.to.label} · missed it, keep going`
+      : g.to.label
+    : s.stage === 'hold'
       ? s.startled
         ? 'Too soon! Hold still'
         : 'Cornered! Hold still'
@@ -348,19 +362,92 @@ function ObjectiveLine() {
         ? `It's running · ${Number.isFinite(s.ahead) ? `${s.ahead} m ahead` : 'up on the street'}`
         : `Hiding · ${Number.isFinite(s.ahead) ? `${s.ahead} m` : 'up on the street'} · spot ${s.spot} of ${LAST_SPOT}`
   return (
-    <div className="objective" role="status" data-testid="objective" style={{ ['--k' as string]: KIND_COLOR[m.kind] }}>
-      <span>
-        <i>{m.title}</i>
-        <b>{text}</b>
-      </span>
-      <button type="button" aria-label={`Stop ${m.title}`} onClick={() => stopMission()}>
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-        </svg>
-      </button>
+    <>
+      <div className="objective" role="status" data-testid="objective" style={{ ['--k' as string]: KIND_COLOR[m.kind] }}>
+        {g?.seconds && s.left !== null && <TimeLeft left={s.left} of={g.seconds} />}
+        <span>
+          <i>{m.title}</i>
+          <b>{text}</b>
+        </span>
+        <button type="button" aria-label={`Stop ${m.title}`} onClick={() => stopMission()}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
+      {g && (
+        <div className="guide-row">
+          <FollowChip />
+          <button
+            type="button"
+            className="way"
+            data-testid="which-way"
+            style={{ ['--k' as string]: KIND_COLOR[m.kind] }}
+            onClick={() => {
+              const words = showWay(g)
+              if (words) ui.set({ toast: words })
+            }}
+          >
+            Which way?
+          </button>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** A timed one: the seconds left, as a ring that empties. */
+function TimeLeft({ left, of }: { left: number; of: number }) {
+  const r = 17
+  const c = 2 * Math.PI * r
+  const label = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+  return (
+    <div className={left === 0 ? 'countdown out' : 'countdown'} role="timer" aria-live="off" aria-label={`${label} left`} data-testid="countdown">
+      <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+        <circle cx="20" cy="20" r={r} fill="none" stroke="#f1e2c8" strokeWidth="4" />
+        <circle
+          cx="20"
+          cy="20"
+          r={r}
+          fill="none"
+          stroke="var(--amber)"
+          strokeWidth="4"
+          strokeDasharray={`${(c * left) / of} ${c}`}
+          transform="rotate(-90 20 20)"
+        />
+      </svg>
+      <b>{label}</b>
     </div>
   )
 }
+
+/** Show the way: how far behind the person walking with you is, and when they've stopped to wait. */
+function FollowChip() {
+  const s = useStore(mission)
+  const m = missionById(s.id)
+  if (!m?.guide || s.stage !== 'guide') return null
+  const who = cap(m.guide.who)
+  // what's said aloud changes only when they stop or call out; the metres are for the eye
+  const [said, metres] =
+    s.follow === 'waiting'
+      ? s.why === 'dry'
+        ? [`Not out in this! ${who} is waiting under cover`, '']
+        : Number.isFinite(s.gap)
+          ? [`${who} is waiting`, ` · ${s.gap} m back`]
+          : [`${who} is waiting where you left them`, '']
+      : s.follow === 'behind'
+        ? ['Wait up!', ` · ${s.gap} m behind`]
+        : ['With you', '']
+  return (
+    <div className={s.follow === 'near' ? 'chip follow' : 'chip follow far'} data-testid="follow">
+      <span className="dot" aria-hidden="true" />
+      <span role="status">{said}</span>
+      <span aria-hidden="true">{metres}</span>
+    </div>
+  )
+}
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
 /** Cornered: hold a thumb down (or Space) until it drops the lunch. Letting go too soon starts it again. */
 function HoldPad() {
@@ -440,7 +527,10 @@ function DoneSheet() {
     if (s.stage === 'done') btn.current?.focus({ preventScroll: true })
   }, [s.stage])
   if (!m || s.stage !== 'done') return null
+  const thanks = thanksOf(m, s.late)
+  // the nearest mission out now on this level (one on another level is a different walk)
   const next = liveMarkers()
+    .filter((q) => levelOf(q) === player.level)
     .map((q) => ({ q, d: Math.hypot(q.x - player.pos.x, q.z - player.pos.z) }))
     .sort((a, b) => a.d - b.d)[0]
   return (
@@ -451,10 +541,10 @@ function DoneSheet() {
         {m.title} · done
       </p>
       <h2 id="done-title" className="reward">
-        +{m.reward} Thanks
+        +{rewardOf(m, s.late)} Thanks
       </h2>
       <blockquote>
-        “{m.thanks.quote}”<cite>{m.thanks.by}</cite>
+        “{thanks.quote}”<cite>{thanks.by}</cite>
       </blockquote>
       {next && (
         <p className="next">

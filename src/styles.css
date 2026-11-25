@@ -798,6 +798,66 @@ body.lefty .actions {
   align-items: center;
   justify-content: center;
 }
+/* Show the way: "Which way?" on the objective line, the countdown ring, and the chip for whoever walks with you */
+.guide-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.guide-row button.way {
+  pointer-events: auto;
+  height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--k);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 10px rgba(22, 32, 47, 0.15);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--k);
+  white-space: nowrap;
+}
+.countdown {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.countdown svg {
+  position: absolute;
+  inset: 0;
+}
+.countdown b {
+  font-size: 0.68rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.countdown.out b {
+  color: #b3541e;
+}
+.chip.follow {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.chip.follow .dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--k, #d98e1f);
+  flex: none;
+}
+.chip.follow.far {
+  background: #fff4e0;
+  outline: 2px solid var(--amber);
+}
 .hold-pad {
   position: absolute;
   left: 0;

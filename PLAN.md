@@ -120,12 +120,12 @@ the raccoon heist (3c) as the only mission; the cat (3d) and the shovel (3e) mov
 | # | Mission | Type | Where | When | Batch |
 |---|---|---|---|---|---|
 | 1 | Raccoon heist | Chase | Lam's, Queen & Bathurst | Any time | Launch (3c) |
-| 2 | Lost in the PATH: walk a visitor to Union's train hall | Show the way | First Canadian Place | Any time | 1 |
-| 3 | Wrong exit: a nervous student to their interview lobby | Show the way | TD Centre | Weekday day | 1 |
-| 4 | Late for the streetcar: the westbound stop before it pulls in | Show the way, timed | Queen & Spadina | Any time | 1 |
-| 5 | Stay dry: Osgoode station to Royal Bank Plaza, never outside | Show the way | PATH | Rain | 1 |
-| 6 | The courthouse gate: a tourist wants Osgoode Hall | Show the way | Queen & University | Day | 1 |
-| 7 | Walk them home after a late shift | Show the way | Osgoode station to a side street | Night | 1 |
+| 2 | Lost in the PATH: walk a visitor to Union Station | Show the way | First Canadian Place (PATH) → Union | Any time | 1 (built) |
+| 3 | Wrong exit: a student to their interview lobby | Show the way | St Andrew (PATH) → Toronto-Dominion Bank Tower | Weekdays 8 am–5 pm | 1 (built) |
+| 4 | Late for the streetcar: the westbound stop before it pulls in | Show the way, timed | Queen & Peter → the westbound stop at Spadina | Any time | 1 (built) |
+| 5 | Stay dry: Osgoode station to Royal Bank Plaza, never outside | Show the way | Osgoode → Line 1 → St Andrew → PATH | Rain or snow | 1 (built) |
+| 6 | The courthouse gate: a tourist wants Osgoode Hall | Show the way | Queen & John → Osgoode Hall's gate | 8 am–7 pm | 1 (built) |
+| 7 | Walk them home after a late shift | Show the way | Osgoode station → a house on Bulwer St | 9 pm–1 am | 1 (built) |
 | 8 | Lunch order: café to office before it goes cold | Delivery, timed | Queen to First Canadian Place | Lunch hours | 2 |
 | 9 | Left-behind keys, back to someone waiting at an exit | Delivery | Lam's to the Osgoode exit | Any time | 2 |
 | 10 | Closing-time bouquet for someone in Royal Bank Plaza | Delivery | Queen to the PATH | Evening | 2 |
@@ -139,6 +139,19 @@ the raccoon heist (3c) as the only mission; the cat (3d) and the shovel (3e) mov
 | 18 | Return a stranger's bike to a dock with space | Ride | Bike Share docks | Not in snow | 3 |
 | 19 | Save the cat (was 3d; opens Wolseley St) | Hand-built | Wolseley St | After dark or 0°C and below | 3 |
 | 20 | Shovel for a stranger (was 3e) | Hand-built | Queen & Augusta | Snow | 3 |
+
+**Batch 1 · Show the way (built).** Sign-off sample: https://claude.ai/artifact/FusDp1b6Z1Bc4JvKAxGdbM; Bach
+signed it off with the recommended picks ("Yes, start batch 1"). Someone lost waits at the marker, turned towards
+you; after "Show the way" they walk a few metres behind along your own footsteps (`guide.ts`), so they take the same
+doors, stairs and crossings, and stairs, a station entrance or the subway take them along while they're with you.
+Tap-walks go at walking pace during the mission; run ahead and the chip under the objective line turns amber ("Wait
+up!"), and past 30 m they stop and wait where they are: walk back within 25 m and they follow again (no failing).
+"Which way?" on the objective line draws the way on the ground for ten seconds, across the PATH's floors; where the
+way takes a train (Stay dry, from the street) it's said in words. The streetcar one counts down 1:40 of game time;
+missing it still counts, at 10 Thanks instead of 25, with its own thank-you. Stay dry's walker won't walk along the
+street in the rain, only the few metres to the station entrance. Markers can now stand in the PATH (shown on their
+own floor); missions come out by Toronto's clock, weekdays and weather. Changed from the sample: Wrong exit starts at
+St Andrew, not King station (King is past the map's east edge).
 
 ### Step 2 detail
 
@@ -402,6 +415,10 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 3. CI fps is software-rendered (about 6 fps in GitHub Actions), so it is logged, not gated. Real fps comes from phones.
 4. Lam's Variety (the Step 3 mission store) stands on the Queen & Bathurst north-east corner in place of the real
    shop there ("Convenience Canada"); it is the one fictional storefront on the block.
+5. A streetcar and a walker can wait for each other on Queen near McCaul. The walkable sidewalk edge there is
+   inside a westbound streetcar's stopping envelope: the streetcar stops for the player ahead, and the player's walk
+   waits for the vehicle in the way, then gives up. Stepping away frees it. Seen in the batch 1 smoke walks; predates
+   batch 1 (the fix is a wider kerb margin in the nav bake, or the vehicle check ignoring a car stopped for you).
 
 ## Post-launch ideas (not scheduled)
 
@@ -587,3 +604,6 @@ Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's 
 - 2026-11-25 — Launch plan (Bach: "Launch, then batches"): launch with the raccoon heist only, then 20 missions in
   three batches built on four reusable mission types (see Launch plan). `launch/indexing` prepared and held until
   3c merges.
+- 2026-11-25 — Launched (PR #14): production open to search engines, previews `noindex`, production smoke passed
+  with the launch-host check. Bach signed off batch 1 ("Yes, start batch 1"): the six Show the way missions built
+  on `batch-1/show-the-way` (see the Batch 1 note under the mission table).
