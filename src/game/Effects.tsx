@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { MARKERS } from './level'
+import { doneToday, mission, missionById, progress, raccoon } from './missions'
 import { markerScreen } from './Markers'
-import { cam, feedback, perf, player } from './runtime'
+import { cam, feedback, perf, player, requests } from './runtime'
 import { GRAPHICS, ui } from './store'
 import { clockLabel, gameNow, setClock, sky } from './timeOfDay'
 import { weather, weatherNow } from './weather'
@@ -153,6 +153,11 @@ declare global {
       markerScreen: (id: string) => { x: number; y: number } | null
       /** set Toronto's clock ("HH:MM"): the smoke test walks the sky through a day */
       setClock: (hhmm: string) => void
+      /** put the player on the street at x, z (the smoke test starts missions without a long walk) */
+      jump: (x: number, z: number) => void
+      /** walk to x, z as a tap there would */
+      walkTo: (x: number, z: number) => void
+      raccoon: () => { x: number; z: number }
     }
   }
 }
@@ -179,14 +184,23 @@ export function TestHooks() {
         /** shader programs compiled so far: the sky must change without adding any */
         programs: gl.info.programs?.length ?? 0,
         clock: clockLabel(gameNow()),
+        mission: { ...mission.get(), thanks: progress.get().thanks },
         weather: { status: weather.get().status, showing: weatherNow().kind, rain: +sky.rain.toFixed(2), snow: +sky.snow.toFixed(2) },
         dprChanges: perf.dprChanges,
         fadeStarts: perf.fadeStarts,
       }),
       setClock,
+      jump: (x, z) => {
+        requests.jump = { x, z }
+      },
+      walkTo: (x, z) => {
+        requests.walkTo = { x, z }
+      },
+      raccoon: () => ({ x: +raccoon.x.toFixed(2), z: +raccoon.z.toFixed(2) }),
       markerScreen: (id) => {
-        const m = MARKERS.find((q) => q.id === id)
-        if (!m) return null
+        const m = missionById(id)
+        // a mission done today has no marker
+        if (!m || doneToday(m.id)) return null
         const el = document.getElementById('game')
         const r = el?.getBoundingClientRect()
         const p = markerScreen(m, camera, size.width, size.height)

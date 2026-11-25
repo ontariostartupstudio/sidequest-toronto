@@ -85,50 +85,10 @@ export type MarkerDef = {
 /** South sidewalk of Queen, just west of Portland, looking east down Queen. */
 export const SPAWN = { x: 190, z: 9, yaw: -Math.PI / 2 }
 
-export const MARKERS: MarkerDef[] = [
-  {
-    id: 'near',
-    kind: 'city',
-    glyph: '1',
-    title: 'Test marker · Queen & Portland',
-    desc: 'A few doors east along the Queen sidewalk. Tap it from anywhere and the walk is automatic.',
-    x: 203,
-    z: 9,
-  },
-  {
-    id: 'lane',
-    kind: 'nb',
-    glyph: '2',
-    title: 'Test marker · Graffiti Alley, 50 m',
-    desc: 'Down Portland and into Rush Lane, the painted laneway behind the shops. This one tests pathfinding and the camera in a real lane.',
-    x: 226,
-    z: 43.2,
-  },
-  {
-    id: 'corner',
-    kind: 'sp',
-    glyph: '3',
-    title: "Test marker · Queen & Bathurst",
-    desc: "The north-east corner, outside Lam's Variety. Try the map view on the way: it's a long walk.",
-    x: 10,
-    z: -8,
-  },
-  {
-    id: 'osgoode',
-    kind: 'city',
-    glyph: '4',
-    title: 'Test marker · Osgoode station, 1.3 km',
-    desc: 'Queen & University, where Line 1 runs underneath. The streetcar ride and the station come next; for now, walk it.',
-    x: 1430,
-    z: 14,
-  },
-  {
-    id: 'union',
-    kind: 'nb',
-    glyph: '5',
-    title: 'Test marker · Front St at Union Station, 1.9 km',
-    desc: 'Down University and along Front to the north sidewalk across from Union Station. The PATH runs underneath the whole way.',
-    x: 1758,
-    z: 653.5,
-  },
+/** Named places on the map: where a taxi can take you (the mission markers are in missions.ts). */
+export const PLACES: MarkerDef[] = [
+  { id: 'lane', kind: 'nb', glyph: '', title: 'Graffiti Alley', desc: 'Rush Lane, the painted laneway behind the shops.', x: 226, z: 43.2 },
+  { id: 'corner', kind: 'nb', glyph: '', title: "Queen & Bathurst · Lam's Variety", desc: 'The north-east corner.', x: 10, z: -8 },
+  { id: 'osgoode', kind: 'city', glyph: '', title: 'Osgoode station', desc: 'Queen & University.', x: 1430, z: 14 },
+  { id: 'union', kind: 'city', glyph: '', title: 'Front St at Union Station', desc: 'Across from Union Station.', x: 1758, z: 653.5 },
 ]

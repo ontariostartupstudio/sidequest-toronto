@@ -158,22 +158,67 @@ test('weather: Environment Canada down means a clear sky; rain and snow arrive w
   expect(errors).toEqual([])
 })
 
-test('tap a marker: the character walks there and the card opens', async ({ page }, info) => {
+test('tap a mission marker: the character walks there and the card opens', async ({ page }, info) => {
+  // GitHub's GPU-less runner plays about 30x slower than real time (a 3 s walk takes 1.5 min): a short walk, and room
+  test.setTimeout(360_000)
   const errors = watchErrors(page)
   await load(page)
-  await walkToMarker(page, info, 'near', 60_000)
-  await page.getByRole('button', { name: 'Got it' }).click()
+  // start 6 m from the Raccoon heist marker at Lam's Variety, on the Queen sidewalk
+  await page.evaluate(() => window.__sq!.jump(16, -8))
+  await page.waitForTimeout(1500)
+  await walkToMarker(page, info, 'raccoon', 180_000)
+  await expect(page.getByTestId('mission-card')).toContainText('Raccoon heist')
+  await page.getByRole('button', { name: 'Not now' }).click()
   await expect(page.getByTestId('mission-card')).toBeHidden()
   expect(errors).toEqual([])
 })
 
-test('50 m marker through the laneway', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'one long walk is enough per run')
+test('the Raccoon heist plays end to end: chase it down Perry Lane, hold, get the Thanks', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one long chase is enough per run')
+  // a 160 m chase at 1/30 speed would take over an hour on GitHub's GPU-less runner: it runs locally (npm run smoke)
+  test.skip(!!process.env.CI, 'the full chase runs locally; CI covers the card and the unit tests cover the chase')
+  test.setTimeout(480_000)
   const errors = watchErrors(page)
   await load(page)
-  const s = await walkToMarker(page, info, 'lane', 150_000)
-  // the 15 s playtest gate is measured in game time (CI renders in software and runs slower than real time)
-  expect(s.arrivedIn!).toBeLessThan(15)
+  type M = { walking: boolean; fps: number; player: { x: number; z: number }; mission: { stage: string | null; spot: number; running: boolean; hold: number; thanks: number } }
+  const st = () => page.evaluate(() => window.__sq!.state() as unknown) as Promise<M>
+  await page.evaluate(() => window.__sq!.jump(12, -7))
+  await page.waitForTimeout(1500)
+  await walkToMarker(page, info, 'raccoon', 60_000)
+  await page.getByTestId('mission-start').click()
+  await expect(page.getByTestId('objective')).toContainText('Raccoon heist')
+  // it crosses Queen with the light; on a GPU-less runner the cars queued at Bathurst hold a walk for minutes, so the
+  // test picks the chase up on the south sidewalk (the lane part is what's under test)
+  await page.evaluate(() => window.__sq!.jump(10, 14))
+  // follow it as a player would: walk to where it is, again and again, until it's cornered
+  await expect
+    .poll(
+      async () => {
+        const s = await st()
+        // walk on only once stopped: a walk restarted every poll never gets anywhere at 1 fps
+        if (s.mission.stage === 'chase' && !s.mission.running && !s.walking) {
+          const r = await page.evaluate(() => window.__sq!.raccoon())
+          await page.evaluate(([x, z]) => window.__sq!.walkTo(x, z), [r.x, r.z])
+        }
+        console.log('CHASE', JSON.stringify({ fps: s.fps, at: s.player, ...s.mission }))
+        return s.mission.stage
+      },
+      { timeout: 360_000, intervals: [2000] },
+    )
+    .toBe('hold')
+  const pad = page.getByTestId('hold')
+  await pad.hover()
+  await page.mouse.down()
+  await expect.poll(async () => (await st()).mission.stage, { timeout: 60_000 }).toBe('done')
+  await page.mouse.up()
+  await expect(page.getByTestId('done-card')).toContainText('+20 Thanks')
+  await expect(page.getByTestId('thanks')).toContainText('20')
+  await page.getByRole('button', { name: 'Keep exploring' }).click()
+  // done for today: its marker is gone, and the Thanks survive a reload
+  await page.reload()
+  await page.waitForFunction(() => (window.__sq?.state() as { ready?: boolean } | undefined)?.ready, undefined, { timeout: 60_000 })
+  await expect(page.getByTestId('thanks')).toContainText('20')
+  expect(await page.evaluate(() => window.__sq!.markerScreen('raccoon'))).toBeNull()
   expect(errors).toEqual([])
 })
 

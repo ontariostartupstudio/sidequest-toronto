@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { MARKERS, SPAWN } from './level'
+import { PLACES, SPAWN } from './level'
+import { MISSIONS } from './missions'
+
+const MARKERS = [...MISSIONS, ...PLACES]
 import { convexPieces, pointInRing, signedArea } from './geom'
 import { NavGrid, pathLength } from './nav'
 import { BOUNDS, OBSTACLES, OUTSIDE } from './place'

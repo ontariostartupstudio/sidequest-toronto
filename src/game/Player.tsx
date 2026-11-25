@@ -6,11 +6,11 @@ import { CapsuleCollider, RigidBody, useRapier, type RapierRigidBody } from '@re
 import type { Collider, KinematicCharacterController } from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import { JOY_RUN } from './input'
-import { pickMarker } from './Markers'
+import { pickMarker, toScreen } from './Markers'
 import { pathLength, type Vec2 } from './nav'
 import type { Link } from './path'
-import { cam, feedback, input, LEVEL_Y, nav, navs, perf, physicsReady, player, PLAYER_HALF_HEIGHT, PLAYER_RADIUS, requests } from './runtime'
-import { MARKERS } from './level'
+import { cam, feedback, input, LEVEL_Y, nav, navs, perf, physicsReady, player, PLAYER_HALF_HEIGHT, PLAYER_RADIUS, requests, setLevel } from './runtime'
+import { mission, missionById, raccoon } from './missions'
 import { markHintSeen, settings, ui } from './store'
 import { G_PLAYER, groups, RUN, WALK } from './constants'
 import { buildingAt, buildingFade, tapTargets } from './World'
@@ -135,6 +135,15 @@ export function Player() {
     markHintSeen('walk')
     // markers win: generous screen-space hit radius
     const under = player.level !== 'street'
+    // chasing the raccoon: a tap on (or near) it runs after it
+    if (!under && mission.get().stage === 'chase') {
+      const p = toScreen(new THREE.Vector3(raccoon.x, raccoon.y + 0.3, raccoon.z), camera, size.width, size.height)
+      if (p && Math.hypot(p.x - x, p.y - y) < 70) {
+        const goal = nav.nearestWalkable({ x: raccoon.x, z: raccoon.z }, 6)
+        if (goal) startWalkTo(goal.x, goal.z, null, t)
+        return
+      }
+    }
     const m = under ? null : pickMarker(x, y, camera, size.width, size.height)
     if (m) {
       const d = Math.hypot(m.x - player.pos.x, m.z - player.pos.z)
@@ -218,6 +227,18 @@ export function Player() {
       const t = taps[taps.length - 1]
       handleTap(t.x, t.y, t.t)
     }
+    if (requests.jump) {
+      const j = requests.jump
+      requests.jump = null
+      setLevel('street', j.x, j.z)
+      rb.setNextKinematicTranslation(player.pos)
+    }
+    if (requests.walkTo) {
+      const w = requests.walkTo
+      requests.walkTo = null
+      const goal = nav.nearestWalkable(w, 8)
+      if (goal) startWalkTo(goal.x, goal.z, null, performance.now())
+    }
     if (requests.route) {
       const r = requests.route
       requests.route = null
@@ -225,7 +246,7 @@ export function Player() {
       startRoute(r, null, performance.now())
     }
     if (requests.walkToMarker) {
-      const m = MARKERS.find((q) => q.id === requests.walkToMarker)
+      const m = missionById(requests.walkToMarker)
       requests.walkToMarker = null
       if (m) {
         if (ui.get().openMarker) ui.set({ openMarker: null })
