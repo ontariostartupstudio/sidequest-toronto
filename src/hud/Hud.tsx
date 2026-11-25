@@ -131,7 +131,8 @@ function OffscreenMarkers() {
           p.copy(v).applyMatrix4(camera.projectionMatrix)
           onScreen = Math.abs(p.x) <= 0.97 && Math.abs(p.y) <= 0.97
         }
-        if (onScreen || playing || doneToday(m.id) || s.settingsOpen) {
+        const here = Math.hypot(m.x - player.pos.x, m.z - player.pos.z) < 4
+        if (onScreen || here || playing || doneToday(m.id) || s.settingsOpen || s.openMarker) {
           btn.style.display = 'none'
           continue
         }
@@ -238,7 +239,7 @@ function OffscreenMarkers() {
           }}
         >
           <i aria-hidden="true" />
-          <b>{m.glyph}</b>
+          <b>{m.glyph === 'raccoon' ? <RaccoonFace /> : m.glyph}</b>
           <span />
         </button>
       ))}
@@ -489,6 +490,21 @@ function DoneSheet() {
         </button>
       )}
     </section>
+  )
+}
+
+/** The raccoon's face, as on its map pin (an emoji would be an empty box on phones without it). */
+function RaccoonFace() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-label="Raccoon" role="img">
+      <path d="M4 9 5 3l5 4M20 9l-1-6-5 4" fill="#fff" />
+      <ellipse cx="12" cy="12.5" rx="8" ry="6.5" fill="#fff" />
+      <ellipse cx="8.5" cy="11.5" rx="3.2" ry="2.2" fill="#2b2826" transform="rotate(-14 8.5 11.5)" />
+      <ellipse cx="15.5" cy="11.5" rx="3.2" ry="2.2" fill="#2b2826" transform="rotate(14 15.5 11.5)" />
+      <circle cx="8.8" cy="11.3" r="0.9" fill="#fff" />
+      <circle cx="15.2" cy="11.3" r="0.9" fill="#fff" />
+      <ellipse cx="12" cy="16" rx="1.5" ry="1.1" fill="#2b2826" />
+    </svg>
   )
 }
 
@@ -919,13 +935,16 @@ export function Hud() {
     <div className="hud">
       <Joystick />
       <OffscreenMarkersOnStreet />
-      <div className="chip top-left">
-        <b>{s.level === 'street' ? street : PLACE[s.level]}</b>
-        <span data-testid="clock">
-          {offline ? 'Map not loading · retrying' : s.ready ? chipLine(clock, wx.live) : 'Loading the block…'}
-        </span>
+      {/* the place chip, with the objective line under it however many lines the chip takes */}
+      <div className="top-stack">
+        <div className="chip">
+          <b>{s.level === 'street' ? street : PLACE[s.level]}</b>
+          <span data-testid="clock">
+            {offline ? 'Map not loading · retrying' : s.ready ? chipLine(clock, wx.live) : 'Loading the block…'}
+          </span>
+        </div>
+        <ObjectiveLine />
       </div>
-      <ObjectiveLine />
       <ThanksPill />
       <PerfOverlay />
       <button
