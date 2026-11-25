@@ -2,14 +2,15 @@
 // nothing important at top centre. Everything sits at least 24 px from the screen edges.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { MARKERS, streetNameAt } from '../game/level'
+import { PLACES, streetNameAt } from '../game/level'
+import { doneToday, LAST_SPOT, liveMarkers, mission, missionById, MISSIONS, progress, setHolding, startMission, stopMission } from '../game/missions'
 import { CHARACTER_ZONE, THUMB_ZONE } from './layout'
 import { KIND_COLOR } from '../game/Markers'
 import * as THREE from 'three'
 import { MARKER_Y } from '../game/Markers'
 import { cam, input, perf, player, requests, type Level } from '../game/runtime'
 import { doAction, goToPlace, pathPlaces, setBoost } from '../game/rides'
-import { hintSeen, settings, ui, useStore, type SkyPick, type TextSize } from '../game/store'
+import { hintSeen, markHintSeen, settings, ui, useStore, type SkyPick, type TextSize } from '../game/store'
 import { clockLabel, gameNow, onClockSet, pickSky, skyPick } from '../game/timeOfDay'
 import { CREDIT, LICENCE_URL, pickWeather, weather, weatherLabel, weatherPick, windLabel } from '../game/weather'
 import { tileState } from '../game/world/tiles'
@@ -69,7 +70,7 @@ function OffscreenMarkers() {
     const v = new THREE.Vector3()
     const p = new THREE.Vector3()
     // per-frame layout state, allocated once (this runs every frame on low-end phones)
-    const n = MARKERS.length
+    const n = MISSIONS.length
     const slotBtn: (HTMLButtonElement | null)[] = new Array(n).fill(null)
     const slotX = new Float64Array(n)
     const slotY = new Float64Array(n)
@@ -119,7 +120,9 @@ function OffscreenMarkers() {
       charZone.y0 = H * CHARACTER_ZONE.top
       charZone.y1 = H * CHARACTER_ZONE.bottom
       placedCount = 0
-      for (const m of MARKERS) {
+      // no pills while a mission is on (the objective line says where to go) or for missions done today
+      const playing = mission.get().stage !== null
+      for (const m of MISSIONS) {
         const btn = refs.current[m.id]
         if (!btn) continue
         v.set(m.x, MARKER_Y, m.z).applyMatrix4(camera.matrixWorldInverse)
@@ -128,7 +131,7 @@ function OffscreenMarkers() {
           p.copy(v).applyMatrix4(camera.projectionMatrix)
           onScreen = Math.abs(p.x) <= 0.97 && Math.abs(p.y) <= 0.97
         }
-        if (onScreen || s.visited.includes(m.id) || s.settingsOpen) {
+        if (onScreen || playing || doneToday(m.id) || s.settingsOpen) {
           btn.style.display = 'none'
           continue
         }
@@ -219,7 +222,7 @@ function OffscreenMarkers() {
   }, [])
   return (
     <>
-      {MARKERS.map((m) => (
+      {MISSIONS.map((m) => (
         <button
           key={m.id}
           type="button"
@@ -280,9 +283,10 @@ function Hint() {
   )
 }
 
+/** The mission card: who posted it, what to do, how long, the reward, one button. */
 function MissionSheet() {
   const s = useStore(ui)
-  const m = MARKERS.find((q) => q.id === s.openMarker)
+  const m = missionById(s.openMarker)
   const btn = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (m) btn.current?.focus({ preventScroll: true })
@@ -293,21 +297,208 @@ function MissionSheet() {
       <div className="grab" aria-hidden="true" />
       <p className="tag" style={{ color: KIND_COLOR[m.kind] }}>
         <span className="dot" style={{ background: KIND_COLOR[m.kind] }} />
-        {KIND_LABEL[m.kind]} · test marker
+        {KIND_LABEL[m.kind]} · {m.poster}
       </p>
       <h2 id="sheet-title">{m.title}</h2>
       <p className="desc">{m.desc}</p>
+      <p className="meta">
+        <span>
+          {m.place} · about {m.minutes} min
+        </span>
+        <b>+{m.reward} Thanks</b>
+      </p>
       {s.arrivedIn != null && (
         <p className="stat" data-testid="arrived-in">
           Walked here in <b>{s.arrivedIn.toFixed(1)} s</b>
         </p>
       )}
       <div className="row">
-        <button ref={btn} className="primary" type="button" onClick={() => ui.set({ openMarker: null })}>
-          Got it
+        <button
+          ref={btn}
+          className="primary"
+          type="button"
+          data-testid="mission-start"
+          onClick={() => {
+            ui.set({ openMarker: null })
+            startMission(m.id)
+          }}
+        >
+          {m.verb}
         </button>
       </div>
+      <button className="link" type="button" onClick={() => ui.set({ openMarker: null })}>
+        Not now
+      </button>
     </section>
+  )
+}
+
+/** While a mission is on: one line under the place chip says what to do next, with a way out. */
+function ObjectiveLine() {
+  const s = useStore(mission)
+  const m = missionById(s.id)
+  if (!m || !s.stage || s.stage === 'done') return null
+  const text =
+    s.stage === 'hold'
+      ? s.startled
+        ? 'Too soon! Hold still'
+        : 'Cornered! Hold still'
+      : s.running
+        ? `It's running · ${Number.isFinite(s.ahead) ? `${s.ahead} m ahead` : 'up on the street'}`
+        : `Hiding · ${Number.isFinite(s.ahead) ? `${s.ahead} m` : 'up on the street'} · spot ${s.spot} of ${LAST_SPOT}`
+  return (
+    <div className="objective" role="status" data-testid="objective" style={{ ['--k' as string]: KIND_COLOR[m.kind] }}>
+      <span>
+        <i>{m.title}</i>
+        <b>{text}</b>
+      </span>
+      <button type="button" aria-label={`Stop ${m.title}`} onClick={() => stopMission()}>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+      </button>
+    </div>
+  )
+}
+
+/** Cornered: hold a thumb down (or Space) until it drops the lunch. Letting go too soon starts it again. */
+function HoldPad() {
+  const s = useStore(mission)
+  const first = useRef(!hintSeen('hold'))
+  useEffect(() => {
+    if (s.stage !== 'hold') return
+    const kd = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault()
+        setHolding(true)
+      }
+    }
+    const ku = (e: KeyboardEvent) => {
+      if (e.code === 'Space') setHolding(false)
+    }
+    window.addEventListener('keydown', kd)
+    window.addEventListener('keyup', ku)
+    return () => {
+      window.removeEventListener('keydown', kd)
+      window.removeEventListener('keyup', ku)
+    }
+  }, [s.stage])
+  if (s.stage !== 'hold') return null
+  const r = 34
+  const c = 2 * Math.PI * r
+  return (
+    <div className="hold-pad">
+      <button
+        type="button"
+        className="hold"
+        data-testid="hold"
+        aria-label="Hold until the raccoon drops the lunch"
+        aria-pressed={s.holding}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId)
+          if (first.current) {
+            first.current = false
+            markHintSeen('hold')
+          }
+          setHolding(true)
+        }}
+        onPointerUp={() => setHolding(false)}
+        onPointerCancel={() => setHolding(false)}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        <svg viewBox="0 0 80 80" width="80" height="80" aria-hidden="true">
+          <circle cx="40" cy="40" r={r} fill="rgba(255,255,255,.18)" stroke="rgba(255,255,255,.9)" strokeWidth="2" />
+          <circle
+            cx="40"
+            cy="40"
+            r={r}
+            fill="none"
+            stroke="var(--amber)"
+            strokeWidth="6"
+            strokeLinecap="round"
+            strokeDasharray={`${c * s.hold} ${c}`}
+            transform="rotate(-90 40 40)"
+          />
+        </svg>
+        <span>Hold</span>
+      </button>
+      <p>
+        <b>{first.current ? 'Press and hold here' : 'Hold until it drops the lunch'}</b>
+        <span>let go and it runs about again</span>
+      </p>
+    </div>
+  )
+}
+
+/** The mission's done: the thank-you, the Thanks, and what's next. */
+function DoneSheet() {
+  const s = useStore(mission)
+  const m = missionById(s.id)
+  const btn = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (s.stage === 'done') btn.current?.focus({ preventScroll: true })
+  }, [s.stage])
+  if (!m || s.stage !== 'done') return null
+  const next = liveMarkers()
+    .map((q) => ({ q, d: Math.hypot(q.x - player.pos.x, q.z - player.pos.z) }))
+    .sort((a, b) => a.d - b.d)[0]
+  return (
+    <section className="sheet" data-testid="done-card" aria-labelledby="done-title" role="dialog">
+      <div className="grab" aria-hidden="true" />
+      <p className="tag" style={{ color: KIND_COLOR[m.kind] }}>
+        <span className="dot" style={{ background: KIND_COLOR[m.kind] }} />
+        {m.title} · done
+      </p>
+      <h2 id="done-title" className="reward">
+        +{m.reward} Thanks
+      </h2>
+      <blockquote>
+        “{m.thanks.quote}”<cite>{m.thanks.by}</cite>
+      </blockquote>
+      {next && (
+        <p className="next">
+          <span>Next nearby</span>
+          <b>
+            {next.q.title} · {Math.max(10, Math.round(next.d / 10) * 10)} m
+          </b>
+        </p>
+      )}
+      <div className="row">
+        {next ? (
+          <button
+            ref={btn}
+            className="primary"
+            type="button"
+            onClick={() => {
+              stopMission()
+              requests.walkToMarker = next.q.id
+              requests.at = performance.now()
+            }}
+          >
+            Go there
+          </button>
+        ) : (
+          <button ref={btn} className="primary" type="button" onClick={() => stopMission()}>
+            Keep exploring
+          </button>
+        )}
+      </div>
+      {next && (
+        <button className="link" type="button" onClick={() => stopMission()}>
+          Keep exploring
+        </button>
+      )}
+    </section>
+  )
+}
+
+/** Thanks earned, kept on this phone. */
+function ThanksPill() {
+  const { thanks } = useStore(progress)
+  return (
+    <div className="thanks top-right-2" data-testid="thanks" aria-label={`${thanks} Thanks`}>
+      Thanks <b>{thanks}</b>
+    </div>
   )
 }
 
@@ -593,8 +784,8 @@ function SubwayRide() {
           <h2 id="subway-title">{r.next}</h2>
           <p className="desc">
             {r.next === 'Union'
-              ? 'Union’s platform comes later: for now, walk to Union through the PATH from St Andrew.'
-              : 'Beyond the map for now: the street grows in later phases.'}
+              ? 'This train runs on past the edge of the map. Ride back, and walk to Union underground through the PATH from St Andrew.'
+              : 'This station is past the edge of the map. Ride back to carry on.'}
           </p>
           <div className="row">
             <button className="primary" type="button" data-testid="subway-back" onClick={() => doAction('subway-back')}>
@@ -685,10 +876,10 @@ function TaxiSheet() {
       <div className="grab" aria-hidden="true" />
       <h2 id="taxi-title">Where to?</h2>
       <div className="dest-list">
-        {MARKERS.map((m) => (
+        {PLACES.map((m) => (
           <button key={m.id} type="button" className="dest" data-testid={`dest-${m.id}`} onClick={() => doAction('taxi-go', m.id)}>
             <span className="dot" style={{ background: KIND_COLOR[m.kind] }} />
-            {m.title.replace(/^Test marker · /, '')}
+            {m.title}
           </button>
         ))}
       </div>
@@ -734,6 +925,8 @@ export function Hud() {
           {offline ? 'Map not loading · retrying' : s.ready ? chipLine(clock, wx.live) : 'Loading the block…'}
         </span>
       </div>
+      <ObjectiveLine />
+      <ThanksPill />
       <PerfOverlay />
       <button
         type="button"
@@ -779,6 +972,8 @@ export function Hud() {
       <LevelChips />
       <SubwayRide />
       <MissionSheet />
+      <DoneSheet />
+      <HoldPad />
       <SettingsSheet />
     </div>
   )

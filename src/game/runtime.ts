@@ -142,4 +142,12 @@ export const feedback = {
 export const physicsReady = { stepped: false }
 
 /** Requests from the HUD to the player (the HUD can't import the physics chunk) */
-export const requests = { walkToMarker: null as string | null, at: 0, /** a planned walk to start (route.ts) */ route: null as import('./route').Route | null }
+export const requests = {
+  walkToMarker: null as string | null,
+  at: 0,
+  /** a planned walk to start (route.ts) */
+  route: null as import('./route').Route | null,
+  /** test hooks: put the player on the street at a spot, or walk there */
+  jump: null as { x: number; z: number } | null,
+  walkTo: null as { x: number; z: number } | null,
+}

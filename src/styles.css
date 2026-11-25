@@ -668,3 +668,165 @@ body.lefty .actions {
   outline: 3px solid var(--teal);
   outline-offset: 2px;
 }
+
+/* ---------- missions (Step 3) ---------- */
+/* the place chip wraps rather than running under the Thanks count and Settings */
+.chip.top-left {
+  max-width: calc(100% - var(--safe-l) - var(--safe-r) - 150px);
+}
+.thanks {
+  position: absolute;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 14px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 10px rgba(22, 32, 47, 0.18);
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+.thanks b {
+  font-variant-numeric: tabular-nums;
+}
+.top-right-2 {
+  top: var(--safe-t);
+  right: calc(var(--safe-r) + 56px);
+}
+.sheet .meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.sheet .meta b {
+  color: var(--ink);
+  white-space: nowrap;
+}
+.sheet .link {
+  display: block;
+  margin: 6px 0 0 auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+.sheet .reward {
+  font-size: 1.8rem;
+}
+.sheet blockquote {
+  margin: 0 0 12px;
+  font-style: italic;
+  line-height: 1.45;
+}
+.sheet blockquote cite {
+  display: block;
+  font-style: normal;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.sheet .next {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid #e3e7ec;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.9rem;
+}
+.sheet .next span {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.objective {
+  position: absolute;
+  top: calc(var(--safe-t) + 60px);
+  left: var(--safe-l);
+  max-width: calc(100% - var(--safe-l) - var(--safe-r));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 2px solid var(--k);
+  box-shadow: 0 2px 10px rgba(22, 32, 47, 0.15);
+  line-height: 1.2;
+}
+.objective span {
+  display: flex;
+  flex-direction: column;
+}
+.objective i {
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--k);
+}
+.objective b {
+  font-size: 0.92rem;
+}
+.objective button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: #eef1f4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.hold-pad {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 16px var(--safe-r) calc(var(--safe-b) + 6px) var(--safe-l);
+  background: linear-gradient(transparent, rgba(10, 16, 26, 0.55) 35%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  text-align: center;
+}
+.hold-pad .hold {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border: 0;
+  border-radius: 48px;
+  background: none;
+  color: #fff;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.hold-pad .hold span {
+  position: absolute;
+  font-weight: 800;
+}
+.hold-pad .hold[aria-pressed='true'] svg {
+  transform: scale(0.94);
+}
+.hold-pad p {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.hold-pad p span {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}

@@ -2,7 +2,7 @@
 // taxi that drives to you and takes you somewhere. This module decides what the player can do right now (the HUD's
 // action buttons) and carries out the choice; Player.tsx moves the player while riding.
 
-import { DATA, MARKERS, REGIONS } from './level'
+import { DATA, PLACES, REGIONS } from './level'
 import { inRegions } from './regions'
 import { floorOfLevel, LANDMARKS, pathWorld, placeName, type Link } from './path'
 import { cam, nav, player, requests, setLevel, type Level } from './runtime'
@@ -294,8 +294,8 @@ export function rideStatus(): { title: string; sub: string } | null {
     return { title: r.v.sign ?? `Route ${r.v.route}`, sub: r.v.dwell > 0 ? 'At the stop' : next ? `Next: ${next.replace(/^.* at /, '')}` : 'Last stop on this map' }
   }
   if (r?.kind === 'taxi') {
-    const dest = MARKERS.find((m) => m.id === r.dest)
-    return { title: 'Taxi', sub: r.v.arrived ? 'Arrived' : dest ? `To ${dest.title.replace(/^Test marker · /, '')}` : 'Where to?' }
+    const dest = PLACES.find((m) => m.id === r.dest)
+    return { title: 'Taxi', sub: r.v.arrived ? 'Arrived' : dest ? `To ${dest.title}` : 'Where to?' }
   }
   if (r?.kind === 'bike') return { title: 'Bike Share', sub: 'Dock at any station, or lock it anywhere' }
   if (called.v && !called.v.arrived) {
@@ -429,7 +429,7 @@ export function doAction(id: string, arg?: string) {
       break
     case 'taxi-go': {
       if (r?.kind !== 'taxi' || !arg) return
-      const m = MARKERS.find((q) => q.id === arg)
+      const m = PLACES.find((q) => q.id === arg)
       if (!m) return
       ui.set({ taxiSheet: false })
       // route first: with no way there the taxi stays put and the player can pick somewhere else

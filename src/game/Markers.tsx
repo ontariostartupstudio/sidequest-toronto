@@ -1,9 +1,10 @@
 // Mission markers: billboard pins visible through buildings, with a fat-finger screen-space hit test.
 
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { MARKERS, type MarkerDef, type MarkerKind } from './level'
+import type { MarkerDef, MarkerKind } from './level'
+import { liveMarkers, mission, progress } from './missions'
 import { cam, player } from './runtime'
 import { settings, ui, useStore } from './store'
 
@@ -11,6 +12,39 @@ export const MARKER_Y = 2.7
 export const MARKER_HIT_PX = 44
 
 export const KIND_COLOR: Record<MarkerKind, string> = { city: '#1A6F80', nb: '#D98E1F', sp: '#C42539' }
+
+/** A raccoon's face for the pin, drawn (an emoji glyph renders as an empty box on phones without that emoji). */
+function drawRaccoonFace(c: CanvasRenderingContext2D, x: number, y: number) {
+  c.fillStyle = '#fff'
+  // ears
+  for (const s of [-1, 1]) {
+    c.beginPath()
+    c.moveTo(x + s * 30, y - 8)
+    c.lineTo(x + s * 26, y - 36)
+    c.lineTo(x + s * 8, y - 22)
+    c.fill()
+  }
+  // head
+  c.beginPath()
+  c.ellipse(x, y + 2, 32, 26, 0, 0, Math.PI * 2)
+  c.fill()
+  // the mask, then the eyes in it
+  c.fillStyle = '#2b2826'
+  c.beginPath()
+  c.ellipse(x - 14, y - 2, 13, 9, -0.25, 0, Math.PI * 2)
+  c.ellipse(x + 14, y - 2, 13, 9, 0.25, 0, Math.PI * 2)
+  c.fill()
+  c.fillStyle = '#fff'
+  c.beginPath()
+  c.arc(x - 13, y - 3, 3.5, 0, Math.PI * 2)
+  c.arc(x + 13, y - 3, 3.5, 0, Math.PI * 2)
+  c.fill()
+  // nose
+  c.fillStyle = '#2b2826'
+  c.beginPath()
+  c.ellipse(x, y + 14, 6, 4.5, 0, 0, Math.PI * 2)
+  c.fill()
+}
 
 function pinTexture(kind: MarkerKind, glyph: string) {
   const cv = document.createElement('canvas')
@@ -30,11 +64,14 @@ function pinTexture(kind: MarkerKind, glyph: string) {
   c.arc(64, 62, 52, 0, Math.PI * 2)
   c.fill()
   c.stroke()
-  c.fillStyle = '#fff'
-  c.font = '800 60px system-ui, -apple-system, "Segoe UI", sans-serif'
-  c.textAlign = 'center'
-  c.textBaseline = 'middle'
-  c.fillText(glyph, 64, 66)
+  if (glyph === 'raccoon') drawRaccoonFace(c, 64, 64)
+  else {
+    c.fillStyle = '#fff'
+    c.font = '800 60px system-ui, -apple-system, "Segoe UI", sans-serif'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(glyph, 64, 66)
+  }
   const t = new THREE.CanvasTexture(cv)
   t.colorSpace = THREE.SRGBColorSpace
   return t
@@ -74,9 +111,18 @@ function Marker({ m, i }: { m: MarkerDef; i: number }) {
 
 export function Markers() {
   const { level } = useStore(ui)
+  useStore(progress) // a mission done today takes its marker away
+  // and brings it back after Toronto's midnight
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => tick((n) => n + 1), 60_000)
+    return () => clearInterval(id)
+  }, [])
+  // while a mission is on, its marker (and the others) step back: the objective line leads the way
+  const playing = useStore(mission).stage !== null
   return (
-    <group visible={level === 'street'}>
-      {MARKERS.map((m, i) => (
+    <group visible={level === 'street' && !playing}>
+      {liveMarkers().map((m, i) => (
         <Marker key={m.id} m={m} i={i} />
       ))}
     </group>
@@ -103,7 +149,8 @@ export function markerScreen(m: MarkerDef, camera: THREE.Camera, width: number, 
 export function pickMarker(x: number, y: number, camera: THREE.Camera, width: number, height: number): MarkerDef | null {
   let best: MarkerDef | null = null
   let bestD = Infinity
-  for (const m of MARKERS) {
+  if (mission.get().stage !== null) return null
+  for (const m of liveMarkers()) {
     const top = toScreen(new THREE.Vector3(m.x, pinY(), m.z), camera, width, height)
     const base = toScreen(new THREE.Vector3(m.x, 0.2, m.z), camera, width, height)
     const d = Math.min(segDist(x, y, top, base), top ? Math.hypot(x - top.x, y - top.y) : Infinity)

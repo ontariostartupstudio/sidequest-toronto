@@ -36,7 +36,7 @@ Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Ph
 |---|---|---|---|
 | **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Signed off 2026-11-17** ("overall good to go", after his iPhone test) |
 | 2 · One real block | Queen St W from OpenStreetMap + City of Toronto 3D massing. Art direction changed 2026-11-17 from the pitch's low-poly dusk to a bright, realistic-stylised look (reference: the Hạ Long game). Getting around the Hạ Long way (2026-11-18): ambient traffic, hop-on streetcars, Bike Share, taxi | Bach signs off on the look | **In progress** — look, real places, 2b and the street to University built; 2c-2 (traffic and rides) in progress (see below) |
-| 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | **Plan approved 2026-11-21; building** — 3a (Toronto's clock, PR #10) and 3b (live weather) built (see below) |
+| 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | **Plan approved 2026-11-21** — 3a (Toronto's clock, PR #10) and 3b (live weather, PR #12) merged; 3c (missions + the Raccoon heist) built; 3d (cat) and 3e (shovel) wait: Bach may launch with one mission and add them as updates (see below) |
 
 ### Step 3 plan (approved 2026-11-21)
 
@@ -83,6 +83,21 @@ under 45 s.
   link to the licence. If Environment Canada is down the sky is clear and Settings says "Weather unavailable".
   Rain and snow shaders compile the first time the street is on screen, so weather arriving mid-game compiles
   nothing (smoke test). Tested against 10 real city-page responses saved 2026-11-21 (`src/game/fixtures/`).
+- **3c · Missions and the Raccoon heist (built):** `missions.ts` holds the missions (marker spot, who posted it, the
+  card's words, reward), the Thanks count and which are done today (kept on the phone until accounts; a mission
+  done today comes back after Toronto's midnight), and the chase. The five test markers are gone: the map's named
+  places (Graffiti Alley, Queen & Bathurst, Osgoode, Union) stay as taxi destinations. *Raccoon heist* (Neighbour,
+  Lam's Variety): tap the marker at Lam's, "Chase it", and the raccoon (`world/Raccoon.tsx`, low-poly, the lunch
+  in its mouth) runs across Queen, down Bathurst and into Perry Lane; it hides behind a green bin, on a garage
+  roof, then is cornered at the board fence where the lane bends south (157 m, all walkable: unit-tested). Come
+  within 6 m and it bolts (it runs at 7 m/s, a little faster than you); tap it to run after it. Cornered: hold the
+  pad (or Space) for 2 s; let go early and it startles and the hold starts again; walk off and the chase is back
+  on. Done: +20 Thanks, the clerk's thank-you, the next mission nearby. HUD: the card (tag, story, place, minutes,
+  reward), an objective line under the place chip with a way out, the hold pad, the done card, and the Thanks
+  count beside Settings. The pin carries a drawn raccoon face. Smoke: tap the marker and the card opens; and the
+  whole heist end to end on desktop (the test picks the chase up south of Queen: on a GPU-less runner the cars
+  queued at Bathurst hold a walk across for minutes). The playtest checklist now times the walk to the nearest
+  mission (under 45 s).
 
 ### Step 2 detail
 
@@ -503,3 +518,8 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
   snow reading left snow lying at 5°C, mist and haze drawn as thick fog, a cached reading could be 30 minutes old,
   rain shaders not precompiled when a visit starts underground, no link to the weather licence). PR #10 (3a) is
   green and mergeable; its merge needs Bach's own go-ahead in this session.
+- 2026-11-25 — Bach wants to launch sooner: 3c wrapped as it stands (missions + the Raccoon heist), 3d and 3e held
+  so he can launch with one mission and add the cat and the shovel as updates. `/code-review` (high): 5 findings,
+  all fixed (the mission store re-rendered the HUD every frame, the playtest checklist still used the test
+  markers, a done mission didn't return after midnight, an emoji pin glyph could render as a box, the hold counted
+  from a block away).
