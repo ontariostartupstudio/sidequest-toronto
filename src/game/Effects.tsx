@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { doneToday, mission, missionById, progress, raccoon } from './missions'
+import { guide } from './guide'
+import { liveMarkers, mission, missionById, progress, raccoon } from './missions'
+import { planRoute } from './route'
 import { markerScreen } from './Markers'
-import { cam, feedback, perf, player, requests } from './runtime'
+import { cam, feedback, perf, player, requests, type Level } from './runtime'
 import { GRAPHICS, ui } from './store'
 import { clockLabel, gameNow, setClock, sky } from './timeOfDay'
 import { weather, weatherNow } from './weather'
@@ -153,11 +155,15 @@ declare global {
       markerScreen: (id: string) => { x: number; y: number } | null
       /** set Toronto's clock ("HH:MM"): the smoke test walks the sky through a day */
       setClock: (hhmm: string) => void
-      /** put the player on the street at x, z (the smoke test starts missions without a long walk) */
-      jump: (x: number, z: number) => void
+      /** put the player at x, z, on the street or another level (the smoke test starts missions without a long walk) */
+      jump: (x: number, z: number, level?: Level) => void
       /** walk to x, z as a tap there would */
       walkTo: (x: number, z: number) => void
+      /** walk to x, z on a level, across the PATH's stairs if need be (as "Where to?" would) */
+      goTo: (level: Level, x: number, z: number) => boolean
       raccoon: () => { x: number; z: number }
+      /** Show the way: where the person walking with you is */
+      guide: () => { level: Level; x: number; z: number; mode: string }
     }
   }
 }
@@ -190,17 +196,23 @@ export function TestHooks() {
         fadeStarts: perf.fadeStarts,
       }),
       setClock,
-      jump: (x, z) => {
-        requests.jump = { x, z }
+      jump: (x, z, level) => {
+        requests.jump = { x, z, level }
       },
+      goTo: (level, x, z) => {
+        const r = planRoute(player.level, { x: player.pos.x, z: player.pos.z }, level, { x, z })
+        if (r) requests.route = r
+        return !!r
+      },
+      guide: () => ({ level: guide.level, x: +guide.x.toFixed(2), z: +guide.z.toFixed(2), mode: guide.mode }),
       walkTo: (x, z) => {
         requests.walkTo = { x, z }
       },
       raccoon: () => ({ x: +raccoon.x.toFixed(2), z: +raccoon.z.toFixed(2) }),
       markerScreen: (id) => {
         const m = missionById(id)
-        // a mission done today has no marker
-        if (!m || doneToday(m.id)) return null
+        // a mission done today, or not out now, has no marker
+        if (!m || !liveMarkers().includes(m)) return null
         const el = document.getElementById('game')
         const r = el?.getBoundingClientRect()
         const p = markerScreen(m, camera, size.width, size.height)

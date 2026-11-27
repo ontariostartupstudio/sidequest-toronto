@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { PLACES, SPAWN } from './level'
-import { MISSIONS } from './missions'
+import { levelOf, MISSIONS } from './missions'
 
-const MARKERS = [...MISSIONS, ...PLACES]
+/** Markers on the street (the PATH's are checked on their own floors in guide.test.ts). */
+const MARKERS = [...MISSIONS.filter((m) => levelOf(m) === 'street'), ...PLACES]
 import { convexPieces, pointInRing, signedArea } from './geom'
 import { NavGrid, pathLength } from './nav'
 import { BOUNDS, OBSTACLES, OUTSIDE } from './place'

@@ -147,7 +147,7 @@ export const requests = {
   at: 0,
   /** a planned walk to start (route.ts) */
   route: null as import('./route').Route | null,
-  /** test hooks: put the player on the street at a spot, or walk there */
-  jump: null as { x: number; z: number } | null,
+  /** test hooks: put the player at a spot (on the street unless a level is given), or walk there */
+  jump: null as { x: number; z: number; level?: Level } | null,
   walkTo: null as { x: number; z: number } | null,
 }

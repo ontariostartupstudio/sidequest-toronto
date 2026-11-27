@@ -10,13 +10,14 @@ import { pickMarker, toScreen } from './Markers'
 import { pathLength, type Vec2 } from './nav'
 import type { Link } from './path'
 import { cam, feedback, input, LEVEL_Y, nav, navs, perf, physicsReady, player, PLAYER_HALF_HEIGHT, PLAYER_RADIUS, requests, setLevel } from './runtime'
-import { mission, missionById, raccoon } from './missions'
+import { levelOf, mission, missionById, raccoon } from './missions'
 import { markHintSeen, settings, ui } from './store'
 import { G_PLAYER, groups, RUN, WALK } from './constants'
 import { buildingAt, buildingFade, tapTargets } from './World'
 import { BIKE_SPEED, lockedBike, refresh as refreshRides, takeLink } from './rides'
 import { isPathLevel, planRoute, type Leg, type Route } from './route'
 import { traffic } from './world/Traffic'
+import { FigureBody, SHADOW, type FigureLook } from './world/Figure'
 
 /** A walk blocked by traffic waits this long (seconds, in all) before it gives up. */
 const MAX_WAIT = 30
@@ -62,8 +63,9 @@ export function startWalkTo(
     return false
   }
   const end = path[path.length - 1]
-  // short hops walk, anything longer runs; the arrival ease-out is handled per frame
-  const cruise = pathLength({ x: player.pos.x, z: player.pos.z }, path) > 6 ? RUN : WALK
+  // short hops walk, anything longer runs (but walking someone somewhere, you walk); the arrival ease-out is handled
+  // per frame
+  const cruise = mission.get().stage !== 'guide' && pathLength({ x: player.pos.x, z: player.pos.z }, path) > 6 ? RUN : WALK
   player.walk = { path, index: 0, markerId, startedAt, elapsed, cruise, link: leg?.link, next: leg?.next }
   player.driver = 'path'
   if (!silent) feedback.ring = { x: end.x, z: end.z, t: performance.now(), ok: true }
@@ -144,7 +146,7 @@ export function Player() {
         return
       }
     }
-    const m = under ? null : pickMarker(x, y, camera, size.width, size.height)
+    const m = pickMarker(x, y, camera, size.width, size.height)
     if (m) {
       const d = Math.hypot(m.x - player.pos.x, m.z - player.pos.z)
       if (d < OPEN_NEAR) {
@@ -230,7 +232,9 @@ export function Player() {
     if (requests.jump) {
       const j = requests.jump
       requests.jump = null
-      setLevel('street', j.x, j.z)
+      const level = j.level ?? 'street'
+      const at = navs[level].nearestWalkable(j, 6) ?? j
+      setLevel(level, at.x, at.z)
       rb.setNextKinematicTranslation(player.pos)
     }
     if (requests.walkTo) {
@@ -252,7 +256,13 @@ export function Player() {
         if (ui.get().openMarker) ui.set({ openMarker: null })
         markHintSeen('walk')
         if (ui.get().hint) ui.set({ hint: null })
-        if (Math.hypot(m.x - player.pos.x, m.z - player.pos.z) < OPEN_NEAR) openMarker(m.id, null)
+        const level = levelOf(m)
+        if (level !== player.level) {
+          // on the PATH's other floor: across the stairs
+          const r = planRoute(player.level, { x: player.pos.x, z: player.pos.z }, level, m)
+          if (r) startRoute(r, m.id, requests.at)
+          else ui.set({ toast: 'No way there from here' })
+        } else if (Math.hypot(m.x - player.pos.x, m.z - player.pos.z) < OPEN_NEAR) openMarker(m.id, null)
         else startWalkTo(m.x, m.z, m.id, requests.at)
       }
     }
@@ -419,13 +429,14 @@ export function Player() {
   )
 }
 
-const JACKET = new THREE.MeshStandardMaterial({ color: 0x1a6f80, roughness: 0.8, flatShading: true })
-const PANTS = new THREE.MeshStandardMaterial({ color: 0x2f3a4a, roughness: 0.9, flatShading: true })
-const SKIN = new THREE.MeshStandardMaterial({ color: 0xc99a78, roughness: 0.8, flatShading: true })
-const TOQUE = new THREE.MeshStandardMaterial({ color: 0xc42539, roughness: 0.8, flatShading: true })
-const WHITE = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, flatShading: true })
-const PACK = new THREE.MeshStandardMaterial({ color: 0xf2b24e, roughness: 0.8, flatShading: true })
-const SHADOW = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false })
+/** The player's look: a teal jacket, a red toque, a yellow backpack. */
+const LOOK: FigureLook = {
+  jacket: new THREE.MeshStandardMaterial({ color: 0x1a6f80, roughness: 0.8, flatShading: true }),
+  pants: new THREE.MeshStandardMaterial({ color: 0x2f3a4a, roughness: 0.9, flatShading: true }),
+  skin: new THREE.MeshStandardMaterial({ color: 0xc99a78, roughness: 0.8, flatShading: true }),
+  hat: new THREE.MeshStandardMaterial({ color: 0xc42539, roughness: 0.8, flatShading: true }),
+  pack: new THREE.MeshStandardMaterial({ color: 0xf2b24e, roughness: 0.8, flatShading: true }),
+}
 
 /** A Bike Share bike: grey frame, black wheels, a basket; facing -z like the character. */
 function BikeModel() {
@@ -481,25 +492,7 @@ function PlayerVisual({ group, body, bike }: { group: RefObject<THREE.Group | nu
         <circleGeometry args={[0.45, 20]} />
       </mesh>
       <group ref={body}>
-        <mesh position={[0, 0.42, 0]} material={PANTS}>
-          <cylinderGeometry args={[0.2, 0.22, 0.84, 8]} />
-        </mesh>
-        <mesh position={[0, 1.08, 0]} material={JACKET}>
-          <cylinderGeometry args={[0.26, 0.3, 0.62, 10]} />
-        </mesh>
-        <mesh position={[0, 1.55, 0]} material={SKIN}>
-          <sphereGeometry args={[0.2, 12, 10]} />
-        </mesh>
-        <mesh position={[0, 1.76, 0]} material={TOQUE}>
-          <coneGeometry args={[0.21, 0.3, 10]} />
-        </mesh>
-        <mesh position={[0, 1.93, 0]} material={WHITE}>
-          <sphereGeometry args={[0.07, 8, 6]} />
-        </mesh>
-        {/* backpack shows which way the character faces (forward is -z) */}
-        <mesh position={[0, 1.1, 0.3]} material={PACK}>
-          <boxGeometry args={[0.36, 0.42, 0.18]} />
-        </mesh>
+        <FigureBody look={LOOK} />
       </group>
     </group>
   )
