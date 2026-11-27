@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds src/game/data/queen-west.json: the playable streets from open data. Two rectangles: Queen St W from
-// Bathurst to University (where Osgoode station is), and downtown from University to Bay, Queen down to Front
+// Bathurst to University (where Osgoode station is), and downtown from John St to Yonge St, Queen down to Front
 // (the streets above the PATH).
 //
 //   Building footprints + heights: City of Toronto "3D Massing" (Open Government Licence – Toronto)
@@ -26,12 +26,12 @@ if (!shpPath) {
 // playable (physics, nav, fading): the union of these
 const REGIONS = [
   { minX: -40, maxX: 1500, minZ: -78, maxZ: 66 }, // Queen St W, Bathurst → University
-  { minX: 1400, maxX: 1960, minZ: -78, maxZ: 745 }, // downtown, University → Bay, Queen → Front
+  { minX: 1060, maxX: 2140, minZ: -78, maxZ: 745 }, // downtown, John → Yonge, Queen → Front
 ]
 // drawn around the playable streets, no physics
 const CONTEXTS = [
   { minX: -230, maxX: 1700, minZ: -240, maxZ: 230 },
-  { minX: 1220, maxX: 2150, minZ: -240, maxZ: 900 },
+  { minX: 900, maxX: 2330, minZ: -240, maxZ: 900 },
 ]
 const bboxOf = (rs) => ({
   minX: Math.min(...rs.map((r) => r.minX)),
@@ -41,14 +41,14 @@ const bboxOf = (rs) => ({
 })
 // downtown's blocks are offices and shops: no Victorian houses there (the game draws low side-street buildings
 // elsewhere as bay-and-gable housing)
-const DOWNTOWN = { minX: 1220, maxX: 2150, minZ: 70, maxZ: 900 }
+const DOWNTOWN = { minX: 900, maxX: 2330, minZ: 70, maxZ: 900 }
 const CORE = bboxOf(REGIONS)
 const CONTEXT = bboxOf(CONTEXTS)
 // the middle of everything drawn: skyline distances are measured from here (and the far skyline is laid out around it)
 const CENTRE = [(CONTEXT.minX + CONTEXT.maxX) / 2, (CONTEXT.minZ + CONTEXT.maxZ) / 2]
 const SKYLINE_R = 3200 // tall buildings this far out become the skyline
 const SKYLINE_MIN_H = 35
-const OSM_BBOX = [43.6405, -79.4135, 43.6565, -79.374] // s, w, n, e
+const OSM_BBOX = [43.6405, -79.4135, 43.6565, -79.372] // s, w, n, e
 
 // --- OpenStreetMap ---
 async function overpass(query) {

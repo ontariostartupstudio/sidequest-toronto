@@ -68,10 +68,10 @@ describe('nav grid', () => {
     const q = nav.nearestWalkable({ x: BOUNDS.maxX + 200, z: 0 }, 30)
     expect(q).not.toBeNull()
     expect(q!.x).toBeGreaterThan(BOUNDS.maxX - 10)
-    // between the two rectangles (south of Queen West, west of University): onto University's west side
-    const h = nav.nearestWalkable({ x: 1300, z: 400 }, 30)
+    // between the two rectangles (south of Queen West, west of John St): onto John's west side
+    const h = nav.nearestWalkable({ x: 1040, z: 400 }, 30)
     expect(h).not.toBeNull()
-    expect(h!.x).toBeGreaterThan(1399)
+    expect(h!.x).toBeGreaterThan(1059)
     expect(Math.abs(h!.z - 400)).toBeLessThan(30)
   })
 

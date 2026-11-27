@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Builds src/game/data/path.json: the first slice of the PATH, St Andrew station to Union, from OpenStreetMap
+// Builds src/game/data/path.json: the PATH under the playable downtown streets (John St to Yonge St, Queen St to
+// Union), from OpenStreetMap
 // contributors (ODbL): underground walkways and rooms by level, the stairs between levels and up to the street, and
 // the shops, cafés and food courts down there.
 //
@@ -12,7 +13,15 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const [, , osmCache = 'osm-path-slice.json', streetsCache = 'osm-queen-west.json'] = process.argv
-const BBOX = '43.6430,-79.3885,43.6495,-79.3770' // King & University → Union
+const BBOX = '43.6410,-79.3930,43.6540,-79.3740' // John & Queen → Yonge & Queen → Union
+// the box is a lat/lon rectangle around the streets, which are turned 15.6° from north: keep only what's under them
+// in the game's frame (John → Yonge, Queen → Front, and Union south of Front east of University; not the aquarium's
+// tunnels south-west of Front, nor the Eaton Centre north of Queen)
+const KEEP = [
+  { minX: 1040, maxX: 2180, minZ: -100, maxZ: 700 },
+  { minX: 1400, maxX: 2180, minZ: 700, maxZ: 920 },
+]
+const kept = (pts) => pts.some(([x, z]) => KEEP.some((r) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ))
 
 const block = JSON.parse(readFileSync(fileURLToPath(new URL('../src/game/data/queen-west.json', import.meta.url)), 'utf8'))
 const { lat: LAT0, lon: LON0 } = block.source.origin
@@ -57,6 +66,8 @@ const CHAINS = new Set([
   'Paramount', 'Pilot Coffee Roasters', 'Pinkberry', 'Rocky Mountain Soap Co.', 'Sansotei Ramen', 'The Alley',
   'The Great American Backrub', 'The Great Canadian Bagel', "The Market by Longo's", 'Uncle Tetsu’s Japanese Cheesecake',
   'Umi Sushi Express', 'Z-Teca',
+  // John → Yonge
+  'Frank & Oak', 'FreshWest Grill', 'Pumpernickel’s', 'Print Three', "Shopsy's", 'Refuel Juicery',
 ])
 const SHOP_WORDS = {
   clothes: 'Clothing', shoes: 'Shoes', jewelry: 'Jewellery', chemist: 'Pharmacy', cosmetics: 'Cosmetics', beauty: 'Beauty',
@@ -91,6 +102,7 @@ const shops = []
 const platforms = []
 for (const e of osm.elements) {
   const t = e.tags ?? {}
+  if (!kept(e.type === 'way' ? (e.geometry ?? []).map((p) => local(p.lon, p.lat)) : [local(e.lon, e.lat)])) continue
   if (e.type === 'way' && t.railway === 'platform') {
     // subway platforms only (the GO / UP / VIA platforms at Union are above ground)
     if (t.subway !== 'yes' && t.level !== '-2') continue
@@ -145,7 +157,8 @@ for (const e of osm.elements) {
     const f = floorOf(lv[0])
     if (f === null) continue
     const name = t.name
-    if (!name) continue
+    // an empty unit gets no sign
+    if (!name || t.shop === 'vacant' || /^vacant$/i.test(name)) continue
     const at = local(e.lon, e.lat)
     if (t.shop || ['fast_food', 'cafe', 'restaurant', 'bar', 'pharmacy', 'bank', 'food_court', 'ice_cream'].includes(t.amenity)) {
       // same rules as the street (import-street-life.mjs): no adult, cannabis, vape or liquor shops, no transit

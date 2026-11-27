@@ -23,8 +23,8 @@ type Data = {
 export const PATH = raw as unknown as Data
 
 const CELL = 1
-/** The slice built so far: St Andrew to Union. */
-const AREA: Bounds = { minX: 1420, maxX: 1960, minZ: 170, maxZ: 860 }
+/** The PATH built so far: under the playable downtown streets, John St to Yonge St, Queen St to Union. */
+const AREA: Bounds = { minX: 1060, maxX: 2160, minZ: -78, maxZ: 900 }
 export const PATH_CEILING = 3.6
 /** Floor height of each PATH floor: the concourse 6 m down, the lower level with the subway platforms. */
 export const PATH_Y: Record<FloorId, number> = { [-1]: -6, [-2]: UNDER_Y } as Record<FloorId, number>
