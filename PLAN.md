@@ -111,6 +111,13 @@ the raccoon heist (3c) as the only mission; the cat (3d) and the shovel (3e) mov
   Still from the product owner: a contact address to show in the game, Web Analytics switched on in the Vercel project, five
   minutes on his iPhone once 3c is live, and whether to move to a domain (one value each in `vercel.json`,
   `robots.txt`, `sitemap.xml` and `index.html`).
+- **Launch gaps (2026-11-27, branch `launch/privacy-404-analytics`, draft PR):** the game's own 404 page (still a
+  404 status), a privacy page at `/privacy` (linked from Settings and the 404 page, in the sitemap, and a
+  `rel="privacy-policy"` link), and Vercel Web Analytics in the code (`inject()` in `src/main.tsx`; smoke-test
+  browsers are left out). The privacy text is a draft: it goes live only once the company's legal owner approves
+  it. Its contact line is one marked slot (`data-slot="contact"` in `public/privacy.html`) waiting for the address.
+  `src/launch.test.ts` fails if the game stores a new key or calls a new outside service that the page doesn't name.
+  Analytics only starts counting once it's switched on in the Vercel project (Analytics tab, Enable).
 - **20 missions, in batches after launch.** Four reusable mission types, each built once, so a mission is data on
   places that already exist: *Show the way* (someone follows you; uses the PATH routing and "Where to?"),
   *Delivery* (pick up, drop off, sometimes timed), *Find it* (a warmer/colder hint), *Chase* (the raccoon's, with
@@ -740,3 +747,7 @@ Quarter (the product owner, 2026-11-23: "Yes, add them"). Each needs its own pla
   (the product owner: "Rebase #18, merge, then 4c"), so 4c's pigeons can use Save the cat's flick. The product owner: "Finish 4c, then stop":
   4d (the fogged map) dropped. 4c (Nathan Phillips Square, Feed the pigeons) built on `phase-1/p1-4c`, stacked on
   batch 3.
+- 2026-11-27 — Launch gaps found by probing production: Vercel's plain 404 text, no `/privacy`, no analytics, no
+  contact. Fixed on `launch/privacy-404-analytics` (see Launch plan); the privacy text waits on legal approval and
+  the contact address before merge. `vite preview` now answers like Vercel (clean URLs, the 404 page with a 404
+  status), so the smoke checks run the same locally.

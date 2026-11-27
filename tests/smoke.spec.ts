@@ -22,7 +22,10 @@ function watchErrors(page: Page) {
     // Environment Canada being down is handled (a clear sky, "Weather unavailable"); the browser still logs the
     // failed request, which says nothing about the game
     const weatherFeed = /weather\.gc\.ca/.test(m.location().url ?? '') || /weather\.gc\.ca/.test(m.text())
-    if (m.type() === 'error' && !weatherFeed) errors.push(`console: ${m.text()}`)
+    // Vercel Web Analytics' script only exists once it's switched on in the Vercel project (and never under
+    // `vite preview`); a missing counter says nothing about the game either
+    const analytics = /\/_vercel\/insights\//.test(m.location().url ?? '')
+    if (m.type() === 'error' && !weatherFeed && !analytics) errors.push(`console: ${m.text()}`)
   })
   return errors
 }
@@ -104,6 +107,26 @@ test('page loads, keeps page zoom, no errors', async ({ page }) => {
   })
   expect(select).toBe('none')
   expect(errors).toEqual([])
+})
+
+test('launch pages: a helpful 404 that is still a 404, and the privacy page', async ({ page, request }) => {
+  // an unknown path: a real 404 status, with the game's own page and a way back in
+  const nf = await request.get('/no-such-page-on-the-map')
+  expect(nf.status()).toBe(404)
+  expect(await nf.text()).toContain('data-page="not-found"')
+  await page.goto('/some/deep/wrong/turn')
+  await expect(page.getByRole('heading', { name: 'Wrong turn.' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Back to the game' })).toHaveAttribute('href', '/')
+  // the privacy page, at its clean address
+  const pv = await request.get('/privacy')
+  expect(pv.status()).toBe(200)
+  expect(await pv.text()).toContain('data-page="privacy"')
+  // and Settings links to it (in a new tab, so a mission in progress isn't lost)
+  await load(page)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const link = page.getByTestId('privacy-link')
+  await expect(link).toHaveAttribute('href', '/privacy')
+  await expect(link).toHaveAttribute('target', '_blank')
 })
 
 test("the sky follows Toronto's clock through a day without compiling a shader", async ({ page }) => {

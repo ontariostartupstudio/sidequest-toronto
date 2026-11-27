@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#16202f" />
+    <title>Privacy · Sidequest Toronto</title>
+    <meta name="description" content="What Sidequest Toronto keeps on your device, what it sends, and what it counts." />
+    <link rel="canonical" href="https://sidequest-toronto-eight.vercel.app/privacy" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <style>
+      :root {
+        --ink: #16202f;
+        --paper: #ffffff;
+        --muted: #5b6676;
+        --teal: #1a6f80;
+        --amber: #d98e1f;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      body {
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        color: var(--ink);
+        background: #f4f6f9;
+        line-height: 1.55;
+        font-size: 1rem;
+      }
+      header { background: var(--ink); color: #fff; padding: 20px 16px; }
+      header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+      header b { font-size: 1.05rem; letter-spacing: 0.01em; }
+      header a {
+        display: inline-block;
+        min-height: 44px;
+        padding: 11px 18px;
+        border-radius: 999px;
+        background: var(--amber);
+        color: var(--ink);
+        font-weight: 800;
+        text-decoration: none;
+      }
+      .wrap { max-width: 680px; margin: 0 auto; }
+      main { padding: 28px 16px 48px; }
+      h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 6px; }
+      .updated { color: var(--muted); margin: 0 0 24px; }
+      h2 { font-size: 1.15rem; margin: 28px 0 8px; }
+      p, li { margin: 0 0 10px; }
+      ul { padding-left: 20px; margin: 0 0 10px; }
+      code { font-size: 0.9em; background: #e6eaf0; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+      a { color: var(--teal); }
+      .slot { background: #fff4dc; border: 2px dashed var(--amber); padding: 2px 6px; border-radius: 6px; }
+      a:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <b>Sidequest Toronto</b>
+        <a href="/">Back to the game</a>
+      </div>
+    </header>
+    <main class="wrap" data-page="privacy">
+      <h1>Privacy</h1>
+      <p class="updated">Last updated November 27, 2026</p>
+
+      <p>
+        Sidequest Toronto is a game you play in your browser. There are no accounts and no sign-in, and we don't ask
+        for your name, email, phone number or location. This page covers everything the game keeps and everything it
+        sends.
+      </p>
+
+      <h2>What stays on your device</h2>
+      <p>
+        The game saves a few things in your browser's local storage so they're still there next time. They never
+        leave your device, and we can't see them.
+      </p>
+      <ul>
+        <li><b>Your Thanks and finished missions</b> (<code>sq.missions.v1</code>): your Thanks total and which missions you've done today.</li>
+        <li><b>Your settings</b> (<code>sq.settings.v1</code>): text size, left-handed controls, reduced motion, graphics, the joystick, the performance overlay, and the time of day or weather you picked.</li>
+        <li><b>Tips you've already seen</b> (<code>sq.hint.…</code>), so they don't show again.</li>
+        <li><b>The latest Toronto weather</b> (<code>sq.weather.v1</code>), kept for 15 minutes so the game doesn't ask for it again on every visit.</li>
+      </ul>
+      <p>
+        To clear them, clear this site's data in your browser's settings. That resets your Thanks and settings.
+        The game sets no cookies.
+      </p>
+
+      <h2>What the game fetches</h2>
+      <ul>
+        <li>
+          <b>The map and the game itself</b> come from this website.
+        </li>
+        <li>
+          <b>Toronto's weather</b> comes from Environment and Climate Change Canada's open data service
+          (<code>api.weather.gc.ca</code>), every 15 minutes while you play. The game always asks for Toronto's
+          weather. It never sends your location or anything about you. Like any website, that service sees your
+          IP address and browser when your browser asks it for the weather. See the
+          <a href="https://www.canada.ca/en/transparency/privacy.html" target="_blank" rel="noopener noreferrer">Government of Canada's privacy notice</a>.
+        </li>
+      </ul>
+
+      <h2>What we count</h2>
+      <p>
+        We use <a href="https://vercel.com/docs/analytics/privacy-policy" target="_blank" rel="noopener noreferrer">Vercel Web Analytics</a>
+        to count visits, so we know how many people play and which devices to test on. It uses no cookies and no
+        identifiers saved on your device. For each visit it records the page, the site you came from, your browser,
+        operating system and type of device, and your country (worked out from your IP address, which isn't stored).
+        Visits are grouped using a code made from the request that is thrown away after 24 hours, so a visit can't be
+        tied back to you or followed from day to day. We don't record anything you do in the game.
+      </p>
+
+      <h2>Hosting</h2>
+      <p>
+        The site is hosted by Vercel. Like any web host, its servers handle your IP address and browser details to
+        deliver the pages, and keep short-lived logs for security and to keep the service running.
+      </p>
+
+      <h2>Children</h2>
+      <p>
+        The game doesn't ask anyone for personal information, so it collects none from children.
+      </p>
+
+      <h2>Changes</h2>
+      <p>
+        If the game starts keeping or sending anything new (accounts, for example), we'll update this page before
+        that goes live and change the date at the top.
+      </p>
+
+      <h2>Contact</h2>
+      <!-- CONTACT SLOT: replace the span below with the company's privacy contact (email, and a mailing address if required). -->
+      <p>Questions about privacy: <span class="slot" data-slot="contact">contact address to come</span></p>
+    </main>
+  </body>
+</html>

@@ -958,6 +958,12 @@ function SettingsSheet() {
         </a>
         ).
       </p>
+      <p className="credits">
+        <a href="/privacy" target="_blank" rel="noopener" data-testid="privacy-link">
+          Privacy
+        </a>
+        : what the game keeps on this device, and what it sends.
+      </p>
       <div className="row">
         <button className="primary" type="button" onClick={() => ui.set({ settingsOpen: false })}>
           Done

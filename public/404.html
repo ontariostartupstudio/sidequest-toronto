@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#16202f" />
+    <meta name="robots" content="noindex" />
+    <title>Wrong turn · Sidequest Toronto</title>
+    <meta name="description" content="This page isn't on the map. Head back to the game." />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <style>
+      :root {
+        --ink: #16202f;
+        --paper: #ffffff;
+        --muted: #5b6676;
+        --teal: #1a6f80;
+        --amber: #d98e1f;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px 16px;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        color: var(--ink);
+        background: linear-gradient(180deg, #24345a 0%, #16202f 70%);
+      }
+      main {
+        width: 100%;
+        max-width: 420px;
+        background: var(--paper);
+        border-radius: 20px;
+        padding: 28px 24px 24px;
+        box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+        text-align: center;
+      }
+      .sign {
+        display: inline-block;
+        margin: 0 0 18px;
+        padding: 6px 14px;
+        border-radius: 8px;
+        background: var(--teal);
+        color: #fff;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        font-size: 0.8rem;
+      }
+      h1 { margin: 0 0 8px; font-size: 1.6rem; line-height: 1.2; }
+      p { margin: 0 0 20px; color: var(--muted); line-height: 1.5; }
+      a.go {
+        display: inline-block;
+        min-height: 48px;
+        padding: 13px 24px;
+        border-radius: 999px;
+        background: var(--amber);
+        color: var(--ink);
+        font-weight: 800;
+        text-decoration: none;
+      }
+      a.go:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+      .small { margin: 18px 0 0; font-size: 0.85rem; }
+      .small a { color: var(--teal); }
+    </style>
+  </head>
+  <body>
+    <main data-page="not-found">
+      <span class="sign">404 · Not on the map</span>
+      <h1>Wrong turn.</h1>
+      <p>There's no page here. Queen Street is right where you left it, and someone probably needs a hand.</p>
+      <a class="go" href="/">Back to the game</a>
+      <p class="small"><a href="/privacy">Privacy</a></p>
+    </main>
+  </body>
+</html>
