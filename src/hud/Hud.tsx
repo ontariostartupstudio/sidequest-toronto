@@ -3,7 +3,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { PLACES, streetNameAt } from '../game/level'
-import { LAST_SPOT, levelOf, liveMarkers, mission, missionById, MISSIONS, progress, rewardOf, setHolding, startMission, stopMission, thanksOf } from '../game/missions'
+import { LAST_SPOT, levelOf, liveMarkers, mission, missionById, MISSIONS, pickUp, progress, rewardOf, setHolding, startMission, stopMission, stopsOf, thanksOf } from '../game/missions'
+import { HEAT_WORDS, nextStop } from '../game/errand'
 import { showWay } from '../game/guideWay'
 import { CHARACTER_ZONE, THUMB_ZONE } from './layout'
 import { KIND_COLOR } from '../game/Markers'
@@ -350,21 +351,44 @@ function ObjectiveLine() {
   const m = missionById(s.id)
   if (!m || !s.stage || s.stage === 'done') return null
   const g = m.guide
+  const d = m.delivery
+  const f = m.find
   const text = g
     ? s.late
       ? `${g.to.label} · missed it, keep going`
       : g.to.label
-    : s.stage === 'hold'
-      ? s.startled
-        ? 'Too soon! Hold still'
-        : 'Cornered! Hold still'
-      : s.running
-        ? `It's running · ${Number.isFinite(s.ahead) ? `${s.ahead} m ahead` : 'up on the street'}`
-        : `Hiding · ${Number.isFinite(s.ahead) ? `${s.ahead} m` : 'up on the street'} · spot ${s.spot} of ${LAST_SPOT}`
+    : s.stage === 'find'
+      ? f!.label
+      : s.stage === 'deliver'
+        ? s.late
+          ? `${d ? d.label : f!.back} · gone cold, keep going`
+          : d
+            ? d.label
+            : f!.back
+        : s.stage === 'hold'
+          ? s.startled
+            ? 'Too soon! Hold still'
+            : 'Cornered! Hold still'
+          : s.running
+            ? `It's running · ${Number.isFinite(s.ahead) ? `${s.ahead} m ahead` : 'up on the street'}`
+            : `Hiding · ${Number.isFinite(s.ahead) ? `${s.ahead} m` : 'up on the street'} · spot ${s.spot} of ${LAST_SPOT}`
+  const seconds = g?.seconds ?? d?.seconds
+  /** "Which way?": to where they're going, or the nearest person still waiting (not to a lost thing: that's the game) */
+  const way = () => {
+    const p = { level: player.level, x: player.pos.x, z: player.pos.z }
+    const to = g ? g.to : nextStop(stopsOf(m), p)
+    const words = to ? showWay(to, g?.way ?? d?.way ?? f!.way) : null
+    if (words) ui.set({ toast: words })
+  }
+  const wayButton = (
+    <button type="button" className="way" data-testid="which-way" style={{ ['--k' as string]: KIND_COLOR[m.kind] }} onClick={way}>
+      Which way?
+    </button>
+  )
   return (
     <>
       <div className="objective" role="status" data-testid="objective" style={{ ['--k' as string]: KIND_COLOR[m.kind] }}>
-        {g?.seconds && s.left !== null && <TimeLeft left={s.left} of={g.seconds} />}
+        {seconds && s.left !== null && <TimeLeft left={s.left} of={seconds} />}
         <span>
           <i>{m.title}</i>
           <b>{text}</b>
@@ -378,19 +402,64 @@ function ObjectiveLine() {
       {g && (
         <div className="guide-row">
           <FollowChip />
-          <button
-            type="button"
-            className="way"
-            data-testid="which-way"
-            style={{ ['--k' as string]: KIND_COLOR[m.kind] }}
-            onClick={() => {
-              const words = showWay(g)
-              if (words) ui.set({ toast: words })
-            }}
-          >
-            Which way?
-          </button>
+          {wayButton}
         </div>
+      )}
+      {s.stage === 'deliver' && (
+        <div className="guide-row">
+          <CarryChip />
+          {wayButton}
+        </div>
+      )}
+      {s.stage === 'find' && <HeatMeter />}
+    </>
+  )
+}
+
+/** Delivery: what you're carrying, and for several stops, how many are still waiting. */
+function CarryChip() {
+  const s = useStore(mission)
+  const m = missionById(s.id)
+  const color = (m?.delivery ?? m?.find)?.color ?? 0
+  const left = s.of - s.handed
+  return (
+    <div className="chip follow" data-testid="carrying">
+      <span className="dot" style={{ background: `#${color.toString(16).padStart(6, '0')}` }} aria-hidden="true" />
+      {/* one line of text, so a narrow chip wraps it as words */}
+      <span data-testid="carry-count">{s.of > 1 ? `${left} of ${s.of} to hand out · ${s.carrying}` : `Carrying · ${s.carrying}`}</span>
+    </div>
+  )
+}
+
+/** On the other PATH floor from the lost thing (the meter reads through the floors; picking up doesn't). */
+const floorOff = (at: { level: string }) => at.level !== player.level
+
+/** Find it: the warmer/colder meter, its clue, and once it's within reach, a button to pick it up. */
+function HeatMeter() {
+  const s = useStore(mission)
+  const m = missionById(s.id)
+  if (!m?.find || s.heat === null) return null
+  const f = m.find
+  return (
+    <>
+      <div className="heat" data-testid="heat" style={{ ['--h' as string]: s.heat }}>
+        <b role="status">{HEAT_WORDS[s.heat]}</b>
+        <span className="bars" aria-hidden="true">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <i key={i} className={i <= s.heat! ? 'on' : ''} />
+          ))}
+        </span>
+        <small>{s.heat === 4 && !s.near && floorOff(f.at) ? "It's right here, on the PATH's other floor" : f.hint}</small>
+      </div>
+      {s.near && (
+        <button
+          type="button"
+          className="pick"
+          data-testid="pick-up"
+          onClick={() => pickUp({ level: player.level, x: player.pos.x, z: player.pos.z })}
+        >
+          Pick up {f.item}
+        </button>
       )}
     </>
   )

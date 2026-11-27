@@ -1,7 +1,8 @@
-// "Which way?" on a Show the way mission: the way to where they're going, drawn on the ground for ten seconds
-// (world/Guide.tsx draws it). Where the way takes a train, there's no line to draw: it's said in words instead.
+// "Which way?" on a mission: the way to where you're going, drawn on the ground for ten seconds (world/Guide.tsx
+// draws it). Where the way goes between the street and the PATH or takes a train, there's no line to draw: it's said
+// in words instead.
 
-import type { GuideDef } from './guide'
+import type { Spot } from './guide'
 import type { Vec2 } from './nav'
 import { player, type Level } from './runtime'
 import { isPathLevel, planRoute } from './route'
@@ -13,12 +14,12 @@ export const WAY_STEP = 1.6
 
 export const wayHint = { until: 0, legs: [] as { level: Level; pts: Vec2[] }[], version: 0 }
 
-/** Draw the way for ten seconds; or, where none can be drawn from here, the way in words (for a toast). */
-export function showWay(g: GuideDef): string | null {
+/** Draw the way to `to` for ten seconds; or, where none can be drawn from here, `way` in words (for a toast). */
+export function showWay(to: Spot, way: string): string | null {
   const from = { x: player.pos.x, z: player.pos.z }
-  const same = player.level === g.to.level || (isPathLevel(player.level) && isPathLevel(g.to.level))
-  const route = same ? planRoute(player.level, from, g.to.level, g.to) : null
-  if (!route) return g.way
+  const same = player.level === to.level || (isPathLevel(player.level) && isPathLevel(to.level))
+  const route = same ? planRoute(player.level, from, to.level, to) : null
+  if (!route) return way
   let start: Vec2 = from
   wayHint.legs = route.legs.map((l) => {
     const pts = dots(start, l.path ?? [{ x: l.x, z: l.z }])

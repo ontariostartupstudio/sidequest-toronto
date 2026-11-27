@@ -10,7 +10,7 @@ import { pickMarker, toScreen } from './Markers'
 import { pathLength, type Vec2 } from './nav'
 import type { Link } from './path'
 import { cam, feedback, input, LEVEL_Y, nav, navs, perf, physicsReady, player, PLAYER_HALF_HEIGHT, PLAYER_RADIUS, requests, setLevel } from './runtime'
-import { levelOf, mission, missionById, raccoon } from './missions'
+import { levelOf, mission, missionById, pickUp, raccoon } from './missions'
 import { markHintSeen, settings, ui } from './store'
 import { G_PLAYER, groups, RUN, WALK } from './constants'
 import { buildingAt, buildingFade, tapTargets } from './World'
@@ -145,6 +145,12 @@ export function Player() {
         if (goal) startWalkTo(goal.x, goal.z, null, t)
         return
       }
+    }
+    // looking for something lost: a tap on it (once it glints within reach) picks it up
+    const lost = mission.get().stage === 'find' && mission.get().near ? missionById(mission.get().id)?.find : null
+    if (lost) {
+      const p = toScreen(new THREE.Vector3(lost.at.x, LEVEL_Y[lost.at.level] + 0.3, lost.at.z), camera, size.width, size.height)
+      if (p && Math.hypot(p.x - x, p.y - y) < 80 && pickUp({ level: player.level, x: player.pos.x, z: player.pos.z })) return
     }
     const m = pickMarker(x, y, camera, size.width, size.height)
     if (m) {

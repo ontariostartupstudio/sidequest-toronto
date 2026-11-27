@@ -1,6 +1,6 @@
-// Show the way missions in the world: whoever posted one waits at its marker, turned towards you; once you set off
-// they walk with you (guide.ts moves them, this steps it every frame and draws them); and "Which way?" draws the
-// way on the ground for a few seconds.
+// People in missions: whoever posted one waits at its marker, turned towards you; on a Show the way mission they then
+// walk with you (guide.ts moves them, this steps it every frame and draws them); and "Which way?" draws the way on
+// the ground for a few seconds.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -13,9 +13,15 @@ import { LEVEL_Y, navs, player, type Level } from '../runtime'
 import { settings, ui, useStore } from '../store'
 import { lookFrom, Person, type FigureLook } from './Figure'
 
-const LOOKS = new Map<MissionId, FigureLook>(MISSIONS.flatMap((m) => (m.guide ? [[m.id, lookFrom(m.guide.outfit)] as const] : [])))
+/** Whoever posted each mission that has a person at its marker (a Show the way mission's is the one who walks with you). */
+const LOOKS = new Map<MissionId, FigureLook>(
+  MISSIONS.flatMap((m) => {
+    const outfit = m.guide?.outfit ?? m.figure
+    return outfit ? [[m.id, lookFrom(outfit)] as const] : []
+  }),
+)
 /** People waiting at markers further than this aren't drawn. */
-const SEEN = 120
+export const SEEN = 120
 
 const findPath = (level: Level, from: Vec2, to: Vec2) => navs[level].findPath(from, to)
 /** The figure faces -z: the rotation that turns it to face along (dx, dz). */
@@ -89,7 +95,7 @@ function Waiting() {
   return (
     <>
       {liveMarkers()
-        .filter((m) => m.guide && levelOf(m) === level)
+        .filter((m) => LOOKS.has(m.id) && levelOf(m) === level)
         .map((m) => {
           // beside the marker, on walkable ground (not in a wall of a narrow corridor)
           const at = navs[level].nearestWalkable({ x: m.x + 0.9, z: m.z }, 3) ?? m
@@ -99,7 +105,7 @@ function Waiting() {
   )
 }
 
-function Waiter({ x, z, y, look }: { x: number; z: number; y: number; look: FigureLook }) {
+export function Waiter({ x, z, y, look }: { x: number; z: number; y: number; look: FigureLook }) {
   const group = useRef<THREE.Group>(null)
   const body = useRef<THREE.Group>(null)
   useFrame(({ clock }) => {
@@ -129,7 +135,8 @@ function WayDots() {
     const im = mesh.current
     if (!im) return
     const left = wayHint.until - performance.now()
-    const on = left > 0 && mission.get().stage === 'guide'
+    const stage = mission.get().stage
+    const on = left > 0 && (stage === 'guide' || stage === 'deliver')
     im.visible = on
     if (!on) return
     DOT.opacity = Math.min(1, left / 1500) * 0.9
