@@ -356,9 +356,10 @@ plan is under "Step 3 plan (proposed)" above.
    turned off in Settings.
 3. **Camera follows on its own.** It eases behind the direction of travel (joystick: forward motion only, so
    strafing never spins the camera into a circle). It pulls in when its spot would be inside a wall and fades
-   buildings that block the view instead of clipping through them. Dragging the other half looks around; it
-   eases back about 2 s after release. Pinch zooms continuously from street view (5.5 m) to an overhead map
-   view (90 m). The Map button does the same with one finger (WCAG 2.5.1 single-pointer alternative).
+   buildings that block the view instead of clipping through them. Dragging the other half looks around (a swipe
+   across half a phone turns it about 125°); it stays where you leave it, the tilt levels off about 2 s after
+   release, and walking swings the view behind you again. Pinch zooms continuously from street view (5.5 m) to an
+   overhead map view (90 m). The Map button does the same with one finger (WCAG 2.5.1 single-pointer alternative).
 4. **Mini-games** (Step 3) use one gesture each — drag to scrape, flick to toss, hold to coax — with a
    ghost-hand hint the first time. No virtual buttons. Step 1 uses the same ghost-hand pattern for the
    first "tap the street to walk" hint.
@@ -607,3 +608,9 @@ Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's 
 - 2026-11-25 — Launched (PR #14): production open to search engines, previews `noindex`, production smoke passed
   with the launch-host check. Bach signed off batch 1 ("Yes, start batch 1"): the six Show the way missions built
   on `batch-1/show-the-way` (see the Batch 1 note under the mission table).
+- 2026-11-26 — Batch 1 merged (PR #15); every mission walked end to end in the local smoke run. Bach, playing
+  from Vietnam (Toronto is dark for most of his day): "it's dark when the time is dark" and "change angle is so
+  hard". Nights and dusk lit brighter, still on Toronto's clock (a lit city street: sidewalk, shopfronts and people
+  easy to see); a look drag turns the view about 70 % further, and the view now stays where it's turned until you
+  walk (it used to swing back behind you 2 s after you let go). Underground (the PATH, the platforms) is now lit like
+  midday at any hour and in any weather: it used to take the outdoor night's light and turn dark blue.

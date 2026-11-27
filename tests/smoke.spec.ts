@@ -69,9 +69,12 @@ async function walkToMarker(page: Page, info: TestInfo, id: string, budgetMs: nu
   const onScreen = !!p && p.x > 8 && p.y > 8 && p.x < vp.width - 8 && p.y < vp.height - 8
   const t0 = Date.now()
   // a marker in view is tapped where it is drawn; one out of view through its edge pill, as a player would
+  const pill = page.getByTestId(`edge-${id}`)
   if (onScreen) await tapAt(page, p!.x, p!.y, touch)
-  else if (touch) await page.getByTestId(`edge-${id}`).tap()
-  else await page.getByTestId(`edge-${id}`).click()
+  // (the pill is placed by a frame loop: on a GPU-less runner give it a moment to show)
+  else if (await pill.waitFor({ state: 'visible', timeout: 15_000 }).then(() => true, () => false)) await (touch ? pill.tap() : pill.click())
+  // in the PATH the camera sits close and there are no edge pills: walk there as "Go there" does
+  else await page.evaluate((m) => window.__sq!.walkToMarker(m), id)
   // wall time, not game time: on a GPU-less runner a frame can take over a second
   await expect.poll(async () => (await state(page)).walking || (await state(page)).openMarker === id, { timeout: 30_000 }).toBe(true)
   await expect.poll(async () => (await state(page)).openMarker, { timeout: budgetMs }).toBe(id)

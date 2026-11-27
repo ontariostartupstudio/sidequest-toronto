@@ -53,7 +53,7 @@ export const LOOKS: Record<TimeKey, Look> = {
   dusk: {
     sky: [0x2c3a5e, 0xb98a8a, 0xefc6a0],
     fog: 0xd9a592,
-    hemi: [0xb9a6c9, 0x6d6a80, 0.75],
+    hemi: [0xb9a6c9, 0x7a7790, 0.95],
     sun: [0xffb380, 0.85],
     sunPos: [60, 18, 30],
     shadow: 0.85,
@@ -80,17 +80,18 @@ export const LOOKS: Record<TimeKey, Look> = {
   },
   night: {
     sky: [0x070c18, 0x18253f, 0x263a5c],
-    fog: 0x1c2a45,
-    hemi: [0x4d64a0, 0x1a1f2b, 0.45],
-    sun: [0xa9c1ff, 0.35],
+    fog: 0x24345a,
+    // a lit city street, not a dark field: the sidewalk, the shopfronts and people stay easy to see
+    hemi: [0x6a80bc, 0x3c3f52, 0.95],
+    sun: [0xb4c8ff, 0.6],
     sunPos: [30, 50, 20],
     shadow: 0,
-    windows: 0.55,
-    lamps: 1.6,
+    windows: 0.65,
+    lamps: 1.8,
     skyline: 1,
     haze: 0x2a3550,
     cloud: 0x3a4660,
-    exposure: 1.2,
+    exposure: 1.4,
   },
 }
 

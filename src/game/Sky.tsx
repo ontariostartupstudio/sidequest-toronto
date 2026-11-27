@@ -6,10 +6,27 @@ import * as THREE from 'three'
 import { CENTRE, HALF_LENGTH } from './level'
 import { player } from './runtime'
 import { GRAPHICS, settings } from './store'
-import { nightness, sky, skyCss, stepSky } from './timeOfDay'
+import { FOG_CLEAR, LOOKS, nightness, sky, skyCss, stepSky } from './timeOfDay'
 
 /** Shadows cover this many metres around the player; the shadow map is spent where the camera looks. */
 const SHADOW_HALF = 38
+
+/**
+ * Underground (the PATH, the station platforms) it's always lit like the middle of the day: indoor light doesn't
+ * follow the sky, the night or the rain outside.
+ */
+const D = LOOKS.day
+const INDOOR = {
+  hemiSky: new THREE.Color(D.hemi[0]),
+  hemiGround: new THREE.Color(D.hemi[1]),
+  hemiI: D.hemi[2],
+  sunColor: new THREE.Color(D.sun[0]),
+  sunI: D.sun[1],
+  sunDir: new THREE.Vector3(...D.sunPos).normalize(),
+  fog: new THREE.Color(D.fog),
+  exposure: D.exposure,
+}
+const indoors = () => player.level !== 'street'
 
 export function SkyLights() {
   const sun = useRef<THREE.DirectionalLight>(null)
@@ -34,13 +51,14 @@ export function SkyLights() {
     const l = sun.current
     const h = hemi.current
     if (!l || !h) return
-    h.color.copy(sky.hemiSky)
-    h.groundColor.copy(sky.hemiGround)
-    h.intensity = sky.hemiI
-    l.color.copy(sky.sunColor)
-    l.intensity = sky.sunI
-    l.shadow.intensity = sky.shadow
-    const dir = sky.sunDir
+    const lit = indoors() ? INDOOR : sky
+    h.color.copy(lit.hemiSky)
+    h.groundColor.copy(lit.hemiGround)
+    h.intensity = lit.hemiI
+    l.color.copy(lit.sunColor)
+    l.intensity = lit.sunI
+    l.shadow.intensity = indoors() ? D.shadow : sky.shadow
+    const dir = lit.sunDir
     // follow the player in whole texels so shadow edges don't shimmer as the camera moves
     const texel = (SHADOW_HALF * 2) / l.shadow.mapSize.x
     const px = Math.round(player.pos.x / texel) * texel
@@ -124,9 +142,10 @@ export function SkyDirector() {
     stepSky(Math.min(dt, 1))
     const fog = scene.fog as THREE.Fog | null
     if (fog) {
-      fog.color.copy(sky.fog)
-      fog.near = sky.fogNear
-      fog.far = sky.fogFar
+      const inside = indoors()
+      fog.color.copy(inside ? INDOOR.fog : sky.fog)
+      fog.near = inside ? FOG_CLEAR[0] : sky.fogNear
+      fog.far = inside ? FOG_CLEAR[1] : sky.fogFar
     }
     // thunder: a distant flash every 8–20 s in a storm (never with Reduce motion)
     const f = flash.current
@@ -135,9 +154,10 @@ export function SkyDirector() {
       f.wait = 8 + Math.random() * 12
       f.until = performance.now() + 140
     }
-    gl.toneMappingExposure = sky.exposure * (performance.now() < f.until ? 1.9 : 1)
+    // (no thunder flash underground)
+    gl.toneMappingExposure = indoors() ? INDOOR.exposure : sky.exposure * (performance.now() < f.until ? 1.9 : 1)
     // with no shadows to see (night), skip drawing the shadow map; switching the pass off compiles nothing
-    gl.shadowMap.autoUpdate = sky.shadow > 0.02
+    gl.shadowMap.autoUpdate = indoors() ? D.shadow > 0.02 : sky.shadow > 0.02
     const b = bg.current
     b.t += dt
     if (b.t < 0.5) return
