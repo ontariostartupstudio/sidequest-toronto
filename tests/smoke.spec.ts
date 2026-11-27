@@ -333,6 +333,8 @@ type G = {
     handed: number
     heat: number | null
     near: boolean
+    treats: number
+    clear: number
   }
 }
 const gstate = (page: Page) => page.evaluate(() => window.__sq!.state() as unknown) as Promise<G>
@@ -567,3 +569,139 @@ for (const e of ERRANDS) {
     expect(errors).toEqual([])
   })
 }
+
+// ---------- Chase and ride, and the two hand-made ones (mission batch 3) ----------
+
+/** Toss treats up at the cat until she's down: from the pad's keyboard toss (T), which aims at her. */
+async function flickTreats(page: Page) {
+  const pad = page.getByTestId('flick')
+  await expect(pad).toBeVisible({ timeout: 60_000 })
+  for (let i = 0; i < 8 && (await gstate(page)).mission.stage === 'coax' && (await gstate(page)).mission.treats < 3; i++) {
+    await pad.focus()
+    await page.keyboard.press('t')
+    await page.waitForTimeout(900)
+  }
+}
+
+test('Save the cat: treats flicked up bring her down off the porch roof', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one is enough per run: the GPU-less runner is slow')
+  test.setTimeout(300_000)
+  const errors = watchErrors(page)
+  await load(page, 'low', '&clock=21:00&weather=clear')
+  await page.evaluate(() => window.__sq!.jump(88, -92))
+  await page.waitForTimeout(1500)
+  await walkToMarker(page, info, 'cat', 60_000)
+  await expect(page.getByTestId('mission-card')).toContainText('Save the cat')
+  await page.getByTestId('mission-start').click()
+  await walkUntil(page, 'street', 86.6, -86.5, 120_000, (s) => Math.hypot(s.player.x - 86.6, s.player.z + 86.5) < 1.5)
+  await flickTreats(page)
+  await expect.poll(async () => (await gstate(page)).mission.stage, { timeout: 60_000 }).toBe('done')
+  await expect(page.getByTestId('done-card')).toContainText('+25 Thanks')
+  expect(errors).toEqual([])
+})
+
+/** Hold the hold pad down until the mission's done. */
+async function holdUntilDone(page: Page) {
+  const pad = page.getByTestId('hold')
+  await expect(pad).toBeVisible({ timeout: 60_000 })
+  await pad.hover()
+  await page.mouse.down()
+  await expect.poll(async () => (await gstate(page)).mission.stage, { timeout: 120_000 }).toBe('done')
+  await page.mouse.up()
+}
+
+test.describe('Batch 3 end to end', () => {
+  test.beforeEach(async ({}, info) => {
+    test.skip(info.project.name !== 'desktop', 'one walk each is enough per run')
+    test.skip(!!process.env.CI, 'the full walks run locally; CI covers the cat and the unit tests cover the rest')
+    test.setTimeout(600_000)
+  })
+
+  test('Off the leash: stop close by, crouch, and the puppy comes back', async ({ page }, info) => {
+    const errors = watchErrors(page)
+    await load(page, 'low', '&clock=12:00&weather=clear')
+    await page.evaluate(() => window.__sq!.jump(626, -15))
+    await page.waitForTimeout(1500)
+    await walkToMarker(page, info, 'off-leash', 60_000)
+    await page.getByTestId('mission-start').click()
+    // go after it, but stop ten metres short each time, until it's willing to come
+    await expect
+      .poll(
+        async () => {
+          const s = await gstate(page)
+          if (s.mission.stage === 'chase' && !s.walking) {
+            const c = await page.evaluate(() => window.__sq!.raccoon())
+            await page.evaluate(([x, z]) => window.__sq!.walkTo(x - 10, z), [c.x, c.z])
+          }
+          return s.mission.stage
+        },
+        { timeout: 300_000, intervals: [2500] },
+      )
+      .toBe('hold')
+    await holdUntilDone(page)
+    await expect(page.getByTestId('done-card')).toContainText('+20 Thanks')
+    expect(errors).toEqual([])
+  })
+
+  test('Bagel thief: tree to tree across the Osgoode Hall lawn, then hold still under it', async ({ page }, info) => {
+    const errors = watchErrors(page)
+    await load(page, 'low', '&clock=11:00&weather=clear')
+    await page.evaluate(() => window.__sq!.jump(1505, -22))
+    await page.waitForTimeout(1500)
+    await walkToMarker(page, info, 'bagel-thief', 60_000)
+    await page.getByTestId('mission-start').click()
+    await expect
+      .poll(
+        async () => {
+          const s = await gstate(page)
+          if (s.mission.stage === 'chase' && !s.walking) {
+            const c = await page.evaluate(() => window.__sq!.raccoon())
+            await page.evaluate(([x, z]) => window.__sq!.walkTo(x, z), [c.x, c.z])
+          }
+          return s.mission.stage
+        },
+        { timeout: 300_000, intervals: [2000] },
+      )
+      .toBe('hold')
+    await holdUntilDone(page)
+    await expect(page.getByTestId('done-card')).toContainText('+20 Thanks')
+    expect(errors).toEqual([])
+  })
+
+  test('Return the bike: the full dock turns it away, the one with space takes it', async ({ page }, info) => {
+    const errors = watchErrors(page)
+    await load(page, 'low', '&clock=11:00&weather=clear')
+    await page.evaluate(() => window.__sq!.jump(1080, -20))
+    await page.waitForTimeout(1500)
+    await walkToMarker(page, info, 'bike-return', 60_000)
+    await page.getByTestId('mission-start').click()
+    await walkUntil(page, 'street', 1076.75, -28, 120_000, (s) => Math.hypot(s.player.x - 1076.75, s.player.z + 28) < 2.5)
+    await page.getByTestId('act-dock').click()
+    await expect(page.getByText('This dock is full')).toBeVisible()
+    await walkUntil(page, 'street', 618.75, -71, 480_000, (s) => Math.hypot(s.player.x - 618.75, s.player.z + 71) < 2.5)
+    await page.getByTestId('act-dock').click()
+    await expect(page.getByTestId('done-card')).toContainText('+20 Thanks')
+    expect(errors).toEqual([])
+  })
+
+  test('Shovel for a stranger: drag the stop clear of snow', async ({ page }, info) => {
+    const errors = watchErrors(page)
+    await load(page, 'low', '&clock=11:00&weather=snow')
+    await page.evaluate(() => window.__sq!.jump(358, -6))
+    await page.waitForTimeout(1500)
+    await walkToMarker(page, info, 'shovel', 60_000)
+    await page.getByTestId('mission-start').click()
+    await walkUntil(page, 'street', 364, -10, 120_000, (s) => Math.hypot(s.player.x - 364, s.player.z + 10) < 1.5)
+    await expect(page.getByTestId('scrape')).toBeVisible({ timeout: 30_000 })
+    const vp = page.viewportSize()!
+    for (let pass = 0; pass < 24 && (await gstate(page)).mission.stage === 'scrape'; pass++) {
+      const y = vp.height * (0.36 + pass * 0.025)
+      await page.mouse.move(10, y)
+      await page.mouse.down()
+      await page.mouse.move(vp.width - 10, y, { steps: 12 })
+      await page.mouse.up()
+    }
+    await expect.poll(async () => (await gstate(page)).mission.stage, { timeout: 30_000 }).toBe('done')
+    expect(errors).toEqual([])
+  })
+})

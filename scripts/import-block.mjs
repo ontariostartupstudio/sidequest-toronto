@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Builds src/game/data/queen-west.json: the playable streets from open data. Two rectangles: Queen St W from
-// Bathurst to University (where Osgoode station is), and downtown from John St to Yonge St, Queen down to Front
-// (the streets above the PATH).
+// Builds src/game/data/queen-west.json: the playable streets from open data. Three rectangles: Queen St W from
+// Bathurst to University (where Osgoode station is), downtown from John St to Yonge St, Queen down to Front (the
+// streets above the PATH), and Wolseley St from Bathurst to just past Ace Lane.
 //
 //   Building footprints + heights: City of Toronto "3D Massing" (Open Government Licence – Toronto)
 //     https://open.toronto.ca/dataset/3d-massing/  → 3DMassingShapefile_2025_WGS84.zip (unzip anywhere)
@@ -27,6 +27,7 @@ if (!shpPath) {
 const REGIONS = [
   { minX: -40, maxX: 1500, minZ: -78, maxZ: 66 }, // Queen St W, Bathurst → University
   { minX: 1060, maxX: 2140, minZ: -78, maxZ: 745 }, // downtown, John → Yonge, Queen → Front
+  { minX: -20, maxX: 120, minZ: -115, maxZ: -78 }, // up Bathurst to Wolseley St, east past Ace Lane (the cat's porch)
 ]
 // drawn around the playable streets, no physics
 const CONTEXTS = [
@@ -158,6 +159,7 @@ function clean(ring) {
 
 const buildings = []
 const context = []
+const seenRings = new Set()
 const skyline = []
 const source = await open(shpPath)
 for (;;) {
@@ -179,6 +181,10 @@ for (;;) {
     const inCore = ring.some(([x, z]) => inAny(REGIONS, x, z))
     const inCtx = !inCore && inAny(CONTEXTS, cx, cz)
     if (!inCore && !inCtx && !(d < SKYLINE_R && h >= SKYLINE_MIN_H)) continue
+    // the massing data has some footprints twice: keep one
+    const key = JSON.stringify(ring)
+    if (seenRings.has(key)) continue
+    seenRings.add(key)
     if (inCore) buildings.push({ h, poly: ring })
     else if (inCtx) context.push({ h, poly: ring })
     else {

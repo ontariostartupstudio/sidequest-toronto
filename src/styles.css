@@ -909,6 +909,53 @@ button.pick {
   font-weight: 700;
   box-shadow: 0 2px 10px rgba(22, 32, 47, 0.25);
 }
+/* The cat: the pad you flick a treat up from. The shovel: a layer over the street you drag across. */
+.flick-pad {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* clear of the action buttons in the bottom-right corner */
+  padding: 16px calc(var(--safe-r) + 140px) calc(24px + var(--safe-b)) max(24px, var(--safe-l));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  pointer-events: none;
+}
+.flick-pad .flick {
+  pointer-events: auto;
+  touch-action: none;
+  width: 88px;
+  height: 120px;
+  flex: none;
+  border-radius: 44px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 3px dashed rgba(255, 255, 255, 0.9);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 2rem;
+  font-weight: 800;
+}
+.flick-pad p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.94);
+  font-size: 0.85rem;
+}
+.flick-pad p span {
+  color: #5b6676;
+}
+.scrape-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
 .hold-pad {
   position: absolute;
   left: 0;
