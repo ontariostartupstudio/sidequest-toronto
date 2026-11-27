@@ -162,6 +162,8 @@ declare global {
       /** walk to x, z on a level, across the PATH's stairs if need be (as "Where to?" would) */
       goTo: (level: Level, x: number, z: number) => boolean
       raccoon: () => { x: number; z: number }
+      /** walk to a mission's marker and open its card, as its edge pill or "Go there" does */
+      walkToMarker: (id: string) => void
       /** Show the way: where the person walking with you is */
       guide: () => { level: Level; x: number; z: number; mode: string }
     }
@@ -203,6 +205,10 @@ export function TestHooks() {
         const r = planRoute(player.level, { x: player.pos.x, z: player.pos.z }, level, { x, z })
         if (r) requests.route = r
         return !!r
+      },
+      walkToMarker: (id) => {
+        requests.walkToMarker = id
+        requests.at = performance.now()
       },
       guide: () => ({ level: guide.level, x: +guide.x.toFixed(2), z: +guide.z.toFixed(2), mode: guide.mode }),
       walkTo: (x, z) => {

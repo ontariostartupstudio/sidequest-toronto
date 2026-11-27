@@ -1,7 +1,8 @@
 // Follow camera: eases behind the direction of travel, pulls in out of walls, fades buildings that block the
-// view, drag-to-look with a 2 s ease-back, continuous zoom from street view to an overhead map.
+// view, drag-to-look (the view stays where you turn it until you walk off), continuous zoom from street view to an
+// overhead map.
 
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RUN } from './constants'
@@ -11,10 +12,12 @@ import { buildingAt, buildingFade } from './World'
 
 export const ZOOM_NEAR = 5.5
 export const ZOOM_FAR = 90
-const LOOK_RAD_PER_PX = 0.0065
+/** A swipe across half a phone screen (about 200 px) turns the view about 125°. */
+const LOOK_RAD_PER_PX = 0.011
 const FADED = 0.16
 const FADE_HOLD_MS = 600
 const fadedNow = new Set<number>()
+/** After a look drag, the tilt eases back after this long; the turn stays until you walk. */
 const EASE_BACK_AFTER_MS = 2000
 
 import { camQuery as query } from './camQuery'
@@ -35,7 +38,6 @@ const lookAhead = new THREE.Vector3()
 export function CameraRig() {
   const { camera, size } = useThree()
   const pc = camera as THREE.PerspectiveCamera
-  const easing = useRef(false)
 
   useEffect(() => {
     cam.camera = pc
@@ -67,7 +69,6 @@ export function CameraRig() {
     if (d.dx || d.dy) {
       cam.yaw -= d.dx * LOOK_RAD_PER_PX
       cam.pitchOffset = THREE.MathUtils.clamp(cam.pitchOffset - d.dy * LOOK_RAD_PER_PX * 0.7, -0.9, 0.9)
-      easing.current = true
     }
 
     // ---- zoom ----
@@ -77,7 +78,7 @@ export function CameraRig() {
     const isMap = cam.zoomTarget > 0.75
     if (isMap !== ui.get().mapView) ui.set({ mapView: isMap })
 
-    // ---- auto-follow + ease back ----
+    // ---- auto-follow, and the tilt easing back ----
     const lookingRecently = input.look.active || now - input.look.lastEnd < EASE_BACK_AFTER_MS
     if (!lookingRecently) {
       const back = 1 - Math.exp(-dt * (reduce ? 30 : 2.5))
@@ -96,13 +97,9 @@ export function CameraRig() {
         const speedK = Math.min(1, player.speed / RUN)
         const k = 1 - Math.exp(-dt * 1.8 * speedK * weight * mapDamp)
         cam.yaw += angleDelta(cam.yaw, desiredYaw) * k
-        easing.current = false
-      } else if (easing.current && !player.travelDir) {
-        const behind = player.facing
-        const diff = angleDelta(cam.yaw, behind)
-        cam.yaw += diff * back
-        if (Math.abs(diff) < 0.01 && Math.abs(cam.pitchOffset) < 0.01) easing.current = false
       }
+      // standing still, the view stays turned where you left it (it used to swing back behind you, which made
+      // looking around a fight)
     }
 
     // ---- pose ----
