@@ -16,7 +16,8 @@ const [, , osmCache = 'osm-path-slice.json', streetsCache = 'osm-queen-west.json
 const BBOX = '43.6410,-79.3930,43.6540,-79.3740' // John & Queen → Yonge & Queen → Union
 // the box is a lat/lon rectangle around the streets, which are turned 15.6° from north: keep only what's under them
 // in the game's frame (John → Yonge, Queen → Front, and Union south of Front east of University; not the aquarium's
-// tunnels south-west of Front, nor the Eaton Centre north of Queen)
+// tunnels south-west of Front, nor the Eaton Centre north of Queen). Keep in step with import-towers.mjs KEEP and
+// path.ts AREA, which builds the floors from it
 const KEEP = [
   { minX: 1040, maxX: 2180, minZ: -100, maxZ: 700 },
   { minX: 1400, maxX: 2180, minZ: 700, maxZ: 920 },
@@ -106,6 +107,8 @@ for (const e of osm.elements) {
   if (e.type === 'way' && t.railway === 'platform') {
     // subway platforms only (the GO / UP / VIA platforms at Union are above ground)
     if (t.subway !== 'yes' && t.level !== '-2') continue
+    // a platform with no level isn't under the PATH (Osgoode's, under Queen & University)
+    if (t.level == null) continue
     const f = floorOf(t.level ?? '-2')
     if (f !== -2) continue
     // its own level too: Union's Line 1 platforms (-3) lie beneath the subway concourse (-2), not in it

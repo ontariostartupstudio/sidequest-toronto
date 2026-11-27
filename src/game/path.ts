@@ -23,7 +23,10 @@ type Data = {
 export const PATH = raw as unknown as Data
 
 const CELL = 1
-/** The PATH built so far: under the playable downtown streets, John St to Yonge St, Queen St to Union. */
+/**
+ * The PATH built so far: under the playable downtown streets, John St to Yonge St, Queen St to Union. Keep in step with
+ * KEEP in scripts/import-path.mjs and scripts/import-towers.mjs, which decide what's imported.
+ */
 const AREA: Bounds = { minX: 1060, maxX: 2160, minZ: -78, maxZ: 900 }
 export const PATH_CEILING = 3.6
 /** Floor height of each PATH floor: the concourse 6 m down, the lower level with the subway platforms. */

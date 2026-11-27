@@ -75,7 +75,6 @@ for (const e of osm.elements) {
   if (!raw || !c || raw.length < 4 || SKIP.test(raw) || SKIP_NAMES.has(raw)) continue
   const name = complexName(raw)
   const [x, z] = local(c.lon, c.lat)
-  if (!KEEP.some((r) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ)) continue
   // one entry per name: a complex mapped as several buildings sits in the middle of its parts
   const had = seen.get(name)
   if (had) had.parts.push([x, z])
@@ -87,6 +86,8 @@ const towers = [...seen.values()]
     x: +(parts.reduce((a, p) => a + p[0], 0) / parts.length).toFixed(1),
     z: +(parts.reduce((a, p) => a + p[1], 0) / parts.length).toFixed(1),
   }))
+  // a complex counts where its middle is (so one straddling the edge isn't centred on half of it)
+  .filter(({ x, z }) => KEEP.some((r) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ))
   .sort((a, b) => a.name.localeCompare(b.name))
 writeFileSync(
   fileURLToPath(new URL('../src/game/data/towers.json', import.meta.url)),
