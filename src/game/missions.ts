@@ -1,18 +1,37 @@
 // The missions: what each one is, where its marker stands, when it's out, and how it plays. The game loop
-// (world/Raccoon.tsx, world/Guide.tsx) and the HUD (mission card, objective line, hold pad, done card) read the
+// (world/Raccoon.tsx, world/Guide.tsx, world/Errand.tsx) and the HUD (mission card, objective line, hold pad, done card) read the
 // `mission` store. Thanks and which missions are done today are kept on the phone until accounts arrive (P1-4).
 
 import { createStore } from './store'
 import type { MarkerDef, MarkerKind } from './level'
 import type { Level } from './runtime'
-import { resetGuide, type FollowMode, type GuideDef, type Spot, type WaitWhy } from './guide'
+import { resetGuide, type FollowMode, type GuideDef, type Outfit, type Spot, type WaitWhy } from './guide'
+import { canPick, resetCarry, type DeliveryDef, type FindDef, type Heat, type Stop } from './errand'
 import { gameNow, torontoHM } from './timeOfDay'
 import { weatherNow, type Kind } from './weather'
 
-export type MissionId = 'raccoon' | 'path-visitor' | 'wrong-exit' | 'streetcar' | 'stay-dry' | 'courthouse' | 'walk-home'
+export type MissionId =
+  | 'raccoon'
+  | 'path-visitor'
+  | 'wrong-exit'
+  | 'streetcar'
+  | 'stay-dry'
+  | 'courthouse'
+  | 'walk-home'
+  | 'lunch'
+  | 'keys'
+  | 'bouquet'
+  | 'busker'
+  | 'umbrellas'
+  | 'mitten'
+  | 'phone'
+  | 'dog-tag'
 
-/** When a mission is out: weekdays only, between two Toronto hours (wrapping past midnight), in some weather. */
-export type When = { weekdays?: boolean; from?: number; to?: number; weather?: Kind[] }
+/**
+ * When a mission is out: weekdays only, between two Toronto hours (wrapping past midnight), in some weather, at or
+ * below a temperature (with no reading, snow or freezing rain counts as cold enough).
+ */
+export type When = { weekdays?: boolean; from?: number; to?: number; weather?: Kind[]; maxTemp?: number }
 
 export type MissionDef = MarkerDef & {
   id: MissionId
@@ -22,6 +41,12 @@ export type MissionDef = MarkerDef & {
   when?: When
   /** a "Show the way" mission: who walks with you, and where to */
   guide?: GuideDef
+  /** a Delivery: what you carry, and who to */
+  delivery?: DeliveryDef
+  /** a Find it: what's lost, and where */
+  find?: FindDef
+  /** whoever posted it, waiting at the marker (a Show the way mission's is the guide's outfit) */
+  figure?: Outfit
   /** who posted it, for the card's tag */
   poster: string
   /** where, in a few words */
@@ -186,6 +211,215 @@ export const MISSIONS: MissionDef[] = [
       way: 'West along Queen to Spadina, then up Bulwer St.',
     },
   },
+  // ---- batch 2: Delivery ----
+  {
+    id: 'lunch',
+    kind: 'nb',
+    glyph: '!',
+    title: 'Lunch order',
+    poster: 'A café',
+    place: 'Queen & University',
+    desc: "Two soups for an office in First Canadian Place, and the courier didn't show. Get them there while they're hot.",
+    x: 1460,
+    z: 12,
+    minutes: 3,
+    reward: 20,
+    verb: 'Pick it up',
+    when: { from: 11.5, to: 14 },
+    figure: { jacket: 0x3d3a36, pants: 0x2a2a2a, hat: null, pack: null },
+    thanks: { quote: "Hot soup on a cold day. You're a star.", by: 'the office, at First Canadian Place' },
+    delivery: {
+      item: 'two soups',
+      color: 0xc9a46a,
+      label: 'First Canadian Place · the lobby',
+      stops: [{ level: 'path', x: 1765.5, z: 297.5, r: 3.5, label: 'First Canadian Place · the lobby', who: 'the office', outfit: { jacket: 0x2f4f6f, pants: 0x2a2a2a, hat: null, pack: null } }],
+      seconds: 150,
+      late: { reward: 8, quote: 'Still warm enough. Thank you!' },
+      way: 'South to Adelaide St W, then down into the PATH and on to First Canadian Place.',
+    },
+  },
+  {
+    id: 'keys',
+    kind: 'nb',
+    glyph: '!',
+    title: 'Left-behind keys',
+    poster: "Lam's Variety",
+    place: 'Queen & Bathurst',
+    desc: "Someone left their keys on the counter and called from Osgoode station: they're locked out until they get them. The 501 gets you there.",
+    x: -13.75,
+    z: -11.25,
+    minutes: 4,
+    reward: 25,
+    verb: 'Take the keys',
+    figure: { jacket: 0x7a2f2f, pants: 0x2f3a4a, hat: null, pack: null },
+    thanks: { quote: 'You saved my evening. Thank you!', by: 'the owner, at Osgoode' },
+    delivery: {
+      item: 'a set of keys',
+      color: 0xb8bcc2,
+      label: 'Osgoode station · by the exit',
+      stops: [{ level: 'street', x: 1424, z: -12, r: 3.5, label: 'Osgoode station · by the exit', who: 'the owner', outfit: { jacket: 0x8c6d3f, pants: 0x30343c, hat: 0x2b4a6b, pack: null } }],
+      way: 'East along Queen to University, about 1.4 km: the 501 streetcar gets you there.',
+    },
+  },
+  {
+    id: 'bouquet',
+    kind: 'nb',
+    glyph: '!',
+    title: 'Closing-time bouquet',
+    poster: 'A flower stall',
+    place: 'Queen & John',
+    desc: "A bouquet for a retirement party in Royal Bank Plaza, and the stall can't close up to take it. Get it there before the speeches.",
+    x: 1085,
+    z: 12,
+    minutes: 4,
+    reward: 20,
+    verb: 'Take the bouquet',
+    when: { from: 17, to: 20 },
+    figure: { jacket: 0x5b7a4a, pants: 0x3a3a3a, hat: null, pack: null },
+    thanks: { quote: "Perfect timing, they're just starting!", by: 'the party, at Royal Bank Plaza' },
+    delivery: {
+      item: 'a bouquet',
+      color: 0xd9668a,
+      label: 'Royal Bank Plaza',
+      stops: [{ level: 'path', x: 1832.5, z: 593.5, r: 3.5, label: 'Royal Bank Plaza', who: 'the party', outfit: { jacket: 0x5a3f73, pants: 0x2a2a2a, hat: null, pack: null } }],
+      way: 'South towards Front St, then down into the PATH to Royal Bank Plaza.',
+    },
+  },
+  {
+    id: 'busker',
+    kind: 'nb',
+    glyph: '!',
+    title: 'Hot drinks for a busker',
+    poster: 'A PATH café',
+    place: 'PATH · TD Centre',
+    level: 'path',
+    desc: 'The busker by Union has been playing for two hours in a cold draft. Take them two hot drinks from the café, still hot.',
+    x: 1733,
+    z: 390,
+    minutes: 3,
+    reward: 15,
+    verb: 'Pick them up',
+    when: { maxTemp: 5 },
+    figure: { jacket: 0x3d3a36, pants: 0x2a2a2a, hat: null, pack: null },
+    thanks: { quote: 'That hits the spot. Any requests?', by: 'the busker, at Union' },
+    delivery: {
+      item: 'two hot drinks',
+      color: 0xf2efe6,
+      label: 'Union · the busker',
+      stops: [{ level: 'pathLower', x: 1839, z: 677, r: 3.5, label: 'Union · the busker', who: 'the busker', outfit: { jacket: 0x8a3b2e, pants: 0x3b3f46, hat: 0x2a2a2a, pack: 0x5a3f2a } }],
+      seconds: 100,
+      late: { reward: 6, quote: 'Lukewarm, but the thought counts. Cheers!' },
+      way: 'South through the PATH: follow the signs for Union.',
+    },
+  },
+  {
+    id: 'umbrellas',
+    kind: 'nb',
+    glyph: '!',
+    title: 'Umbrella run',
+    poster: "Lam's Variety",
+    place: 'Queen & Bathurst',
+    desc: 'Three spare umbrellas from the lost-and-found, and three people stuck at the stops in the rain. Hand them out.',
+    x: 2,
+    z: -20,
+    minutes: 2,
+    reward: 20,
+    verb: 'Take the umbrellas',
+    when: { weather: ['rain', 'storm', 'freezing'] },
+    figure: { jacket: 0x7a2f2f, pants: 0x2f3a4a, hat: null, pack: null },
+    thanks: { quote: 'Dry at last. Tell Lam thanks!', by: 'three people at the stops' },
+    delivery: {
+      item: 'three umbrellas',
+      color: 0x2c4c7a,
+      label: 'The stops at Queen & Bathurst',
+      stops: [
+        { level: 'street', x: -16.75, z: 10.75, r: 3.5, label: 'The Queen stop, west of Bathurst', who: 'someone at the stop', outfit: { jacket: 0x9a8a5a, pants: 0x30343c, hat: null, pack: 0x3b3f46 } },
+        { level: 'street', x: 6, z: 20, r: 3.5, label: 'The Bathurst stop, south of Queen', who: 'someone at the stop', outfit: { jacket: 0x4a6b8a, pants: 0x2a2a2a, hat: 0xc9b48a, pack: null } },
+        { level: 'street', x: 26.25, z: -8.25, r: 3.5, label: 'The Queen stop, east of Bathurst', who: 'someone at the stop', outfit: { jacket: 0x6b4a6b, pants: 0x3a3a3a, hat: null, pack: null } },
+      ],
+      way: "All three are within a block of Lam's: the stops on Queen, either side of Bathurst, and on Bathurst south of Queen.",
+    },
+  },
+  // ---- batch 2: Find it ----
+  {
+    id: 'mitten',
+    kind: 'nb',
+    glyph: '*',
+    title: 'A lost mitten',
+    poster: 'A parent',
+    place: 'Queen & Augusta',
+    desc: "Their kid's red mitten fell off somewhere between here and Bathurst, and it's freezing out. Find it.",
+    x: 374.25,
+    z: -7.25,
+    minutes: 3,
+    reward: 15,
+    verb: 'Look for it',
+    when: { maxTemp: 0 },
+    figure: { jacket: 0x2f5f4f, pants: 0x30343c, hat: 0xd9b44a, pack: null },
+    thanks: { quote: 'Found it! Little hands are warm again.', by: 'the parent, at Augusta' },
+    find: {
+      item: 'the mitten',
+      color: 0xc42539,
+      at: { level: 'street', x: 300.25, z: 10.75 },
+      label: 'Somewhere near Queen & Augusta',
+      hint: 'last seen on the way from the Augusta stop',
+      back: 'Back to Queen & Augusta',
+      way: 'Back east along Queen to Augusta.',
+    },
+  },
+  {
+    id: 'phone',
+    kind: 'nb',
+    glyph: '*',
+    title: 'A dropped phone',
+    poster: 'Someone at the TD Centre',
+    place: 'PATH · TD Centre',
+    level: 'path',
+    desc: 'Dropped their phone somewhere in the PATH on the way to a meeting, and they can hear it ringing. Find it before the battery goes.',
+    x: 1790.5,
+    z: 457.5,
+    minutes: 2,
+    reward: 15,
+    verb: 'Look for it',
+    when: { weekdays: true, from: 8, to: 18 },
+    figure: { jacket: 0x2b2f3a, pants: 0x2b2f3a, hat: null, pack: null },
+    thanks: { quote: 'My whole life is on that thing. Thank you!', by: 'the owner, at the TD Bank Tower' },
+    find: {
+      item: 'the phone',
+      color: 0x1c1d20,
+      at: { level: 'path', x: 1725, z: 401 },
+      label: 'Somewhere in the PATH under the TD Centre',
+      hint: 'they last heard it ring near the TD North Tower',
+      back: 'Back to the Toronto-Dominion Bank Tower',
+      way: 'Back east through the PATH to the Toronto-Dominion Bank Tower.',
+    },
+  },
+  {
+    id: 'dog-tag',
+    kind: 'nb',
+    glyph: '*',
+    title: "The dog's tag",
+    poster: 'A dog walker',
+    place: 'Bathurst St',
+    desc: "The dog's name tag fell off somewhere on their walk along Perry Lane. Find it before the street sweeper does.",
+    x: 12,
+    z: 30,
+    minutes: 2,
+    reward: 15,
+    verb: 'Look for it',
+    when: { from: 8, to: 19 },
+    figure: { jacket: 0xb36f2e, pants: 0x3a4a5a, hat: null, pack: null },
+    thanks: { quote: 'Good as new. Biscuit says thanks!', by: 'the dog walker, on Bathurst' },
+    find: {
+      item: 'the tag',
+      color: 0xd9b44a,
+      at: { level: 'street', x: 90, z: 44 },
+      label: 'Somewhere along Perry Lane',
+      hint: 'they walked the lane east from Bathurst',
+      back: 'Back to Bathurst St',
+      way: 'Back west along Perry Lane to Bathurst.',
+    },
+  },
 ]
 
 /** Mission markers on the map: the missions not done today. */
@@ -222,10 +456,11 @@ export const doneToday = (id: MissionId) => progress.get().done[id] === torontoD
 const WEEKDAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', weekday: 'short' })
 
 /** Whether a mission is out at this time (Toronto's clock) in this weather. */
-export function isOut(m: MissionDef, ms: number, weather: Kind): boolean {
+export function isOut(m: MissionDef, ms: number, weather: Kind, tempC: number | null = null): boolean {
   const w = m.when
   if (!w) return true
   if (w.weather && !w.weather.includes(weather)) return false
+  if (w.maxTemp !== undefined && !(tempC !== null ? tempC <= w.maxTemp : weather === 'snow' || weather === 'freezing')) return false
   if (w.weekdays && /Sat|Sun/.test(WEEKDAY.format(ms))) return false
   if (w.from !== undefined && w.to !== undefined) {
     const { h, m: min } = torontoHM(ms)
@@ -239,8 +474,8 @@ export function isOut(m: MissionDef, ms: number, weather: Kind): boolean {
 /** The markers to show: missions out right now (the game's clock and weather) and not done today. */
 export function liveMarkers(): MissionDef[] {
   const ms = gameNow()
-  const kind = weatherNow().kind
-  return MISSIONS.filter((m) => !doneToday(m.id) && isOut(m, ms, kind))
+  const now = weatherNow()
+  return MISSIONS.filter((m) => !doneToday(m.id) && isOut(m, ms, now.kind, now.tempC))
 }
 
 /** The level a mission's marker is on. */
@@ -248,7 +483,7 @@ export const levelOf = (m: MissionDef): Level => m.level ?? 'street'
 
 // ---------- the mission being played ----------
 
-export type Stage = 'chase' | 'hold' | 'guide' | 'done'
+export type Stage = 'chase' | 'hold' | 'guide' | 'find' | 'deliver' | 'done'
 
 export type MissionState = {
   id: MissionId | null
@@ -273,6 +508,13 @@ export type MissionState = {
   left: number | null
   /** the countdown ran out: arriving still counts, for fewer Thanks */
   late: boolean
+  /** Delivery: what you're carrying, and how many of the people waiting have theirs */
+  carrying: string | null
+  handed: number
+  of: number
+  /** Find it: the meter (0 Cold – 4 Hot), and whether it's within reach to pick up */
+  heat: Heat | null
+  near: boolean
 }
 
 const IDLE: MissionState = {
@@ -289,6 +531,11 @@ const IDLE: MissionState = {
   why: null,
   left: null,
   late: false,
+  carrying: null,
+  handed: 0,
+  of: 0,
+  heat: null,
+  near: false,
 }
 export const mission = createStore<MissionState>({ ...IDLE })
 
@@ -301,7 +548,38 @@ export function startMission(id: MissionId, at: Spot) {
     mission.set({ ...IDLE, id, stage: 'guide', follow: 'near', left: def.guide.seconds ?? null })
     return
   }
+  if (def?.delivery) {
+    const d = def.delivery
+    resetCarry(d.stops.length, d.seconds)
+    mission.set({ ...IDLE, id, stage: 'deliver', carrying: d.item, of: d.stops.length, left: d.seconds ?? null })
+    return
+  }
+  if (def?.find) {
+    resetCarry(1)
+    mission.set({ ...IDLE, id, stage: 'find', heat: 0, of: 1 })
+    return
+  }
   mission.set({ ...IDLE, id, stage: 'chase', running: true, spot: 1 })
+}
+
+/** Whoever posted a Find it, if the mission names no outfit for them. */
+const OWNER: Outfit = { jacket: 0x5b6676, pants: 0x2f3a4a, hat: null, pack: null }
+
+/** The people a delivery goes to: its stops, or for a Find it, whoever posted it (back at the marker). */
+export function stopsOf(def: MissionDef): Stop[] {
+  if (def.delivery) return def.delivery.stops
+  if (def.find) return [{ level: levelOf(def), x: def.x, z: def.z, r: 3.5, label: def.find.back, who: def.poster, outfit: def.figure ?? OWNER }]
+  return []
+}
+
+/** Find it: pick up the lost thing (a tap on it, or the HUD's button) when it's within reach; then take it back. */
+export function pickUp(p: Spot): boolean {
+  const s = mission.get()
+  const def = missionById(s.id)
+  if (s.stage !== 'find' || !def?.find || !canPick(def.find.at, p)) return false
+  resetCarry(1)
+  mission.set({ stage: 'deliver', carrying: def.find.item, heat: null, near: false, handed: 0, of: 1 })
+  return true
 }
 
 export function stopMission() {
@@ -320,9 +598,10 @@ export function completeMission() {
 }
 
 /** The Thanks a mission earns: fewer for a timed one that ran out. */
-export const rewardOf = (def: MissionDef, late: boolean) => (late && def.guide?.late ? def.guide.late.reward : def.reward)
+const lateOf = (def: MissionDef) => def.guide?.late ?? def.delivery?.late
+export const rewardOf = (def: MissionDef, late: boolean) => (late && lateOf(def) ? lateOf(def)!.reward : def.reward)
 /** The done card's thank-you. */
-export const thanksOf = (def: MissionDef, late: boolean) => (late && def.guide?.late ? { quote: def.guide.late.quote, by: def.thanks.by } : def.thanks)
+export const thanksOf = (def: MissionDef, late: boolean) => (late && lateOf(def) ? { quote: lateOf(def)!.quote, by: def.thanks.by } : def.thanks)
 
 // ---------- the raccoon ----------
 

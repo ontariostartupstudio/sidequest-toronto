@@ -7,7 +7,7 @@ import { guide } from './guide'
 import { liveMarkers, mission, missionById, progress, raccoon } from './missions'
 import { planRoute } from './route'
 import { markerScreen } from './Markers'
-import { cam, feedback, perf, player, requests, type Level } from './runtime'
+import { cam, feedback, navs, perf, player, requests, type Level } from './runtime'
 import { GRAPHICS, ui } from './store'
 import { clockLabel, gameNow, setClock, sky } from './timeOfDay'
 import { weather, weatherNow } from './weather'
@@ -202,7 +202,8 @@ export function TestHooks() {
         requests.jump = { x, z, level }
       },
       goTo: (level, x, z) => {
-        const r = planRoute(player.level, { x: player.pos.x, z: player.pos.z }, level, { x, z })
+        const goal = navs[level].nearestWalkable({ x, z }, 8) ?? { x, z }
+        const r = planRoute(player.level, { x: player.pos.x, z: player.pos.z }, level, goal)
         if (r) requests.route = r
         return !!r
       },

@@ -858,6 +858,57 @@ body.lefty .actions {
   background: #fff4e0;
   outline: 2px solid var(--amber);
 }
+/* Find it: the warmer/colder meter (word, five bars, the clue) and the button that picks the thing up */
+.heat {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 200px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 10px rgba(22, 32, 47, 0.15);
+}
+.heat b {
+  font-size: 0.95rem;
+  /* (older Safari has no color-mix: a fixed warm colour first) */
+  color: #b3541e;
+  color: color-mix(in srgb, #c4502a calc(var(--h) * 25%), #3d6f99);
+}
+.heat .bars {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+}
+.heat .bars i {
+  height: 7px;
+  border-radius: 4px;
+  background: #e3e7ec;
+}
+.heat .bars i.on:nth-child(1) { background: #6aa3c8; }
+.heat .bars i.on:nth-child(2) { background: #a3a98a; }
+.heat .bars i.on:nth-child(3) { background: #d98e1f; }
+.heat .bars i.on:nth-child(4) { background: #cf6f24; }
+.heat .bars i.on:nth-child(5) { background: #c4502a; }
+.heat small {
+  grid-column: 1 / -1;
+  font-size: 0.75rem;
+  color: #5b6676;
+}
+button.pick {
+  pointer-events: auto;
+  height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 24px;
+  background: #16202f;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgba(22, 32, 47, 0.25);
+}
 .hold-pad {
   position: absolute;
   left: 0;

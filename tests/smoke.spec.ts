@@ -322,7 +322,18 @@ type G = {
   walking: boolean
   fps: number
   player: { x: number; z: number }
-  mission: { stage: string | null; follow: string | null; why: string | null; gap: number; left: number | null; late: boolean; thanks: number }
+  mission: {
+    stage: string | null
+    follow: string | null
+    why: string | null
+    gap: number
+    left: number | null
+    late: boolean
+    thanks: number
+    handed: number
+    heat: number | null
+    near: boolean
+  }
 }
 const gstate = (page: Page) => page.evaluate(() => window.__sq!.state() as unknown) as Promise<G>
 const follower = (page: Page) => page.evaluate(() => window.__sq!.guide())
@@ -353,29 +364,38 @@ test('Show the way: the person follows you and the countdown runs', async ({ pag
 
 /** Walk somewhere (across the PATH's stairs if need be), again whenever the walk stops short, until the mission's done. */
 async function walkThemTo(page: Page, level: string, x: number, z: number, budgetMs: number) {
+  await walkUntil(page, level, x, z, budgetMs, (s) => s.mission.stage === 'done')
+}
+
+/**
+ * Walk somewhere (across the PATH's stairs if need be), again whenever the walk stops short, until `done` says so.
+ * Pinned beside a streetcar that has stopped for you (see Known limits), it hops 40 m on, as the heist test does at
+ * Bathurst (anyone walking with you comes along).
+ */
+async function walkUntil(page: Page, level: string, x: number, z: number, budgetMs: number, done: (s: G) => boolean) {
   let last = { x: 0, z: 0 }
   let still = 0
   await expect
     .poll(
       async () => {
         const s = await gstate(page)
-        // pinned beside a streetcar that has stopped for you (see Known limits): hop 40 m on, as the heist test does
-        // at Bathurst; the person with you comes along
+        if (done(s)) return true
+        const on = s.mission.stage !== null && s.mission.stage !== 'done'
         still = Math.hypot(s.player.x - last.x, s.player.z - last.z) < 0.5 ? still + 1 : 0
         last = s.player
-        if (s.mission.stage === 'guide' && still >= 4) {
+        if (on && still >= 4) {
           const d = Math.hypot(x - s.player.x, z - s.player.z)
           const k = Math.min(1, 40 / d)
-          console.log('GUIDE pinned: hop on', JSON.stringify(s.player))
+          console.log('WALK pinned: hop on', JSON.stringify(s.player))
           await page.evaluate(([l, px, pz]) => window.__sq!.jump(px as number, pz as number, l as never), [level, s.player.x + (x - s.player.x) * k, s.player.z + (z - s.player.z) * k])
           still = 0
-        } else if (s.mission.stage === 'guide' && !s.walking) await page.evaluate(([l, x, z]) => window.__sq!.goTo(l as never, x as number, z as number), [level, x, z])
-        console.log('GUIDE', JSON.stringify({ fps: s.fps, at: s.player, walking: s.walking, follow: s.mission.follow, gap: s.mission.gap, left: s.mission.left, them: await follower(page) }))
-        return s.mission.stage
+        } else if (on && !s.walking) await page.evaluate(([l, x, z]) => window.__sq!.goTo(l as never, x as number, z as number), [level, x, z])
+        console.log('WALK', JSON.stringify({ fps: s.fps, at: s.player, walking: s.walking, ...s.mission, them: s.mission.stage === 'guide' ? await follower(page) : undefined }))
+        return false
       },
       { timeout: budgetMs, intervals: [2000] },
     )
-    .toBe('done')
+    .toBe(true)
 }
 
 const isWeekendInToronto = () => /Sat|Sun/.test(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', weekday: 'short' }).format(Date.now()))
@@ -440,3 +460,89 @@ test('Show the way end to end: Stay dry, underground the whole way', async ({ pa
   await expect(page.getByTestId('done-card')).toContainText('+20 Thanks')
   expect(errors).toEqual([])
 })
+
+// ---------- Delivery and Find it (mission batch 2) ----------
+
+test('Delivery: carry it and hand it over', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one is enough per run: the GPU-less runner is slow')
+  test.setTimeout(300_000)
+  const errors = watchErrors(page)
+  await load(page, 'low', '&clock=11:00&weather=rain')
+  await page.evaluate(() => window.__sq!.jump(4, -24))
+  await page.waitForTimeout(1500)
+  await walkToMarker(page, info, 'umbrellas', 60_000)
+  await expect(page.getByTestId('mission-card')).toContainText('Umbrella run')
+  await page.getByTestId('mission-start').click()
+  await expect(page.getByTestId('carry-count')).toContainText('3 of 3 to hand out')
+  // the nearest of the three: the Queen stop west of Bathurst
+  await walkUntil(page, 'street', -16.75, 10.75, 180_000, (s) => s.mission.handed === 1)
+  await expect(page.getByTestId('carry-count')).toContainText('2 of 3 to hand out')
+  await page.getByRole('button', { name: 'Stop Umbrella run' }).click()
+  await expect(page.getByTestId('objective')).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+type Leg = readonly [string, number, number] | readonly ['jump', string, number, number]
+
+const ERRANDS: { id: string; title: string; query: string; at: readonly [number, number, string?]; legs: Leg[]; find?: readonly [string, number, number] }[] = [
+  {
+    id: 'umbrellas',
+    title: 'Umbrella run',
+    query: '&clock=11:00&weather=rain',
+    at: [4, -24],
+    legs: [
+      ['street', -16.75, 10.75],
+      ['street', 6, 20],
+      ['street', 26.25, -8.25],
+    ],
+  },
+  // up on the street to the door at Adelaide, then down into the PATH (as its "Down to the PATH" button does)
+  { id: 'lunch', title: 'Lunch order', query: '&clock=12:00&weather=clear', at: [1462, 16], legs: [['street', 1773.25, 242.25], ['jump', 'path', 1776, 262], ['path', 1765.5, 297.5]] },
+  { id: 'keys', title: 'Left-behind keys', query: '&clock=11:00&weather=clear', at: [-10, -14], legs: [['street', 1424, -12]] },
+  { id: 'bouquet', title: 'Closing-time bouquet', query: '&clock=18:00&weather=clear', at: [1088, 14], legs: [['street', 1811, 540], ['jump', 'path', 1814, 536], ['path', 1832.5, 593.5]] },
+  { id: 'busker', title: 'Hot drinks for a busker', query: '&clock=11:00&weather=snow', at: [1729, 392, 'path'], legs: [['pathLower', 1839, 677]] },
+  { id: 'mitten', title: 'A lost mitten', query: '&clock=11:00&weather=snow', at: [378, -8], find: ['street', 300.25, 10.75], legs: [['street', 374.25, -7.25]] },
+  { id: 'phone', title: 'A dropped phone', query: '&clock=10:00&weather=clear', at: [1794, 460, 'path'], find: ['path', 1725, 401], legs: [['path', 1790.5, 457.5]] },
+  { id: 'dog-tag', title: "The dog's tag", query: '&clock=11:00&weather=clear', at: [12, 26], find: ['street', 90, 44], legs: [['street', 12, 30]] },
+]
+
+for (const e of ERRANDS) {
+  test(`Deliver and find end to end: ${e.title}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'one walk each is enough per run')
+    test.skip(!!process.env.CI, 'the full walks run locally; CI covers a hand-over and the unit tests cover the rest')
+    test.skip(e.id === 'phone' && isWeekendInToronto(), 'out on weekdays only')
+    test.setTimeout(900_000)
+    const errors = watchErrors(page)
+    await load(page, 'low', e.query)
+    await page.evaluate(([x, z, level]) => window.__sq!.jump(x as number, z as number, level as never), [e.at[0], e.at[1], e.at[2]])
+    await page.waitForTimeout(1500)
+    await walkToMarker(page, info, e.id, 60_000)
+    await page.getByTestId('mission-start').click()
+    if (e.find) {
+      const [level, x, z] = e.find
+      await expect(page.getByTestId('heat')).toBeVisible()
+      await walkUntil(page, level, x, z, 300_000, (s) => s.mission.near)
+      await expect(page.getByTestId('heat')).toContainText('Hot')
+      await page.getByTestId('pick-up').click()
+      await expect(page.getByTestId('carry-count')).toContainText('Carrying')
+    }
+    for (const leg of e.legs) {
+      if (leg[0] === 'jump') {
+        // down into the PATH by the door's own button, as a player would (the jump only if it isn't offered here)
+        const [, level, x, z] = leg as readonly ['jump', string, number, number]
+        const door = page.locator('[data-testid^="act-path-down-"]').first()
+        if (await door.waitFor({ state: 'visible', timeout: 10_000 }).then(() => true, () => false)) await door.click()
+        else await page.evaluate(([l, x, z]) => window.__sq!.jump(x as number, z as number, l as never), [level, x, z])
+        await page.waitForTimeout(1000)
+        expect((await gstate(page)).mission.stage).toBe('deliver')
+        continue
+      }
+      const [level, x, z] = leg as readonly [string, number, number]
+      const before = (await gstate(page)).mission.handed
+      // a hand-over, or (on the way to a PATH door) just getting there
+      await walkUntil(page, level, x, z, 600_000, (s) => s.mission.stage === 'done' || s.mission.handed > before || Math.hypot(s.player.x - x, s.player.z - z) < 4)
+    }
+    await expect(page.getByTestId('done-card')).toContainText('Thanks')
+    expect(errors).toEqual([])
+  })
+}

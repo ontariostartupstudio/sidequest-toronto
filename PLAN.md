@@ -126,14 +126,14 @@ the raccoon heist (3c) as the only mission; the cat (3d) and the shovel (3e) mov
 | 5 | Stay dry: Osgoode station to Royal Bank Plaza, never outside | Show the way | Osgoode → Line 1 → St Andrew → PATH | Rain or snow | 1 (built) |
 | 6 | The courthouse gate: a tourist wants Osgoode Hall | Show the way | Queen & John → Osgoode Hall's gate | 8 am–7 pm | 1 (built) |
 | 7 | Walk them home after a late shift | Show the way | Osgoode station → a house on Bulwer St | 9 pm–1 am | 1 (built) |
-| 8 | Lunch order: café to office before it goes cold | Delivery, timed | Queen to First Canadian Place | Lunch hours | 2 |
-| 9 | Left-behind keys, back to someone waiting at an exit | Delivery | Lam's to the Osgoode exit | Any time | 2 |
-| 10 | Closing-time bouquet for someone in Royal Bank Plaza | Delivery | Queen to the PATH | Evening | 2 |
-| 11 | Hot drinks for a busker | Delivery | PATH concourse | Below 5°C | 2 |
-| 12 | Umbrella run: three spares to the people at a stop | Delivery | Lam's to a streetcar stop | Rain | 2 |
-| 13 | A lost mitten between Spadina and Bathurst | Find it | Queen West | Cold | 2 |
-| 14 | A dropped phone: follow its ring | Find it | TD Centre concourse | Any time | 2 |
-| 15 | A dog's lost tag in the laneway | Find it | Perry Lane | Day | 2 |
+| 8 | Lunch order: two soups to an office before they go cold | Delivery, timed (2:30) | Queen & University → First Canadian Place (PATH) | 11:30 am–2 pm | 2 (built) |
+| 9 | Left-behind keys, back to someone waiting at an exit | Delivery | Lam's (Queen & Bathurst) → Osgoode station | Any time | 2 (built) |
+| 10 | Closing-time bouquet for a party in Royal Bank Plaza | Delivery | Queen & John → Royal Bank Plaza (PATH) | 5–8 pm | 2 (built) |
+| 11 | Hot drinks for a busker | Delivery, timed (1:40) | A PATH café by the TD Centre → Union | 5°C or colder | 2 (built) |
+| 12 | Umbrella run: three spares to the people at the stops | Delivery, three stops | Lam's → the Queen and Bathurst stops | Rain | 2 (built) |
+| 13 | A lost mitten | Find it | Queen & Augusta, west towards Bathurst | 0°C or colder | 2 (built) |
+| 14 | A dropped phone | Find it | PATH under the TD Centre | Weekdays 8 am–6 pm | 2 (built) |
+| 15 | The dog's lost tag | Find it | Perry Lane, from Bathurst | 8 am–7 pm | 2 (built) |
 | 16 | Off the leash: a dog bolts; hold still and it comes back | Chase | Queen & Spadina | Day | 3 |
 | 17 | Bagel thief: a squirrel runs up a fence | Chase | Osgoode Hall lawn | Day | 3 |
 | 18 | Return a stranger's bike to a dock with space | Ride | Bike Share docks | Not in snow | 3 |
@@ -152,6 +152,20 @@ missing it still counts, at 10 Thanks instead of 25, with its own thank-you. Sta
 street in the rain, only the few metres to the station entrance. Markers can now stand in the PATH (shown on their
 own floor); missions come out by Toronto's clock, weekdays and weather. Changed from the sample: Wrong exit starts at
 St Andrew, not King station (King is past the map's east edge).
+
+**Batch 2 · Deliver and find (built).** Sign-off sample: https://claude.ai/artifact/NHh2BthZjUczji9z5JSQ1f; Bach
+signed it off with the recommended picks ("Yes, build batch 2"). Delivery (`errand.ts`): "Pick it up" puts the
+parcel in your hands (drawn in front of you, a "Carrying" chip on screen); the people it's for wait at the drop-off
+and walking up to one hands it over, in any order where there are several (a count of what's left). Timed ones show
+how long it stays hot; gone cold still counts at fewer Thanks with its own thank-you. Long ones can be ridden (the
+card for the keys says the 501 gets you there). Find it: the lost thing lies at a fixed real spot; a meter reads
+Cold, Cool, Warm, Warmer, Hot (by distance, 120/60/30/12 m; Cold from another level, working across the PATH's two
+floors), with a clue under it and a ring around you that beats faster the warmer you are; within 8 m it glints, and
+within 3 m a tap on it (or "Pick up …") takes it, then it's a delivery back to its owner at the marker. "Which way?"
+leads to whoever is waiting, never to the lost thing. Missions can now come out by temperature (with no reading, snow
+or freezing rain counts as cold). Changed from the sample: the mitten's owner waits at Queen & Augusta instead of
+Lam's, and the keys' pin stands on the Queen & Bathurst north-west corner (three of Lam's pins in one spot was a
+pile-up).
 
 ### Step 2 detail
 
@@ -438,6 +452,14 @@ Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's 
 4. **A sit-down game at a real public spot.** For example, a chess table in a park or square: sit, play a short
    game, and a second player who sits down plays you. This belongs with Phase 4's crews, once there are other
    players to meet.
+5. **Missions players make themselves** (Bach, 2026-11-26: "just like roblox", then "Yes, add it"). Every mission
+   is already data (a type, pins on the real map, who posted it, the card's words, when it's out, the Thanks), so a
+   maker is four steps: pick a type (Show the way, Delivery, Find it), drop the pins, write the card, pick when it's
+   out. Two stages. **Share by link first:** made on the phone and sent as a link only the people who get it can play,
+   so there is no public board to moderate and no accounts needed, and it shows whether people make missions at all.
+   **A public board later:** needs accounts (P1-4), reporting, and moderation of what people write, because missions
+   sit on real streets: personal details, harassment aimed at a real address, and fake missions in a real business's
+   name are the risks. Best after the three mission batches.
 
 ## Measured so far (local, headless Chromium, software GL)
 
@@ -614,3 +636,5 @@ Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's 
   easy to see); a look drag turns the view about 70 % further, and the view now stays where it's turned until you
   walk (it used to swing back behind you 2 s after you let go). Underground (the PATH, the platforms) is now lit like
   midday at any hour and in any weather: it used to take the outdoor night's light and turn dark blue.
+- 2026-11-26 — Batch 2 sample published and signed off (Bach: "Yes, build batch 2"); the five deliveries and three
+  Find its built on `batch-2/deliver-and-find` (see the Batch 2 note under the mission table).
