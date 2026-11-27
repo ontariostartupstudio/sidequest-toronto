@@ -242,6 +242,19 @@ named missions now, the three weather missions later; the fogged map in P1-4; ma
   - **4d** the fogged map, kept on the phone beside the Thanks.
 - **With the batches:** 4a–4c re-bake the world, as batch 3 (PR #18, opens Wolseley St) does, so each is rebased and
   re-baked on whatever merged first.
+- **4a · John → Yonge (built):** the downtown rectangle is now John St → Yonge St (x 1060–2140), Queen → Front,
+  re-imported from City 3D Massing 2025 and OSM of 2026-11-27: 1,136 playable buildings (was 764), 856 shops (was
+  597; 42 more chain names, street and PATH, shown by what they sell), City furniture and the streetcar stops out to Yonge
+  (King St at John, Bay and Yonge; King station). The PATH importer's box widens north and east and keeps only what
+  lies under the playable streets in the game's frame (`KEEP`: no aquarium tunnels south-west of Front, no Eaton
+  Centre north of Queen, no Osgoode platform); `path.ts` builds the floors from John to Yonge, Queen to Union (was
+  University to Bay, south of Richmond to Union). Of the 117 exits that come up in the playable area: 108 doors both ways
+  (was 54), 4 share a door, 2 in pieces OSM doesn't connect, 3 past the PATH built. Towers 26 → 51 (shop,
+  broadcaster and company names on buildings skipped), junction signs 106 → 160. "Where to?" from King station
+  reaches St Andrew, Union and Metro Hall. Measured (headless, software GL, phone viewport, 3 runs each, against
+  `main` @ 1e363c9): ready 6.75 s vs 6.45 s (+4.6 %), heap after GC 67 MB vs 65 MB; the bundle +33 KB gzipped (nav
+  grid 71 KB, index 96 KB). Building the PATH on first going underground: 87 ms vs 43 ms on an M4 Pro, 2,459 rock
+  colliders vs 1,370; to check on a phone (if it hitches, mount only the rock near the player).
 
 #### P1-1 detail
 
