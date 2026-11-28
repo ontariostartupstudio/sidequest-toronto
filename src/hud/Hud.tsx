@@ -873,7 +873,7 @@ function Toast() {
 }
 
 /** Where the player is, for the chip at the top. */
-const PLACE: Record<Exclude<Level, 'street'>, string> = { osgoode: 'Osgoode station', standrew: 'St Andrew station', path: 'PATH', pathLower: 'PATH · lower level' }
+const PLACE: Record<Exclude<Level, 'street'>, string> = { osgoode: 'Osgoode station', standrew: 'St Andrew station', union: 'Union station', king: 'King station', path: 'PATH', pathLower: 'PATH · lower level' }
 
 /** On the street: the street the player is on, checked twice a second (not at all off the street). */
 function useStreetName(onStreet: boolean) {
@@ -957,11 +957,7 @@ function SubwayRide() {
       ) : (
         <>
           <h2 id="subway-title">{r.next}</h2>
-          <p className="desc">
-            {r.next === 'Union'
-              ? 'This train runs on past the edge of the map. Ride back, and walk to Union underground through the PATH from St Andrew.'
-              : 'This station is past the edge of the map. Ride back to carry on.'}
-          </p>
+          <p className="desc">This station is past the edge of the map. Ride back to carry on.</p>
           <div className="row">
             <button className="primary" type="button" data-testid="subway-back" onClick={() => doAction('subway-back')}>
               Ride back to {r.from}

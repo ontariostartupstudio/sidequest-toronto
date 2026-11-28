@@ -461,6 +461,27 @@ test('Show the way end to end: Stay dry, underground the whole way', async ({ pa
   expect(errors).toEqual([])
 })
 
+// ---------- Line 1 at Union and King (P1-4 4b) ----------
+
+test('Line 1 at King: up from the platform into the PATH, and out at King St E', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one is enough per run: the GPU-less runner is slow')
+  test.setTimeout(300_000)
+  const errors = watchErrors(page)
+  await load(page)
+  // off the train at King, by the platform's north stairs
+  await page.evaluate(() => window.__sq!.jump(2088, 322, 'king'))
+  await expect(page.getByTestId('ride')).toContainText('King · Line 1', { timeout: 30_000 })
+  await page.getByTestId('act-station-up').click({ timeout: 60_000 })
+  await expect(page.getByRole('button', { name: 'Down to King · Line 1' })).toBeVisible({ timeout: 30_000 })
+  // the PATH's list has all three of its stations
+  await page.getByTestId('act-where-to').click()
+  for (const id of ['king', 'union', 'standrew']) await expect(page.getByTestId(`place-${id}`)).toBeVisible()
+  await page.getByRole('button', { name: /Exit · King St E/ }).first().click()
+  await page.getByRole('button', { name: 'Up to King St E' }).click({ timeout: 180_000 })
+  await expect(page.getByRole('button', { name: 'Down to the PATH' })).toBeVisible({ timeout: 30_000 })
+  expect(errors).toEqual([])
+})
+
 // ---------- Delivery and Find it (mission batch 2) ----------
 
 test('Delivery: carry it and hand it over', async ({ page }, info) => {

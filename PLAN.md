@@ -217,7 +217,7 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
 | P1-1 · St Andrew + the first PATH — **built, on production** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
 | P1-2 · The streets above (Bach, 2026-11-20: "University to Bay"; plan approved 2026-11-21) — **done: 2a streets (PR #5) and 2b exits (PR #6) merged 2026-11-21** | Downtown street tiles over the PATH, University → Bay and Queen → Front (57 of the 86 PATH exits), in two PRs: **2a** the streets, **2b** the exits work both ways | Every PATH exit in the slice lands on a modelled street |
 | P1-3 · Getting around the PATH (Bach, 2026-11-21: "P1-3 wayfinding", plan approved with plain navy signs, tower names, street routing later) — **done: 3a routes and map (PR #7), 3b signs (PR #8), 3c Union connected (PR #9), merged 2026-11-21** | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
-| P1-4 · More of the network, more City missions, accounts — **plan approved 2026-11-27, 4a in progress** | Streets John → Yonge with the rest of the connected PATH, Union and King on Line 1, Nathan Phillips Square, the fogged map | Every connected PATH exit John → Yonge comes up on a modelled street; ride Line 1 to King |
+| P1-4 · More of the network, more City missions, accounts — **plan approved 2026-11-27; 4a in review (PR #20), 4b built** | Streets John → Yonge with the rest of the connected PATH, Union and King on Line 1, Nathan Phillips Square, the fogged map | Every connected PATH exit John → Yonge comes up on a modelled street; ride Line 1 to King |
 
 #### P1-4 plan (approved 2026-11-27)
 
@@ -255,6 +255,19 @@ named missions now, the three weather missions later; the fogged map in P1-4; ma
   `main` @ 1e363c9): ready 6.75 s vs 6.45 s (+4.6 %), heap after GC 67 MB vs 65 MB; the bundle +33 KB gzipped (nav
   grid 71 KB, index 96 KB). Building the PATH on first going underground: 87 ms vs 43 ms on an M4 Pro, 2,459 rock
   colliders vs 1,370; to check on a phone (if it hitches, mount only the rock near the player).
+- **4b · Union and King (built):** Line 1 now stops at four stations, Osgoode → St Andrew → Union → King, each at its
+  real departures (TTC GTFS of 2026-11-01, `import-subway.mjs`: departures and the stations after each, by the way the
+  trip runs round the U). One platform model for all four (`subway.ts`): the frame comes from OSM's platform outlines
+  (one island, or two side platforms drawn as an island between them), its long axis pointed the way a Finch-bound
+  train runs, so Union faces east and King north; Osgoode and St Andrew come out as before to the centimetre. King's
+  platform is at St Andrew's depth with stairs at both ends up into the concourse; Union's is a floor further down,
+  with one stairway up from the middle of the platform into the lower-level concourse OSM maps over it. Platform
+  signs use each platform's own word ("Northbound · to Finch" at King; "Trains to Finch" at Union, whose two platforms
+  are both "Northbound" in GTFS). A ride goes one stop at a time: the train pulls in on time and you're on the
+  platform beside it, doors open, so "Board" again carries on. Osgoode → King took 3 min 56 s at 5 pm on a Saturday;
+  then up into the PATH at King, "Where to?" → Exit · King St E (50 m), and up onto King St E. "Where to?" and the
+  junction signs list all three PATH stations (`Union · Line 1` replaces the plain `Union`, a walkway spot);
+  the status line gives the distance to each.
 
 #### P1-1 detail
 
@@ -678,3 +691,6 @@ Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's 
 - 2026-11-27 — P1-4 plan approved (Bach: "Approve my picks"). Trimmed to the map work and the fogged map, since
   batches 1 and 2 built three of its four missions; Feed the pigeons joins the mission table with the square (4c).
   4a (streets John → Yonge, the rest of the connected PATH) started on `phase-1/p1-4-plan`.
+- 2026-11-28 — 4a up as PR #20. Bach: "Go on to 4b". 4b (Union and King on Line 1) built on `phase-1/p1-4b`,
+  stacked on 4a. GitHub Actions has refused every run since 2026-11-27 05:12 UTC, on `main` and every PR (the
+  organization's billing), so the preview smoke ran from a laptop against each PR's Vercel preview instead.

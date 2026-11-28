@@ -126,7 +126,7 @@ describe('Show the way: the six missions', () => {
 
   it('Stay dry: from the top of St Andrew’s stairs to Royal Bank Plaza without going up to the street', () => {
     const m = missionById('stay-dry')!
-    const up = pathWorld().standrewUp[0]
+    const up = pathWorld().stationUp.standrew[0]
     const d = distancesFrom('path', up)(m.guide!.to.level, m.guide!.to)
     expect(d).toBeLessThan(700)
   })

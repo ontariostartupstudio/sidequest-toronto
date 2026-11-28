@@ -10,7 +10,7 @@ import type { Footprint, Road } from './level'
 import { NAV_CELL, NAV_INFLATE, PAGE, TILE, tileKey, type Awning, type Hull, type Mural, type NavPages, type PathDoor, type PathSign, type PathTower, type SignLine, type TileBuilding, type TileData, type WorldIndex } from './tiling'
 import { NavGrid } from './nav'
 import { BOUNDS, BUILDINGS, DATA, FURNITURE, HOUSES, isDowntown, OBSTACLES, OUTSIDE, PROPS, REGIONS, ROADS, SIGNS } from './place'
-import { LANDMARKS, PATH, pathWorld, type FloorId, type PathFloor } from './path'
+import { PATH, PATH_STATIONS, pathWorld, type FloorId, type PathFloor } from './path'
 import towersData from './data/towers.json'
 import { pathLength } from './nav'
 import { inRegions } from './regions'
@@ -362,7 +362,6 @@ const SIGN_TRIED = 4
  */
 function pathSigns(reached: Reached, doors: PathDoor[], towers: PathTower[]): PathSign[] {
   const { floors } = pathWorld()
-  const union = LANDMARKS.find((l) => l.name === 'Union')!
   const signs: PathSign[] = []
   for (const id of [-1, -2] as FloorId[]) {
     const f = floors[id]
@@ -385,9 +384,10 @@ function pathSigns(reached: Reached, doors: PathDoor[], towers: PathTower[]): Pa
     }
     // what a sign can point to on this level
     const stations: { text: string; x: number; z: number }[] = []
-    const u = f.nav.nearestWalkable(union, 30)
-    if (u && reached(id, u.x, u.z)) stations.push({ text: 'Union', ...u })
-    for (const l of f.links) if (l.to.level === 'standrew') stations.push({ text: 'St Andrew · Line 1', x: l.x, z: l.z })
+    for (const l of f.links) {
+      const st = PATH_STATIONS.find((s) => s.id === l.to.level)
+      if (st && reached(id, l.x, l.z)) stations.push({ text: `${st.name} · Line 1`, x: l.x, z: l.z })
+    }
     const exits = doors.filter((d) => d.level === f.level).map((d) => ({ text: `Exit · ${d.name}`, x: d.px, z: d.pz }))
     const tops = towers.filter((t) => t.level === f.level).map((t) => ({ text: t.name, x: t.x, z: t.z }))
     // the lower level's exits and towers are all upstairs: its signs point to the stairs up instead
@@ -452,7 +452,7 @@ export function bakeWorld() {
   // the street's walkable cells (the parts of the bounding box outside the playable area are obstacles too)
   const walk = new NavGrid(BOUNDS, [...OBSTACLES, ...OUTSIDE], NAV_INFLATE, NAV_CELL)
   const pw = pathWorld()
-  const reached = reachableFromStAndrew(pw.floors, pw.standrewUp)
+  const reached = reachableFromStAndrew(pw.floors, pw.stationUp.standrew)
   const doors = pathDoors(walk, reached)
   const towers = pathTowers(reached)
   const signs = pathSigns(reached, doors.doors, towers)
