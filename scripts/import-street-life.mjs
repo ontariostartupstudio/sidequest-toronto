@@ -114,6 +114,13 @@ const UNTAGGED_CHAINS = new Set([
   "Hy's Steakhouse", 'Paramount', 'Z-Teca', 'Nutrition House', 'True North Mortgage', 'Momofuku', 'La Durée', 'Cafe Landwer',
   'Columbus Cafe & Co', 'Danish Pastry House', 'Chotto Matte', 'Calii Love', "Pumpernickel's", 'Kupfert & Kim',
   'Pizzeria Libretto', 'Mercatto Restaurant', 'Greenhouse', 'Fast Fresh Foods', 'Sultan’s Mediterranean Grill', 'Mr. Souvlaki',
+  // downtown, John → Yonge
+  'Amaya Express', 'Au Pain Doré', 'Burrito Boys', 'Columbus Café & Co', 'Copacabana', 'Craft Beer Market', 'Dave’s Hot Chicken',
+  "Dave's Hot Chicken", "Dunn's Famous", 'Duke of Richmond', 'Elephant & Castle', 'Equinox', 'Frank & Oak', 'Freshwest Grill',
+  'Gateway Newsstands', 'International News', 'Kwik Kopy Design and Print Centre', 'La Diperie', 'Mad Radish', 'Mado',
+  'Mamma’s Pizza', 'Marlin Travel', 'Mr Souvlaki', 'O&B Canteen', 'Oxygen Yoga & Fitness', 'Pizzaiolo', 'Pumpernickel’s',
+  'Rabba Marché', 'Sandro', 'Soup Nutsy', 'The Dapper Doughnut', 'The Fox & Fiddle', 'Tutti Frutti', 'Umi Sushi Express',
+  'Industrial and Commercial Bank of China (Canada)', 'DUCA Credit Union',
 ])
 // names that aren't a sign (placeholder text in the source data)
 const NOT_A_NAME = new Set(['te koop'])

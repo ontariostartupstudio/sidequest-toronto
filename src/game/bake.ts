@@ -306,7 +306,8 @@ function pathDoors(walk: NavGrid, reached: Reached) {
     const len = Math.hypot(q[0] - street.x, q[1] - street.z) || 1
     const nx = (q[0] - street.x) / len
     const nz = (q[1] - street.z) / len
-    const spots = [1.3, -1.3, 2, -2].map((s) => ({ x: street.x + nx * 0.3 + nz * s, z: street.z + nz * 0.3 - nx * s }))
+    // (a door beside a transit shelter or tucked into a narrow sidewalk may only have room further along or out)
+    const spots = [0.3, 0.9, 1.5].flatMap((o) => [1.3, -1.3, 2, -2, 3, -3, 4, -4].map((s) => ({ x: street.x + nx * o + nz * s, z: street.z + nz * o - nx * s })))
     const sign = spots.find((p) => walk.walkableAt(p)) ?? { x: street.x + nx * 1.2, z: street.z + nz * 1.2 }
     doors.push({
       name: e.name ?? streetName(named, street.x, street.z),

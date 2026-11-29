@@ -46,9 +46,9 @@ describe('the baked street world', () => {
   })
 
   it('stays small enough to ship the map-wide part with the game', () => {
-    // raw JSON; both compress about 6× (the nav grid's runs to ~50 KB)
+    // raw JSON; both compress 4-9× (P1-4 4a, downtown John → Yonge: index ~96 KB, the nav grid's runs ~71 KB gzipped)
     expect(JSON.stringify(index).length).toBeLessThan(400_000)
-    expect(JSON.stringify(nav).length).toBeLessThan(600_000)
+    expect(JSON.stringify(nav).length).toBeLessThan(750_000)
   })
 
   it('opens every PATH exit on the playable street that can be reached underground onto that street (P1-2)', () => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds src/game/data/towers.json: the named buildings over the first slice of the PATH (St Andrew to Union), from
+// Builds src/game/data/towers.json: the named buildings over the PATH under the playable downtown streets, from
 // OpenStreetMap contributors (ODbL). The bake places each over the PATH walkway beneath it, for the junction signs
 // and the "Where to?" list. Names are the buildings' own, in plain text (no logos).
 //
@@ -9,7 +9,12 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const [, , osmCache = 'osm-path-towers.json'] = process.argv
-const BBOX = '43.6430,-79.3885,43.6495,-79.3770' // the same box as import-path.mjs
+const BBOX = '43.6410,-79.3930,43.6540,-79.3740' // the same box as import-path.mjs
+// and the same areas in the game's frame (import-path.mjs KEEP)
+const KEEP = [
+  { minX: 1040, maxX: 2180, minZ: -100, maxZ: 700 },
+  { minX: 1400, maxX: 2180, minZ: 700, maxZ: 920 },
+]
 
 const block = JSON.parse(readFileSync(fileURLToPath(new URL('../src/game/data/queen-west.json', import.meta.url)), 'utf8'))
 const { lat: LAT0, lon: LON0 } = block.source.origin
@@ -49,6 +54,12 @@ else {
 
 // not a building anyone heads for: parts of a complex with no name of their own, structures, car parks, walkways
 const SKIP = /^(north|south|east|west) tower$|^studio \d|^to |skywalk|impark|signal house|station d|^enwave$|^td$/i
+// a shop, restaurant or broadcaster's name on a building, a company's name rather than the building's, or a station
+// entrance (the game names those itself)
+const SKIP_NAMES = new Set([
+  'The Keg', 'CHUM 104.5', 'MuchMusic/CTV', "Hudson's Bay/Saks Fifth Avenue", 'Queen Live Fresh Food Market', 'Altus Group',
+  'Deak International', 'Manulife Financial', 'Sun Life Financial', 'Osgoode Station-Ontario line entrance',
+])
 /**
  * A complex's parts go by the complex's name: "Royal Bank Plaza North Tower", "Commerce Court East", "Metro Toronto
  * Convention Centre - North Building" (but "1 King West" and "TD North Tower" stay as they are).
@@ -61,7 +72,7 @@ const seen = new Map()
 for (const e of osm.elements) {
   const raw = e.tags?.name?.trim()
   const c = e.center
-  if (!raw || !c || raw.length < 4 || SKIP.test(raw)) continue
+  if (!raw || !c || raw.length < 4 || SKIP.test(raw) || SKIP_NAMES.has(raw)) continue
   const name = complexName(raw)
   const [x, z] = local(c.lon, c.lat)
   // one entry per name: a complex mapped as several buildings sits in the middle of its parts
@@ -75,6 +86,8 @@ const towers = [...seen.values()]
     x: +(parts.reduce((a, p) => a + p[0], 0) / parts.length).toFixed(1),
     z: +(parts.reduce((a, p) => a + p[1], 0) / parts.length).toFixed(1),
   }))
+  // a complex counts where its middle is (so one straddling the edge isn't centred on half of it)
+  .filter(({ x, z }) => KEEP.some((r) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ))
   .sort((a, b) => a.name.localeCompare(b.name))
 writeFileSync(
   fileURLToPath(new URL('../src/game/data/towers.json', import.meta.url)),

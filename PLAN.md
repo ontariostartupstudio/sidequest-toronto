@@ -217,7 +217,44 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
 | P1-1 · St Andrew + the first PATH — **built, on production** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
 | P1-2 · The streets above (Bach, 2026-11-20: "University to Bay"; plan approved 2026-11-21) — **done: 2a streets (PR #5) and 2b exits (PR #6) merged 2026-11-21** | Downtown street tiles over the PATH, University → Bay and Queen → Front (57 of the 86 PATH exits), in two PRs: **2a** the streets, **2b** the exits work both ways | Every PATH exit in the slice lands on a modelled street |
 | P1-3 · Getting around the PATH (Bach, 2026-11-21: "P1-3 wayfinding", plan approved with plain navy signs, tower names, street routing later) — **done: 3a routes and map (PR #7), 3b signs (PR #8), 3c Union connected (PR #9), merged 2026-11-21** | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
-| P1-4 · More of the network, more City missions, accounts | Per the pitch | Per the pitch |
+| P1-4 · More of the network, more City missions, accounts — **plan approved 2026-11-27, 4a in progress** | Streets John → Yonge with the rest of the connected PATH, Union and King on Line 1, Nathan Phillips Square, the fogged map | Every connected PATH exit John → Yonge comes up on a modelled street; ride Line 1 to King |
+
+#### P1-4 plan (approved 2026-11-27)
+
+Plan with wireframes, a fogged-map sample and the decisions: https://claude.ai/artifact/5aqzYoKZh4qXUHWsK7UoZ8.
+Bach approved it with all six picks ("Approve my picks"): east to Yonge, west to John and Nathan Phillips Square;
+Union and King as real Line 1 stations; progress on the phone, accounts in Phase 2 as the pitch says; the pitch's
+named missions now, the three weather missions later; the fogged map in P1-4; map work first.
+
+- **The pitch's Phase 1** is "about 3 × 3 km, fogged map, ten City missions, live weather, runs well on phones";
+  accounts are in its Phase 2 (the phone app).
+- **Sized from OSM (2026-11-21):** the connected PATH network is 12.3 km; the game has 9.7 km. Not imported yet:
+  1.25 km under today's streets (Queen → Adelaide), 1.2 km east of Bay (Scotia Plaza, Commerce Court, King
+  station), 0.2 km towards City Hall. 24 of the 86 imported exits come up west of University (12) or east of Bay
+  (12), where there's no street yet. The Eaton Centre (2.4 km, 179 shops) is a separate piece in OSM (an 18.6 m gap
+  under Queen at Yonge); the PATH south of Union isn't connected.
+- **Since the plan was written,** mission batches 1 and 2 shipped three of its four missions (Show the way covers
+  the tourist, Late for the streetcar and A lost mitten are built), missions already come out by clock, weekday and
+  weather, and Thanks are kept on the phone. So the build order is now:
+  - **4a** streets John → Yonge, Queen → Front, and the PATH importer widened north and east;
+  - **4b** Union and King as Line 1 stations;
+  - **4c** Nathan Phillips Square, with Feed the pigeons there (lunchtime, dry days) as a mission in the table;
+  - **4d** the fogged map, kept on the phone beside the Thanks.
+- **With the batches:** 4a–4c re-bake the world, as batch 3 (PR #18, opens Wolseley St) does, so each is rebased and
+  re-baked on whatever merged first.
+- **4a · John → Yonge (built):** the downtown rectangle is now John St → Yonge St (x 1060–2140), Queen → Front,
+  re-imported from City 3D Massing 2025 and OSM of 2026-11-27: 1,136 playable buildings (was 764), 856 shops (was
+  597; 42 more chain names, street and PATH, shown by what they sell), City furniture and the streetcar stops out to Yonge
+  (King St at John, Bay and Yonge; King station). The PATH importer's box widens north and east and keeps only what
+  lies under the playable streets in the game's frame (`KEEP`: no aquarium tunnels south-west of Front, no Eaton
+  Centre north of Queen, no Osgoode platform); `path.ts` builds the floors from John to Yonge, Queen to Union (was
+  University to Bay, south of Richmond to Union). Of the 117 exits that come up in the playable area: 108 doors both ways
+  (was 54), 4 share a door, 2 in pieces OSM doesn't connect, 3 past the PATH built. Towers 26 → 51 (shop,
+  broadcaster and company names on buildings skipped), junction signs 106 → 160. "Where to?" from King station
+  reaches St Andrew, Union and Metro Hall. Measured (headless, software GL, phone viewport, 3 runs each, against
+  `main` @ 1e363c9): ready 6.75 s vs 6.45 s (+4.6 %), heap after GC 67 MB vs 65 MB; the bundle +33 KB gzipped (nav
+  grid 71 KB, index 96 KB). Building the PATH on first going underground: 87 ms vs 43 ms on an M4 Pro, 2,459 rock
+  colliders vs 1,370; to check on a phone (if it hitches, mount only the rock near the player).
 
 #### P1-1 detail
 
@@ -638,3 +675,6 @@ Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's 
   midday at any hour and in any weather: it used to take the outdoor night's light and turn dark blue.
 - 2026-11-26 — Batch 2 sample published and signed off (Bach: "Yes, build batch 2"); the five deliveries and three
   Find its built on `batch-2/deliver-and-find` (see the Batch 2 note under the mission table).
+- 2026-11-27 — P1-4 plan approved (Bach: "Approve my picks"). Trimmed to the map work and the fogged map, since
+  batches 1 and 2 built three of its four missions; Feed the pigeons joins the mission table with the square (4c).
+  4a (streets John → Yonge, the rest of the connected PATH) started on `phase-1/p1-4-plan`.
