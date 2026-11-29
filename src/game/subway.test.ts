@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pointInRing } from './geom'
 import { navs } from './runtime'
-import { at, DWELL_S, PLATFORM_HALF_W, PLATFORM_RING, SUBWAY, TRACK_V, trainAt } from './subway'
+import { at, DWELL_S, OSGOODE, PLATFORM_HALF_W, PLATFORM_RING, SUBWAY, TRACK_V, trainAt } from './subway'
 
 describe('Osgoode station', () => {
   it('sits where OpenStreetMap has the platform, under Queen & University', () => {
@@ -23,7 +23,7 @@ describe('Osgoode station', () => {
   })
 
   it('runs trains in, holds them with doors open, and sends them off on time', () => {
-    const dep = SUBWAY.times.weekday.sb.find((t) => t > 12 * 3600)!
+    const dep = OSGOODE.times.weekday.sb.find((t) => t > 12 * 3600)!
     const clock = (secs: number) => ({ secs, day: 'weekday' as const })
     const rolling = trainAt('sb', clock(dep - DWELL_S - 6))!
     const stopped = trainAt('sb', clock(dep - DWELL_S / 2))!
@@ -35,7 +35,7 @@ describe('Osgoode station', () => {
     expect(rolling.u).toBeLessThan(stopped.u)
     expect(leaving.u).toBeGreaterThan(stopped.u)
     // the real timetable runs Line 1 every few minutes at midday
-    const gaps = SUBWAY.times.weekday.sb.filter((t) => t > 12 * 3600 && t < 13 * 3600)
+    const gaps = OSGOODE.times.weekday.sb.filter((t) => t > 12 * 3600 && t < 13 * 3600)
     expect(gaps.length).toBeGreaterThan(8)
   })
 })

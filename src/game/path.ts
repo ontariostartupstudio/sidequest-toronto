@@ -1,12 +1,12 @@
-// The PATH, St Andrew to Union: Toronto's underground walkway from OpenStreetMap (path.json). Its two floors become
+// The PATH, John St to Yonge St: Toronto's underground walkway from OpenStreetMap (path.json). Its two floors become
 // walkable rasters (1 m cells) from the mapped corridors and their widths; floors, ceilings and walls are built from
-// the raster, shops and exits go on the nearest wall, and stairs link the floors and St Andrew's platform. Pure logic:
-// world/Path.tsx draws it, PhysicsLayer gives it colliders, rides.ts offers the stairs.
+// the raster, shops and exits go on the nearest wall, and stairs link the floors and the platforms of St Andrew, Union
+// and King. Pure logic: world/Path.tsx draws it, PhysicsLayer gives it colliders, rides.ts offers the stairs.
 
 import raw from './data/path.json'
 import { distSqPointSeg, pointInRing, type Pt } from './geom'
 import { NavGrid, type Bounds } from './nav'
-import { ST_ANDREW, UNDER_Y } from './subway'
+import { KING, LINE, PLATFORM_LEN, ST_ANDREW, UNDER_Y, UNION, type Station, type StationId } from './subway'
 
 export type FloorId = -1 | -2
 /** The level each floor is in the game (runtime.ts). */
@@ -41,7 +41,12 @@ export type SignKind = 'shop' | 'food' | 'cafe' | 'service' | 'exit' | 'stairs' 
 /** A panel on a wall: centre (x, z) on the wall line, facing (nx, nz), w metres wide. */
 export type Sign = { x: number; z: number; nx: number; nz: number; w: number; text: string; kind: SignKind }
 /** Stairs: standing near (x, z) on this floor the player can take them to `to`. */
-export type Link = { x: number; z: number; label: string; to: { level: PathLevel | 'standrew'; x: number; z: number } }
+export type Link = { x: number; z: number; label: string; to: { level: PathLevel | StationId; x: number; z: number } }
+/** Line 1's stations whose stairs come up into the PATH (Osgoode's go up to Queen St). */
+export const PATH_STATIONS: Station[] = [ST_ANDREW, UNION, KING]
+const stationOfLink = (l: Link) => PATH_STATIONS.find((s) => s.id === l.to.level) ?? null
+/** Half a platform's length, less room for the stairs at its end. */
+const PLATFORM_HALF = PLATFORM_LEN / 2 - 6
 
 export type PathFloor = {
   floor: FloorId
@@ -102,13 +107,17 @@ function rasterise(floor: FloorId) {
       const zs = p.ring.map((q) => q[1])
       each(Math.min(...xs) - 6, Math.min(...zs) - 6, Math.max(...xs) + 6, Math.max(...zs) + 6, (j) => (m[j] = 0))
     }
-    const box = ST_ANDREW.rect(-ST_ANDREW.halfBoxL - 2, ST_ANDREW.halfBoxL + 2, -ST_ANDREW.halfBoxW - 2, ST_ANDREW.halfBoxW + 2)
-    const bxs = box.map((q) => q[0])
-    const bzs = box.map((q) => q[1])
-    each(Math.min(...bxs), Math.min(...bzs), Math.max(...bxs), Math.max(...bzs), (j, x, z) => {
-      const s = ST_ANDREW.toStation(x, z)
-      if (Math.abs(s.u) < ST_ANDREW.halfBoxL + 2 && Math.abs(s.v) < ST_ANDREW.halfBoxW + 2) m[j] = 0
-    })
+    // and the stations on this level, platform and tracks, each box clear of walkway
+    for (const st of LINE) {
+      if (st.y !== UNDER_Y) continue
+      const box = st.rect(-st.halfBoxL - 2, st.halfBoxL + 2, -st.halfBoxW - 2, st.halfBoxW + 2)
+      const bxs = box.map((q) => q[0])
+      const bzs = box.map((q) => q[1])
+      each(Math.min(...bxs), Math.min(...bzs), Math.max(...bxs), Math.max(...bzs), (j, x, z) => {
+        const q = st.toStation(x, z)
+        if (Math.abs(q.u) < st.halfBoxL + 2 && Math.abs(q.v) < st.halfBoxW + 2) m[j] = 0
+      })
+    }
   }
   dropFragments(m, cols, rows)
   // crop to what's there, with a margin of rock around it
@@ -285,16 +294,8 @@ function buildFloor(floor: FloorId): PathFloor {
   }
 }
 
-/** Where the subway platforms the PATH reaches are: St Andrew's, and Union's (Line 1, from path.json). */
-const UNION = (() => {
-  const ring = PATH.platforms.find(({ ring }) => ring.some(([x, z]) => Math.abs(x - 1822) < 80 && Math.abs(z - 682) < 15))?.ring ?? [[1822, 682]]
-  return ring.reduce(([x, z], [px, pz]) => [x + px / ring.length, z + pz / ring.length], [0, 0])
-})()
-/** Where the player is headed in this slice of the PATH: St Andrew's platform and Union's (Line 1). */
-export const LANDMARKS = [
-  { name: 'St Andrew', x: ST_ANDREW.at(0, 0)[0], z: ST_ANDREW.at(0, 0)[1] },
-  { name: 'Union', x: UNION[0], z: UNION[1] },
-]
+/** Where the player is headed in the PATH: the Line 1 platforms under it (the status line's distances). */
+export const LANDMARKS = PATH_STATIONS.map((st) => ({ name: st.name, x: st.at(0, 0)[0], z: st.at(0, 0)[1] }))
 
 /** The named part of the PATH nearest a point (a concourse, promenade or teamway), else just "PATH". */
 export function placeName(f: PathFloor, x: number, z: number) {
@@ -327,22 +328,46 @@ function buildWorld() {
     const below = placeName(floors[-2], lo.x, lo.z)
     add(floors[-1], { x: hi.x, z: hi.z, label: below === 'PATH' ? 'Stairs down' : `Stairs down to ${below}`, to: { level: 'pathLower', x: lo.x, z: lo.z } })
   }
-  // St Andrew's platform: the stairs at an end come up into the concourse above it, where there is one
-  const standrewUp = ST_ANDREW.stairs.flatMap((st) => {
-    const [x, z] = ST_ANDREW.at(st.u, 0)
-    const hi = floors[-1].nav.nearestWalkable({ x, z }, 25)
-    return hi ? [{ u: st.u, end: st.end, x: hi.x, z: hi.z }] : []
-  })
-  for (const up of standrewUp) {
-    const [x, z] = ST_ANDREW.at(up.u, 0)
-    add(floors[-1], { x: up.x, z: up.z, label: 'Down to St Andrew · Line 1', to: { level: 'standrew', x, z } })
+  // each station's platform: the stairs at an end come up into the concourse above, where there's walkway near. A
+  // platform a floor below the lower level (Union's) has its concourse right over it instead: one stairway up from
+  // the middle of the longest stretch of walkway above the platform.
+  const stationUp = {} as Record<StationId, StationUp[]>
+  for (const st of PATH_STATIONS) {
+    if (st.y < UNDER_Y) {
+      const f = floors[-2]
+      const over = (u: number) => [-1, 0, 1].some((k) => f.nav.walkableAt({ x: st.at(u, k * st.halfW)[0], z: st.at(u, k * st.halfW)[1] }))
+      let best = { u0: 0, len: 0 }
+      for (let u = -PLATFORM_HALF; u <= PLATFORM_HALF; ) {
+        if (!over(u)) {
+          u++
+          continue
+        }
+        const u0 = u
+        while (u <= PLATFORM_HALF && over(u)) u++
+        if (u - u0 > best.len) best = { u0, len: u - u0 }
+      }
+      const u = Math.round(best.u0 + best.len / 2)
+      const [x, z] = st.at(u, 0)
+      const hi = best.len >= 4 ? f.nav.nearestWalkable({ x, z }, 6) : null
+      stationUp[st.id] = hi ? [{ u, end: 1, level: f.level, x: hi.x, z: hi.z }] : []
+    } else
+      stationUp[st.id] = st.stairs.flatMap((s) => {
+        const [x, z] = st.at(s.u, 0)
+        const hi = floors[-1].nav.nearestWalkable({ x, z }, 25)
+        return hi ? [{ u: s.u, end: s.end, level: floors[-1].level, x: hi.x, z: hi.z }] : []
+      })
+    for (const up of stationUp[st.id]) {
+      const [x, z] = st.at(up.u, 0)
+      add(floorOfId(floors, up.level), { x: up.x, z: up.z, label: `Down to ${st.name} · Line 1`, to: { level: st.id, x, z } })
+    }
   }
   // shops, cafés and food on the wall of their unit; exits and stairs signed where they are
   for (const f of Object.values(floors)) {
     const place = placer(f.walls)
     for (const l of f.links) {
       const p = place(l.x, l.z, 2.6, 8)
-      if (p) f.signs.push({ ...p, text: l.to.level === 'standrew' ? 'St Andrew · Line 1' : l.to.level === 'path' ? 'Up · PATH' : 'Down · lower level', kind: l.to.level === 'standrew' ? 'station' : 'stairs' })
+      const st = stationOfLink(l)
+      if (p) f.signs.push({ ...p, text: st ? `${st.name} · Line 1` : l.to.level === 'path' ? 'Up · PATH' : 'Down · lower level', kind: st ? 'station' : 'stairs' })
     }
     for (const e of PATH.exits) {
       if (e.floor !== f.floor) continue
@@ -357,10 +382,13 @@ function buildWorld() {
       if (p) f.signs.push({ ...p, text: s.name, kind: s.cat })
     }
   }
-  return { floors, standrewUp }
+  return { floors, stationUp }
 }
+/** Stairs up from a station's platform: from the platform end at `u` to (x, z) on the PATH's `level`. */
+export type StationUp = { u: number; end: -1 | 1; level: PathLevel; x: number; z: number }
+const floorOfId = (floors: Record<FloorId, PathFloor>, level: PathLevel) => (level === 'path' ? floors[-1] : floors[-2])
 let world: ReturnType<typeof buildWorld> | null = null
-/** The PATH's floors and St Andrew's stairs up into it (built on first use). */
+/** The PATH's floors and the stations' stairs up into it (built on first use). */
 export function pathWorld() {
   return (world ??= buildWorld())
 }

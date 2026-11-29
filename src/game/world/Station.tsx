@@ -1,6 +1,6 @@
-// Line 1 under University Ave: Osgoode's entrances on the street at their real corners, and underground the island
-// platforms of Osgoode and St Andrew with trains arriving at each station's real departure times. Plain lettering
-// only (no operator logos); Line 1's yellow is its route colour in the open data.
+// Line 1: Osgoode's entrances on the street at their real corners, and underground the platform of Osgoode, St
+// Andrew, Union or King with trains arriving at each station's real departure times. Plain lettering only (no operator
+// logos); Line 1's yellow is its route colour in the open data.
 
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { navs } from '../runtime'
 import { ui, useStore } from '../store'
 import { pathWorld } from '../path'
-import { CEILING, OSGOODE, PLATFORM_LEN, ST_ANDREW, SUBWAY, torontoClock, trainAt, UNDER_Y, type Station as StationFrame } from '../subway'
+import { CEILING, OSGOODE, PLATFORM_LEN, stationById, SUBWAY, torontoClock, trainAt, type Station as StationFrame } from '../subway'
 
 const YELLOW = 0xd5c82b // Line 1's route colour (GTFS)
 
@@ -91,7 +91,8 @@ function Entrance({ x, z }: { x: number; z: number }) {
 }
 
 // ---------- underground ----------
-// Station-local frame: +x runs south along the platform (u), +z runs west (v = -z); floor at y 0.
+// Station-local frame: +x runs along the platform the way Finch-bound trains go (u), +z to their right (v = -z);
+// floor at y 0.
 const TERRAZZO = new THREE.MeshStandardMaterial({ color: 0xcfc9bd, roughness: 0.6 })
 const TACTILE = new THREE.MeshStandardMaterial({ color: 0xe8c43a, roughness: 0.8 })
 const BED = new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 1 })
@@ -186,9 +187,9 @@ export function subwayClock() {
   return { secs: clockBase.secs + (now - clockBase.at) / 1000, day: clockBase.day }
 }
 
-/** Where a station's stairs lead, by platform end: Osgoode's up to Queen St, St Andrew's into the PATH. */
+/** Where a station's stairs lead, by platform end: Osgoode's up to Queen St, the others' into the PATH. */
 const stationStairs = (st: StationFrame) =>
-  st === OSGOODE ? OSGOODE.stairs.map((s) => ({ ...s, label: 'Exit · Queen St W' })) : pathWorld().standrewUp.map((s) => ({ u: s.u, end: s.end, label: 'Up · PATH' }))
+  st === OSGOODE ? OSGOODE.stairs.map((s) => ({ ...s, label: 'Exit · Queen St W' })) : pathWorld().stationUp[st.id].map((s) => ({ u: s.u, end: s.end, label: 'Up · PATH' }))
 
 function Platform({ st }: { st: StationFrame }) {
   const HALF_BOX_L = st.halfBoxL
@@ -207,7 +208,7 @@ function Platform({ st }: { st: StationFrame }) {
           new THREE.MeshBasicMaterial({
             map: textTexture(
               [
-                { text: dir === 'sb' ? `Southbound · to ${SUBWAY.towards.sb}` : `Northbound · to ${SUBWAY.towards.nb}`, font: 'bold 40px "Helvetica Neue", Arial, sans-serif', color: '#ffffff', y: 40 },
+                { text: st.bound ? `${st.bound[dir]} · to ${SUBWAY.towards[dir]}` : `Trains to ${SUBWAY.towards[dir]}`, font: 'bold 40px "Helvetica Neue", Arial, sans-serif', color: '#ffffff', y: 40 },
                 { text: `via ${st.next[dir].slice(0, 2).join(', ')}`, font: '28px "Helvetica Neue", Arial, sans-serif', color: '#d5c82b', y: 92 },
               ],
               512,
@@ -232,6 +233,9 @@ function Platform({ st }: { st: StationFrame }) {
   const BL = HALF_BOX_L * 2
   const BW = st.halfBoxW
   const trackZ = (dir: 'sb' | 'nb') => -TRACK_V[dir]
+  /** Whether something `half` metres long, centred at x along the platform, would stand on a stairway. */
+  const onStairs = (x: number, half: number) =>
+    STAIRS.some((s) => x + half > Math.min(s.u - s.end * 0.6, s.u + s.end * 4.6) && x - half < Math.max(s.u - s.end * 0.6, s.u + s.end * 4.6))
   return (
     <group>
       {/* platform, tactile edges */}
@@ -272,13 +276,16 @@ function Platform({ st }: { st: StationFrame }) {
           </mesh>
         )),
       )}
-      {/* columns down the middle of the island, benches between them */}
+      {/* columns down the middle of the island, benches between them, none where a stairway is (Union's comes up
+          mid-platform) */}
       {Array.from({ length: Math.floor(L / 10) - 1 }, (_, i) => -L / 2 + 10 + i * 10).map((x) => (
         <group key={x}>
-          <mesh position={[x, CEILING / 2, 0]} material={COLUMN}>
-            <boxGeometry args={[0.6, CEILING, 0.6]} />
-          </mesh>
-          {Math.abs(x) < L / 2 - 15 && x % 20 === 0 && (
+          {!onStairs(x, 0.3) && (
+            <mesh position={[x, CEILING / 2, 0]} material={COLUMN}>
+              <boxGeometry args={[0.6, CEILING, 0.6]} />
+            </mesh>
+          )}
+          {Math.abs(x) < L / 2 - 15 && x % 20 === 0 && !onStairs(x + 5, 1) && (
             <mesh position={[x + 5, 0.45, 0]} material={SEAT}>
               <boxGeometry args={[2, 0.08, 0.5]} />
             </mesh>
@@ -287,7 +294,7 @@ function Platform({ st }: { st: StationFrame }) {
       ))}
       {/* the stairs up at each end, under an exit sign */}
       {STAIRS.map((st) => {
-        const out = st.end === 'south' ? 1 : -1
+        const out = st.end
         return (
           <group key={st.end} position={[st.u, 0, 0]}>
             {Array.from({ length: 14 }, (_, k) => (
@@ -333,7 +340,7 @@ function Platform({ st }: { st: StationFrame }) {
 
 export function Station() {
   const s = useStore(ui)
-  const st = s.level === 'osgoode' ? OSGOODE : s.level === 'standrew' ? ST_ANDREW : null
+  const st = stationById(s.level)
   const [cx, cz] = st ? st.at(0, 0) : [0, 0]
   return (
     <group>
@@ -341,7 +348,7 @@ export function Station() {
         <Entrance key={i} x={e.x} z={e.z} />
       ))}
       {st && (
-        <group position={[cx, UNDER_Y, cz]} rotation-y={-st.heading}>
+        <group position={[cx, st.y, cz]} rotation-y={-st.heading}>
           <Platform key={st.name} st={st} />
         </group>
       )}

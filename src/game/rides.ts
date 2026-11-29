@@ -4,10 +4,10 @@
 
 import { DATA, PLACES, REGIONS } from './level'
 import { inRegions } from './regions'
-import { floorOfLevel, LANDMARKS, pathWorld, placeName, type Link } from './path'
+import { floorOfLevel, LANDMARKS, PATH_STATIONS, pathWorld, placeName, type Link } from './path'
 import { cam, nav, player, requests, setLevel, type Level } from './runtime'
 import { distancesFrom, isPathLevel, planRoute } from './route'
-import { arrivalAt, nextDepartures, OSGOODE, ST_ANDREW, SUBWAY, TRAIN_LEN, trainAt, type Dir, type Station } from './subway'
+import { arrivalAt, nextDepartures, nextStation, OSGOODE, stationById, SUBWAY, TRAIN_LEN, trainAt, type Dir, type Station } from './subway'
 import { ENTRANCES, subwayClock } from './world/Station'
 import { ui, type RideAction } from './store'
 import type { Vehicle } from './traffic'
@@ -129,19 +129,17 @@ function openWay(x: number, z: number) {
 const STAIRS_REACH = 8
 const LINK_REACH = 5
 
-const stationOf = (level: Level) => (level === 'osgoode' ? OSGOODE : level === 'standrew' ? ST_ANDREW : null)
-const levelOf = (st: Station): Level => (st === OSGOODE ? 'osgoode' : 'standrew')
-/** The next station a Line 1 train reaches from `st` going `dir`, when the game has it. */
-const nextBuilt = (st: Station, dir: Dir) => (st === OSGOODE && dir === 'sb' ? ST_ANDREW : st === ST_ANDREW && dir === 'nb' ? OSGOODE : null)
+const stationOf = (level: Level) => stationById(level)
 
 /** A few steps onto the platform from the stairs at `u`, between two of the centre-line columns (every 10 m). */
 const clearOfColumns = (u: number) => Math.sign(u) * (Math.floor(Math.abs(u) / 10 - 0.5) * 10 + 5)
 
-/** Take stairs in the PATH: to the other floor, or down to St Andrew's platform (a few steps onto it). */
+/** Take stairs in the PATH: to the other floor, or down to a station's platform (a few steps onto it). */
 export function takeLink(l: Link) {
-  if (l.to.level === 'standrew') {
-    const [x, z] = ST_ANDREW.at(clearOfColumns(ST_ANDREW.toStation(l.to.x, l.to.z).u), 0)
-    setLevel('standrew', x, z)
+  const st = stationById(l.to.level)
+  if (st) {
+    const [x, z] = st.at(clearOfColumns(st.toStation(l.to.x, l.to.z).u), 0)
+    setLevel(st.id, x, z)
   } else setLevel(l.to.level, l.to.x, l.to.z)
 }
 
@@ -156,13 +154,13 @@ function stationActions(st: Station): RideAction[] {
   for (const dir of ['sb', 'nb'] as const) {
     const t = trainAt(dir, clock, st)
     if (!t?.doorsOpen) continue
-    // southbound trains stop on the west side (v < 0), northbound on the east
+    // Finch-bound trains stop on the right of the way they run (v < 0), Vaughan-bound on the left
     const nearEdge = dir === 'sb' ? p.v < -st.halfW + 2.5 : p.v > st.halfW - 2.5
     const [u0, u1] = dir === 'sb' ? [t.u - TRAIN_LEN, t.u] : [t.u, t.u + TRAIN_LEN]
     if (nearEdge && p.u > u0 && p.u < u1) out.push({ id: `board-${dir}`, label: `Board Line 1 to ${SUBWAY.towards[dir]}` })
   }
   if (st === OSGOODE && st.stairs.some((s) => Math.abs(p.u - s.u) < STAIRS_REACH)) out.push({ id: 'exit-station', label: 'Exit to Queen St W' })
-  if (st === ST_ANDREW && pathWorld().standrewUp.some((s) => Math.abs(p.u - s.u) < STAIRS_REACH)) out.push({ id: 'station-up', label: 'Up to the PATH' })
+  if (st !== OSGOODE && pathWorld().stationUp[st.id].some((s) => Math.abs(p.u - s.u) < STAIRS_REACH)) out.push({ id: 'station-up', label: 'Up to the PATH' })
   return out
 }
 
@@ -182,8 +180,8 @@ function pathActions(level: Level): RideAction[] {
 export type PathPlace = { id: string; group: 'Stations' | 'Towers' | 'Exits'; label: string; level: Level; x: number; z: number; link?: Link; dist: number }
 
 /**
- * The PATH's destinations from where the player stands, with walking distances (across the stairs): Union and St
- * Andrew's platform, the towers above, then each exit's nearest door, nearest first in each group. Unreachable ones
+ * The PATH's destinations from where the player stands, with walking distances (across the stairs): the Line 1
+ * platforms under it, the towers above, then each exit's nearest door, nearest first in each group. Unreachable ones
  * are left out.
  */
 export function pathPlaces(): PathPlace[] {
@@ -194,17 +192,12 @@ export function pathPlaces(): PathPlace[] {
     const d = dist(p.level, p)
     if (d < Infinity) out.push({ ...p, dist: d })
   }
-  // Union: the walkway nearest its Line 1 platform, on whichever level is nearer on foot
-  const union = LANDMARKS.find((l) => l.name === 'Union')!
-  const unionSpots = (['path', 'pathLower'] as const).flatMap((level) => {
-    const q = floorOfLevel(level)!.nav.nearestWalkable(union, 30)
-    return q ? [{ level, ...q, d: dist(level, q) }] : []
-  })
-  const u = unionSpots.sort((a, b) => a.d - b.d)[0]
-  if (u) add({ id: 'union', group: 'Stations', label: 'Union', level: u.level, x: u.x, z: u.z })
-  // St Andrew: the stairs down to its platform (taken on arrival)
-  const down = floorOfLevel('path')!.links.filter((l) => l.to.level === 'standrew').sort((a, b) => dist('path', a) - dist('path', b))[0]
-  if (down) add({ id: 'standrew', group: 'Stations', label: 'St Andrew · Line 1', level: 'path', x: down.x, z: down.z, link: down })
+  // each station: the nearest stairs down to its platform, on either floor (taken on arrival)
+  for (const st of PATH_STATIONS) {
+    const downs = (['path', 'pathLower'] as const).flatMap((level) => floorOfLevel(level)!.links.filter((l) => l.to.level === st.id).map((link) => ({ level, link, d: dist(level, link) })))
+    const down = downs.sort((a, b) => a.d - b.d)[0]
+    if (down) add({ id: st.id, group: 'Stations', label: `${st.name} · Line 1`, level: down.level, x: down.link.x, z: down.link.z, link: down.link })
+  }
   // each exit once, its nearest door
   const exits = new Map<string, PathPlace>()
   DOORS.forEach((d, i) => {
@@ -393,9 +386,11 @@ export function doAction(id: string, arg?: string) {
       break
     }
     case 'station-up': {
-      const p = ST_ANDREW.toStation(player.pos.x, player.pos.z)
-      const up = pathWorld().standrewUp.reduce((a, b) => (Math.abs(b.u - p.u) < Math.abs(a.u - p.u) ? b : a))
-      setLevel('path', up.x, up.z)
+      const st = stationOf(player.level)
+      if (!st || st === OSGOODE) return
+      const p = st.toStation(player.pos.x, player.pos.z)
+      const up = pathWorld().stationUp[st.id].reduce((a, b) => (Math.abs(b.u - p.u) < Math.abs(a.u - p.u) ? b : a))
+      setLevel(up.level, up.x, up.z)
       break
     }
     case 'board-sb':
@@ -405,7 +400,7 @@ export function doAction(id: string, arg?: string) {
       const dir = id === 'board-sb' ? 'sb' : 'nb'
       const clock = subwayClock()
       const t = trainAt(dir, clock, from)
-      const to = nextBuilt(from, dir)
+      const to = nextStation(from, dir)
       // to a station the game has, the ride takes as long as the real trip: the same train pulls in there on time
       const secs = to && t ? arrivalAt(dir, clock.secs + t.departsIn, clock, to) : null
       Object.assign(subwayRide, { dir, from, to: secs === null ? null : to, arriveAt: performance.now() + Math.max(5, secs ?? 7) * 1000 })
@@ -418,7 +413,7 @@ export function doAction(id: string, arg?: string) {
       ui.set({ subway: null, toast: `Back at ${from.name}` })
       // between two of the centre-line columns (they stand every 10 m)
       const [x, z] = from.at(5, 0)
-      setLevel(levelOf(from), x, z)
+      setLevel(from.id, x, z)
       break
     }
     case 'where-to':
@@ -458,7 +453,7 @@ export function doAction(id: string, arg?: string) {
         }
         break
       }
-      // stairs in the PATH: to the other floor, or down to St Andrew's platform
+      // stairs in the PATH: to the other floor, or down to a station's platform
       const m = /^link-(\d+)$/.exec(id)
       const l = m ? floorOfLevel(player.level)?.links[+m[1]] : null
       if (!l) return
@@ -483,7 +478,7 @@ export function refresh(force = false) {
       const v = subwayRide.dir === 'sb' ? -to.halfW + 1.2 : to.halfW - 1.2
       const [x, z] = to.at(5, v)
       subwayRide.dir = null
-      setLevel(levelOf(to), x, z)
+      setLevel(to.id, x, z)
       ui.set({ subway: null, toast: to.name })
     } else ui.set({ subway: { ...sw, arrived: true } })
   }

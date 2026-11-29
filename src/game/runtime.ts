@@ -10,17 +10,22 @@ import type { NavPages } from './tiling'
 import { settings, ui } from './store'
 import { PATH_CEILING, PATH_Y, pathWorld, type Link } from './path'
 import type { Leg } from './route'
-import { CEILING, OSGOODE, PLATFORM_LEN, ST_ANDREW, UNDER_Y, type Station } from './subway'
+import { CEILING, KING, OSGOODE, PLATFORM_LEN, ST_ANDREW, UNION, type Station } from './subway'
 
 export const PLAYER_RADIUS = 0.35
 export const PLAYER_HALF_HEIGHT = 0.5 // capsule cylinder half height; total height 1.7 m
 
-/** Walkable grids per level: the street, the two station platforms, and the PATH's two floors. */
+/** Walkable grids per level: the street, Line 1's four station platforms, and the PATH's two floors. */
 export const navs = {
   street: new TiledNav(navPages as NavPages, BOUNDS, REGIONS),
   osgoode: stationNav(OSGOODE),
   standrew: stationNav(ST_ANDREW),
-  // the PATH's floors are built the first time they're needed
+  king: stationNav(KING),
+  // Union's stairs come up mid-platform, where the PATH above lies over it: its grid waits for the PATH, which is
+  // built the first time it's needed, as are the PATH's floors
+  get union() {
+    return (unionNav ??= stationNav(UNION, pathWorld().stationUp.union))
+  },
   get path() {
     return pathWorld().floors[-1].nav
   },
@@ -28,14 +33,15 @@ export const navs = {
     return pathWorld().floors[-2].nav
   },
 }
+let unionNav: NavGrid | null = null
 /** The grid for the level the player is on (a live binding: importers always see the current one). */
 export let nav: GridNav = navs.street
 
 export type Level = keyof typeof navs
 /** Floor height of each level. */
-export const LEVEL_Y: Record<Level, number> = { street: 0, osgoode: UNDER_Y, standrew: UNDER_Y, path: PATH_Y[-1], pathLower: PATH_Y[-2] }
+export const LEVEL_Y: Record<Level, number> = { street: 0, osgoode: OSGOODE.y, standrew: ST_ANDREW.y, union: UNION.y, king: KING.y, path: PATH_Y[-1], pathLower: PATH_Y[-2] }
 /** Ceiling height above each level's floor (the camera stays under it). */
-export const LEVEL_CEILING: Record<Level, number> = { street: Infinity, osgoode: CEILING, standrew: CEILING, path: PATH_CEILING, pathLower: PATH_CEILING }
+export const LEVEL_CEILING: Record<Level, number> = { street: Infinity, osgoode: CEILING, standrew: CEILING, union: CEILING, king: CEILING, path: PATH_CEILING, pathLower: PATH_CEILING }
 
 /** Move the player between levels: the street, a station platform, or the PATH. */
 export function setLevel(level: Level, x: number, z: number) {
@@ -47,8 +53,11 @@ export function setLevel(level: Level, x: number, z: number) {
   ui.set({ level, hint: null })
 }
 
-/** On a station's platform the only walkable ground is the island: everything around it is blocked. */
-function stationNav(st: Station) {
+/**
+ * On a station's platform the only walkable ground is the island: everything around it is blocked, and so are
+ * stairs standing on it (`stairs`: their foot at u, climbing towards `end`).
+ */
+function stationNav(st: Station, stairs: { u: number; end: -1 | 1 }[] = []) {
   const big = 80
   const { rect, halfBoxL: BL, halfBoxW: BW, halfW: W } = st
   const blocked = [
@@ -56,6 +65,7 @@ function stationNav(st: Station) {
     rect(-BL - big, BL + big, W, BW + big),
     rect(-BL - big, -PLATFORM_LEN / 2, -W, W),
     rect(PLATFORM_LEN / 2, BL + big, -W, W),
+    ...stairs.map((s) => rect(Math.min(s.u - s.end * 0.6, s.u + s.end * 4.6), Math.max(s.u - s.end * 0.6, s.u + s.end * 4.6), -1.4, 1.4)),
   ].map((poly) => ({ poly }))
   const pts = rect(-BL, BL, -BW, BW)
   const xs = pts.map((p) => p[0])
@@ -90,7 +100,7 @@ export type Walk = {
 /** Dev builds only: `?at=x,z[,yaw]` starts somewhere else (for looking at a spot without walking there). */
 const AT = import.meta.env.DEV && typeof location !== 'undefined' ? /[?&]at=(-?[\d.]+),(-?[\d.]+)(?:,(-?[\d.]+))?/.exec(location.search) : null
 const START = AT ? { x: +AT[1], z: +AT[2], yaw: AT[3] ? +AT[3] : SPAWN.yaw } : SPAWN
-/** Dev builds only: `&level=path` (or osgoode, standrew, pathLower) starts underground at `at`. */
+/** Dev builds only: `&level=path` (or pathLower, or a station: osgoode, standrew, union, king) starts underground at `at`. */
 const LEVEL = import.meta.env.DEV && typeof location !== 'undefined' ? /[?&]level=(\w+)/.exec(location.search)?.[1] : null
 if (AT && LEVEL && LEVEL in navs) queueMicrotask(() => setLevel(LEVEL as Level, START.x, START.z))
 

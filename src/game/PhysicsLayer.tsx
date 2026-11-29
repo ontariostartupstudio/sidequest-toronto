@@ -12,7 +12,7 @@ import { tileData, tileState, useSolidTiles } from './world/tiles'
 import { Player } from './Player'
 import { traffic } from './world/Traffic'
 import { PATH_CEILING, pathWorld } from './path'
-import { CEILING, OSGOODE, PLATFORM_LEN, ST_ANDREW, UNDER_Y, type Station } from './subway'
+import { CEILING, LINE, PLATFORM_LEN, type Station } from './subway'
 import type { Ring } from './geom'
 import type { VehicleType } from './traffic'
 import { physicsReady, player } from './runtime'
@@ -38,8 +38,9 @@ export default function PhysicsLayer() {
     <Physics timeStep="vary" interpolate={false} gravity={[0, -20, 0]}>
       <WorldColliders />
       <TileColliders />
-      <StationColliders st={OSGOODE} />
-      <StationColliders st={ST_ANDREW} />
+      {LINE.map((st) => (
+        <StationColliders key={st.id} st={st} />
+      ))}
       <PathColliders />
       <TrafficBodies />
       <FirstStep />
@@ -223,18 +224,19 @@ function StationColliders({ st }: { st: Station }) {
     const BL = st.halfBoxL
     const BW = st.halfBoxW
     const rect = st.rect
-    const top = UNDER_Y + CEILING
+    const Y = st.y
+    const top = Y + CEILING
     return [
-      { pts: prism(st.platformRing, UNDER_Y - 1, UNDER_Y), g: G_GROUND },
-      { pts: prism(rect(-l, l, -w - 0.3, -w), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
-      { pts: prism(rect(-l, l, w, w + 0.3), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
-      { pts: prism(rect(-l - 0.3, -l, -w, w), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
-      { pts: prism(rect(l, l + 0.3, -w, w), UNDER_Y, UNDER_Y + 2.2), g: G_PROP },
+      { pts: prism(st.platformRing, Y - 1, Y), g: G_GROUND },
+      { pts: prism(rect(-l, l, -w - 0.3, -w), Y, Y + 2.2), g: G_PROP },
+      { pts: prism(rect(-l, l, w, w + 0.3), Y, Y + 2.2), g: G_PROP },
+      { pts: prism(rect(-l - 0.3, -l, -w, w), Y, Y + 2.2), g: G_PROP },
+      { pts: prism(rect(l, l + 0.3, -w, w), Y, Y + 2.2), g: G_PROP },
       { pts: prism(rect(-BL, BL, -BW, BW), top, top + 1), g: G_BUILDING },
-      { pts: prism(rect(-BL, BL, -BW - 1, -BW), UNDER_Y - 3, top), g: G_BUILDING },
-      { pts: prism(rect(-BL, BL, BW, BW + 1), UNDER_Y - 3, top), g: G_BUILDING },
-      { pts: prism(rect(-BL - 1, -BL, -BW - 1, BW + 1), UNDER_Y - 3, top), g: G_BUILDING },
-      { pts: prism(rect(BL, BL + 1, -BW - 1, BW + 1), UNDER_Y - 3, top), g: G_BUILDING },
+      { pts: prism(rect(-BL, BL, -BW - 1, -BW), Y - 3, top), g: G_BUILDING },
+      { pts: prism(rect(-BL, BL, BW, BW + 1), Y - 3, top), g: G_BUILDING },
+      { pts: prism(rect(-BL - 1, -BL, -BW - 1, BW + 1), Y - 3, top), g: G_BUILDING },
+      { pts: prism(rect(BL, BL + 1, -BW - 1, BW + 1), Y - 3, top), g: G_BUILDING },
     ]
   }, [st])
   return (
