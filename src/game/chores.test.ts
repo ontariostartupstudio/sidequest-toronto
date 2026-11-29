@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { DOG, DOG_REACH, SQUIRREL, SQUIRREL_TREES, lastSpot } from './chases'
-import { aimFlick, CELL, cleared, isFullDock, makeSnow, scrape, MIN_FLICK_PX, type ShovelDef } from './chores'
-import { critter, isOut, levelOf, mission, missionById, progress, scrapeAt, setHolding, snow, startMission, stepChase, stopMission, tossTreat } from './missions'
+import { addCrumbs, aimFlick, CALM_SECONDS, CELL, cleared, crumbLanding, FEED_REACH, isFullDock, makeFlock, makeSnow, scrape, stepFlock, MIN_FLICK_PX, type ShovelDef } from './chores'
+import { critter, flock, isOut, levelOf, mission, missionById, progress, scrapeAt, setHolding, snow, startMission, stepChase, stopMission, tossCrumbs, tossTreat } from './missions'
+import { pointInRing } from './geom'
+import { SQUARE } from './place'
 import { navs } from './runtime'
 
 const nav = navs.street
@@ -133,5 +135,95 @@ describe('Return the bike', () => {
     const ride = missionById('bike-return')!.ride!
     expect(isFullDock(ride, ride.full[0])).toBe(true)
     expect(isFullDock(ride, ride.free)).toBe(false)
+  })
+})
+
+describe('Feed the pigeons (P1-4 4c)', () => {
+  const m = missionById('pigeons')!
+  const def = m.pigeons!
+  const away = (d: number) => ({ x: def.bench.x, z: def.bench.z - d }) // north of the bench, towards the pool deck
+
+  it('stands at a real bench on Nathan Phillips Square, by the pool, with the senior on walkable paving', () => {
+    expect(SQUARE.benches.some((b) => Math.hypot(b.x - def.bench.x, b.z - def.bench.z) < 0.1)).toBe(true)
+    expect(pointInRing(def.bench.x, def.bench.z, SQUARE.plaza)).toBe(true)
+    expect(nav.walkableAt(m)).toBe(true)
+    expect(m.figure).toBeTruthy()
+    // close enough to toss from the paving in front of it
+    expect(Math.hypot(m.x - def.bench.x, m.z - def.bench.z)).toBeLessThan(FEED_REACH)
+  })
+
+  it('comes out at lunchtime on dry days only', () => {
+    const at = (h: number, min = 0) => Date.parse(`2026-11-25T${String(h + 5).padStart(2, '0')}:${String(min).padStart(2, '0')}:00Z`) // Toronto is UTC-5
+    expect(isOut(m, at(12, 30), 'cloudy')).toBe(true)
+    expect(isOut(m, at(11, 45), 'clear')).toBe(true)
+    expect(isOut(m, at(11, 0), 'clear')).toBe(false)
+    expect(isOut(m, at(14, 15), 'clear')).toBe(false)
+    expect(isOut(m, at(12, 30), 'rain')).toBe(false)
+    expect(isOut(m, at(12, 30), 'snow')).toBe(false)
+  })
+
+  it('a flick up the screen throws straight ahead; longer goes further; a feeble one throws nothing', () => {
+    const from = { x: 0, z: 0 }
+    const north = crumbLanding({ dx: 0, dy: -100, ms: 200 }, 0, from)!
+    expect(north.z).toBeLessThan(-3)
+    expect(Math.abs(north.x)).toBeLessThan(0.01)
+    const east = crumbLanding({ dx: 0, dy: -100, ms: 200 }, -Math.PI / 2, from)!
+    expect(east.x).toBeGreaterThan(3)
+    // to the right of the screen while facing north is east
+    expect(crumbLanding({ dx: 100, dy: 0, ms: 200 }, 0, from)!.x).toBeGreaterThan(3)
+    expect(Math.hypot(crumbLanding({ dx: 0, dy: -160, ms: 200 }, 0, from)!.z)).toBeGreaterThan(Math.hypot(north.z))
+    expect(crumbLanding({ dx: 0, dy: -20, ms: 200 }, 0, from)).toBeNull()
+    expect(crumbLanding({ dx: 0, dy: -150, ms: 900 }, 0, from)).not.toBeNull()
+    expect(crumbLanding({ dx: 0, dy: -150, ms: 2000 }, 0, from)).toBeNull()
+  })
+
+  it('crumbs by the bench keep the flock on it; crumbs well away, kept coming, clear it for long enough', () => {
+    const near = makeFlock(def)
+    addCrumbs(near, away(1))
+    let calm = false
+    for (let t = 0; t < 12 && !calm; t += 0.05) calm = stepFlock(near, def, 0.05)
+    expect(calm).toBe(false)
+    // the flock follows crumbs 8 m off and comes home once they're eaten: one handful isn't quite enough, two are
+    const fl = makeFlock(def)
+    addCrumbs(fl, away(8))
+    let best = 0
+    for (let t = 0; t < 12; t += 0.05) {
+      stepFlock(fl, def, 0.05)
+      best = Math.max(best, fl.calm)
+    }
+    expect(best).toBeGreaterThan(1)
+    expect(best).toBeLessThan(CALM_SECONDS)
+    const two = makeFlock(def)
+    addCrumbs(two, away(8))
+    calm = false
+    let t = 0
+    for (; t < 15 && !calm; t += 0.05) {
+      if (Math.abs(t - 3) < 0.025) addCrumbs(two, { x: def.bench.x + 6, z: def.bench.z - 6 })
+      calm = stepFlock(two, def, 0.05)
+    }
+    expect(calm).toBe(true)
+    // and they're all home again once the crumbs are gone
+    for (let k = 0; k < 400; k++) stepFlock(two, def, 0.05)
+    expect(two.birds.every((b) => Math.hypot(b.x - b.home.x, b.z - b.home.z) < 0.2)).toBe(true)
+  })
+
+  it('tosses only near the bench; one into the pool says so and feeds nobody', () => {
+    progress.set({ thanks: 0, done: {} })
+    startMission('pigeons', { level: 'street', x: m.x, z: m.z })
+    expect(mission.get().stage).toBe('feed')
+    const from = { x: m.x, z: m.z }
+    tossCrumbs({ dx: 0, dy: -100, ms: 200 }, 0, from)
+    expect(flock.now!.crumbs).toHaveLength(0) // not near yet (the world sets `near`)
+    mission.set({ near: true })
+    // facing north from the bench's front, a long flick lands in the pool
+    tossCrumbs({ dx: 0, dy: -150, ms: 200 }, 0, { x: def.bench.x, z: def.bench.z - 6 })
+    expect(mission.get().wide).toBe('pool')
+    expect(flock.now!.crumbs).toHaveLength(0)
+    // facing east, onto the paving
+    tossCrumbs({ dx: 0, dy: -110, ms: 200 }, -Math.PI / 2, from)
+    expect(mission.get().wide).toBeNull()
+    expect(flock.now!.crumbs).toHaveLength(1)
+    expect(nav.walkableAt(flock.now!.crumbs[0])).toBe(true)
+    stopMission()
   })
 })

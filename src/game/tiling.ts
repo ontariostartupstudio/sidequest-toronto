@@ -51,6 +51,8 @@ export type WorldIndex = {
   pathTowers: PathTower[]
   /** overhead signs at the PATH's junctions */
   pathSigns: PathSign[]
+  /** Nathan Phillips Square: drawn by world/Ground.tsx (paving, lawns) and world/Square.tsx (the pool, the arches) */
+  square: { name: string; plaza: Ring; lawns: Ring[]; pool: Ring; arches: number[][] }
 }
 
 /**

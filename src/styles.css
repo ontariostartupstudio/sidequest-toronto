@@ -949,6 +949,14 @@ button.pick {
 .flick-pad p span {
   color: #5b6676;
 }
+/* phones: the hint above the pad, the full width (beside it, the room left of the action buttons is a sliver) */
+@media (max-width: 520px) {
+  .flick-pad {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    padding-right: max(24px, var(--safe-r));
+  }
+}
 .scrape-layer {
   position: absolute;
   inset: 0;

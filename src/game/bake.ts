@@ -9,7 +9,7 @@ import { houseFor, onSideStreet, type House } from './houses'
 import type { Footprint, Road } from './level'
 import { NAV_CELL, NAV_INFLATE, PAGE, TILE, tileKey, type Awning, type Hull, type Mural, type NavPages, type PathDoor, type PathSign, type PathTower, type SignLine, type TileBuilding, type TileData, type WorldIndex } from './tiling'
 import { NavGrid } from './nav'
-import { BOUNDS, BUILDINGS, DATA, FURNITURE, HOUSES, isDowntown, OBSTACLES, OUTSIDE, PROPS, REGIONS, ROADS, SIGNS } from './place'
+import { BOUNDS, BUILDINGS, DATA, FURNITURE, HOUSES, isDowntown, OBSTACLES, OUTSIDE, PROPS, REGIONS, ROADS, SIGNS, SQUARE } from './place'
 import { PATH, PATH_STATIONS, pathWorld, type FloorId, type PathFloor } from './path'
 import towersData from './data/towers.json'
 import { pathLength } from './nav'
@@ -269,6 +269,12 @@ export type ExitOutcome = 'door' | 'shares a door' | 'not in the PATH built so f
 
 type Reached = ReturnType<typeof reachableFromStAndrew>
 
+/** For an exit OSM leaves unnamed: the named building it comes up inside (City Hall, First Canadian Place…), if any. */
+function buildingAt(x: number, z: number): string | null {
+  const b = BUILDINGS.find((b) => pointInRing(x, z, b.poly))
+  return (b && towersData.towers.find((t) => pointInRing(t.x, t.z, b.poly))?.name) ?? null
+}
+
 function pathDoors(walk: NavGrid, reached: Reached) {
   const { floors } = pathWorld()
   const named = namedStreets(ROADS)
@@ -310,7 +316,7 @@ function pathDoors(walk: NavGrid, reached: Reached) {
     const spots = [0.3, 0.9, 1.5].flatMap((o) => [1.3, -1.3, 2, -2, 3, -3, 4, -4].map((s) => ({ x: street.x + nx * o + nz * s, z: street.z + nz * o - nx * s })))
     const sign = spots.find((p) => walk.walkableAt(p)) ?? { x: street.x + nx * 1.2, z: street.z + nz * 1.2 }
     doors.push({
-      name: e.name ?? streetName(named, street.x, street.z),
+      name: e.name ?? buildingAt(tx, tz) ?? streetName(named, street.x, street.z),
       x: r2(street.x),
       z: r2(street.z),
       nx: r2(nx),
@@ -494,6 +500,7 @@ export function bakeWorld() {
   for (const r of ROADS) ground(bbox(r.line), (r.w + 44) / 2)
   for (const t of DATA.tracks) ground(bbox(t), 1)
   for (const p of DATA.parks) ground(bbox(p.poly), 0)
+  ground(bbox(SQUARE.plaza), 0)
   const tileList = [...tiles.keys()].sort()
   // how far each tile's things reach outside its square (things belong to the tile of their centre): the streamer
   // draws and collides with a tile this much further out, so nothing inside the fog is ever left out. Per tile, so
@@ -545,6 +552,7 @@ export function bakeWorld() {
     pathDoors: doors.doors,
     pathTowers: towers,
     pathSigns: signs,
+    square: { name: SQUARE.name, plaza: SQUARE.plaza.map(([x, z]) => [r2(x), r2(z)] as Pt), lawns: SQUARE.lawns.map(ring2), pool: ring2(SQUARE.pool), arches: SQUARE.arches },
   }
   return { index, nav: navPages(walk), tiles, exits: doors.outcomes }
 }

@@ -11,6 +11,8 @@ import { Critter } from './world/Critter'
 import { Guide } from './world/Guide'
 import { Errand } from './world/Errand'
 import { Chores } from './world/Chores'
+import { Square } from './world/Square'
+import { Pigeons } from './world/Pigeons'
 import { Precipitation } from './world/Precipitation'
 import { PathDoors } from './world/PathDoors'
 import { Skyline } from './world/Skyline'
@@ -67,11 +69,13 @@ export function WorldVisuals() {
         <Skyline />
         <FarTowers />
         <PathDoors />
+        <Square />
         <Precipitation />
         <Critter />
         <Guide />
         <Errand />
         <Chores />
+        <Pigeons />
       </group>
       <Station />
       <Path />

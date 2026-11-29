@@ -14,6 +14,7 @@ const BBOX = '43.6410,-79.3930,43.6540,-79.3740' // the same box as import-path.
 const KEEP = [
   { minX: 1040, maxX: 2180, minZ: -100, maxZ: 700 },
   { minX: 1400, maxX: 2180, minZ: 700, maxZ: 920 },
+  { minX: 1430, maxX: 1830, minZ: -315, maxZ: -100 }, // under Nathan Phillips Square to City Hall
 ]
 
 const block = JSON.parse(readFileSync(fileURLToPath(new URL('../src/game/data/queen-west.json', import.meta.url)), 'utf8'))
