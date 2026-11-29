@@ -134,11 +134,11 @@ the raccoon heist (3c) as the only mission; the cat (3d) and the shovel (3e) mov
 | 13 | A lost mitten | Find it | Queen & Augusta, west towards Bathurst | 0°C or colder | 2 (built) |
 | 14 | A dropped phone | Find it | PATH under the TD Centre | Weekdays 8 am–6 pm | 2 (built) |
 | 15 | The dog's lost tag | Find it | Perry Lane, from Bathurst | 8 am–7 pm | 2 (built) |
-| 16 | Off the leash: a dog bolts; hold still and it comes back | Chase | Queen & Spadina | Day | 3 |
-| 17 | Bagel thief: a squirrel runs up a fence | Chase | Osgoode Hall lawn | Day | 3 |
-| 18 | Return a stranger's bike to a dock with space | Ride | Bike Share docks | Not in snow | 3 |
-| 19 | Save the cat (was 3d; opens Wolseley St) | Hand-built | Wolseley St | After dark or 0°C and below | 3 |
-| 20 | Shovel for a stranger (was 3e) | Hand-built | Queen & Augusta | Snow | 3 |
+| 16 | Off the leash: a puppy bolts; stop close by, crouch, and it comes back | Chase | Queen & Spadina, north side | 8 am–7 pm | 3 (built) |
+| 17 | Bagel thief: a squirrel runs tree to tree, then up one | Chase | Osgoode Hall lawn | 8 am–5 pm | 3 (built) |
+| 18 | Return a stranger's bike to a dock with space | Ride | Queen & John → the dock by Spadina | Not in snow | 3 (built) |
+| 19 | Save the cat: flick treats up to coax it off a porch roof | Hand-built | Wolseley St, by Ace Lane | After dark (5 pm–7 am) or 0°C and below | 3 (built) |
+| 20 | Shovel for a stranger: scrape the stop clear before the plow | Hand-built, timed (1:00) | The westbound stop at Queen & Augusta | Snowing or snow on the ground | 3 (built) |
 
 **Batch 1 · Show the way (built).** Sign-off sample: https://claude.ai/artifact/FusDp1b6Z1Bc4JvKAxGdbM; Bach
 signed it off with the recommended picks ("Yes, start batch 1"). Someone lost waits at the marker, turned towards
@@ -166,6 +166,22 @@ leads to whoever is waiting, never to the lost thing. Missions can now come out 
 or freezing rain counts as cold). Changed from the sample: the mitten's owner waits at Queen & Augusta instead of
 Lam's, and the keys' pin stands on the Queen & Bathurst north-west corner (three of Lam's pins in one spot was a
 pile-up).
+
+**Batch 3 · Chase and ride (built).** Sign-off sample: https://claude.ai/artifact/199HSj9p9rapaRBVSmFzLL; Bach signed
+it off with the recommended picks ("Yes, build batch 3"). The raccoon's chase now drives any animal (`chases.ts`:
+route, speed, spots, hold words; `world/Critter.tsx` draws the raccoon, the squirrel or the puppy). The squirrel
+runs three trees on the Osgoode Hall lawn (drawn by the game; the lawn's own aren't in the open data) and is held
+under the third. The puppy runs laps of the north sidewalk east of Spadina while you come at it (within 6 m), and
+comes back if you stop within 16 m, crouch on the hold pad and keep still; moving or letting go and it bolts again.
+Return the bike hands you a Bike Share bike; the docks by John and by Osgoode read Full and turn it away, the one by
+Spadina reads 4 free (made-up fullness: the game has the real docks, not their live counts). Save the cat: an orange
+tabby on a porch roof on Wolseley St; flick up from the pad towards her and each treat that reaches her brings her a
+hop down (roof edge, porch post, sidewalk); a toss that goes wide says which way. Shovel: the westbound Augusta stop
+under half-metre cells of snow; drag across the street view to scrape (along the whole drag, so a quick swipe
+works), 85 % clear to finish, a minute before the plow (late still counts, fewer Thanks). Wolseley St opened: a third
+playable rectangle up Bathurst to Wolseley and east past Ace Lane (`import-block.mjs` REGIONS; the houses there moved
+from context to playable; re-baked). The street-life import wasn't re-run (it re-downloads), so Wolseley has houses
+and porches but no new bins or signs.
 
 ### Step 2 detail
 
@@ -484,6 +500,11 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
    inside a westbound streetcar's stopping envelope: the streetcar stops for the player ahead, and the player's walk
    waits for the vehicle in the way, then gives up. Stepping away frees it. Seen in the batch 1 smoke walks; predates
    batch 1 (the fix is a wider kerb margin in the nav bake, or the vehicle check ignoring a car stopped for you).
+6. A tap from Queen to Wolseley St costs one slow path search (about 30 ms on a laptop, so roughly three times that
+   on a phone). The coarse grid (4 m cells) counts the fenced back yards behind the Wolseley houses as a way
+   through, the corridor search along that route finds none, and the whole-map search runs. The fix is coarse cells
+   that know which of their parts connect (a flood fill per cell at bake time). The nav test allows that one walk
+   40 ms instead of 30.
 
 ## Post-launch ideas (not scheduled)
 
@@ -688,9 +709,16 @@ Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's 
   midday at any hour and in any weather: it used to take the outdoor night's light and turn dark blue.
 - 2026-11-26 — Batch 2 sample published and signed off (Bach: "Yes, build batch 2"); the five deliveries and three
   Find its built on `batch-2/deliver-and-find` (see the Batch 2 note under the mission table).
+- 2026-11-27 — Batch 2 merged (PR #17). Its production smoke run never started: GitHub refused the job ("recent
+  account payments have failed or your spending limit needs to be increased" on the organization). Batch 3 sample
+  signed off (Bach: "Yes, build batch 3") and built on `batch-3/chase-and-ride`. Bach on the look: "the menu etc are
+  very Claude like", "make it more game-like"; three looks published for a pick
+  (https://claude.ai/artifact/G9GH3e9QWsvABMC2BjLHdR).
 - 2026-11-27 — P1-4 plan approved (Bach: "Approve my picks"). Trimmed to the map work and the fogged map, since
   batches 1 and 2 built three of its four missions; Feed the pigeons joins the mission table with the square (4c).
   4a (streets John → Yonge, the rest of the connected PATH) started on `phase-1/p1-4-plan`.
 - 2026-11-28 — 4a up as PR #20. Bach: "Go on to 4b". 4b (Union and King on Line 1) built on `phase-1/p1-4b`,
   stacked on 4a. GitHub Actions has refused every run since 2026-11-27 05:12 UTC, on `main` and every PR (the
   organization's billing), so the preview smoke ran from a laptop against each PR's Vercel preview instead.
+- 2026-11-28 — PRs #20 and #21 merged (Bach: "Merge both"). Batch 3 (PR #18) rebased onto them and re-baked
+  (Bach: "Rebase #18, merge, then 4c"), so 4c's pigeons can use Save the cat's flick.

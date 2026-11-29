@@ -3,8 +3,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { PLACES, streetNameAt } from '../game/level'
-import { LAST_SPOT, levelOf, liveMarkers, mission, missionById, MISSIONS, pickUp, progress, rewardOf, setHolding, startMission, stopMission, stopsOf, thanksOf } from '../game/missions'
+import { levelOf, type MissionState, liveMarkers, mission, missionById, MISSIONS, pickUp, progress, rewardOf, scrapeAt, setHolding, startMission, stopMission, stopsOf, thanksOf, tossTreat } from '../game/missions'
 import { HEAT_WORDS, nextStop } from '../game/errand'
+import { lastSpot, RACCOON, type ChaseDef } from '../game/chases'
 import { showWay } from '../game/guideWay'
 import { CHARACTER_ZONE, THUMB_ZONE } from './layout'
 import { KIND_COLOR } from '../game/Markers'
@@ -333,6 +334,8 @@ function MissionSheet() {
           onClick={() => {
             ui.set({ openMarker: null })
             startMission(m.id, { level: player.level, x: player.pos.x, z: player.pos.z })
+            // returning a bike: it's handed to you
+            if (m.ride) doAction('bike')
           }}
         >
           {m.verb}
@@ -357,6 +360,16 @@ function ObjectiveLine() {
     ? s.late
       ? `${g.to.label} · missed it, keep going`
       : g.to.label
+    : s.stage === 'ride'
+      ? m.ride!.label
+      : s.stage === 'coax'
+        ? s.treats >= m.cat!.steps.length - 1
+          ? "Here she comes!"
+          : `${s.near ? 'Flick a treat up to her' : 'Stand in front of the porch'} · ${s.treats} of ${m.cat!.steps.length - 1}`
+        : s.stage === 'scrape'
+          ? s.near
+            ? `Drag across the snow · ${Math.round(s.clear * 100)} % clear${s.late ? ' · the plow came, keep going' : ''}`
+            : 'The westbound stop at Augusta'
     : s.stage === 'find'
       ? f!.label
       : s.stage === 'deliver'
@@ -365,19 +378,13 @@ function ObjectiveLine() {
           : d
             ? d.label
             : f!.back
-        : s.stage === 'hold'
-          ? s.startled
-            ? 'Too soon! Hold still'
-            : 'Cornered! Hold still'
-          : s.running
-            ? `It's running · ${Number.isFinite(s.ahead) ? `${s.ahead} m ahead` : 'up on the street'}`
-            : `Hiding · ${Number.isFinite(s.ahead) ? `${s.ahead} m` : 'up on the street'} · spot ${s.spot} of ${LAST_SPOT}`
-  const seconds = g?.seconds ?? d?.seconds
+        : chaseLine(m.chase ?? RACCOON, s)
+  const seconds = g?.seconds ?? d?.seconds ?? m.shovel?.seconds
   /** "Which way?": to where they're going, or the nearest person still waiting (not to a lost thing: that's the game) */
   const way = () => {
     const p = { level: player.level, x: player.pos.x, z: player.pos.z }
-    const to = g ? g.to : nextStop(stopsOf(m), p)
-    const words = to ? showWay(to, g?.way ?? d?.way ?? f!.way) : null
+    const to = g ? g.to : m.ride ? { level: 'street' as const, ...m.ride.free } : nextStop(stopsOf(m), p)
+    const words = to ? showWay(to, g?.way ?? d?.way ?? m.ride?.way ?? f!.way) : null
     if (words) ui.set({ toast: words })
   }
   const wayButton = (
@@ -412,7 +419,105 @@ function ObjectiveLine() {
         </div>
       )}
       {s.stage === 'find' && <HeatMeter />}
+      {s.stage === 'ride' && <div className="guide-row">{wayButton}</div>}
     </>
+  )
+}
+
+/** The cat: flick up from the pad towards her to toss a treat; a toss that goes wide says which way. */
+function FlickPad() {
+  const s = useStore(mission)
+  const start = useRef<{ x: number; y: number; t: number } | null>(null)
+  if (s.stage !== 'coax' || !s.near) return null
+  const m = missionById(s.id)!.cat!
+  if (s.treats >= m.steps.length - 1) return null
+  const catOnScreen = () => {
+    const at = m.steps[s.treats]
+    const camera = cam.camera
+    const el = document.getElementById('game')
+    if (!camera || !el) return null
+    const v = new THREE.Vector3(at.x, at.y + 0.2, at.z).project(camera)
+    const r = el.getBoundingClientRect()
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }
+  }
+  return (
+    <div className="flick-pad">
+      <div
+        className="flick"
+        data-testid="flick"
+        role="button"
+        aria-label="Toss a treat up to the cat (or press T)"
+        tabIndex={0}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId)
+          start.current = { x: e.clientX, y: e.clientY, t: performance.now() }
+        }}
+        onPointerUp={(e) => {
+          const a = start.current
+          start.current = null
+          const cat = catOnScreen()
+          if (!a || !cat) return
+          tossTreat({ dx: e.clientX - a.x, dy: e.clientY - a.y, ms: performance.now() - a.t }, { dx: cat.x - a.x, dy: cat.y - a.y })
+        }}
+        onKeyDown={(e) => {
+          // keyboard: a straight toss at her
+          if (e.key !== 't' && e.key !== 'T' && e.key !== 'Enter') return
+          const cat = catOnScreen()
+          const el = e.currentTarget.getBoundingClientRect()
+          if (!cat) return
+          const a = { x: el.left + el.width / 2, y: el.top + el.height / 2 }
+          const k = 120 / Math.max(1, Math.hypot(cat.x - a.x, cat.y - a.y))
+          tossTreat({ dx: (cat.x - a.x) * k, dy: (cat.y - a.y) * k, ms: 200 }, { dx: cat.x - a.x, dy: cat.y - a.y })
+        }}
+      >
+        <span aria-hidden="true">↑</span>
+      </div>
+      <p>
+        <b>{s.wide === 'short' ? 'Flick harder' : s.wide ? `A little to the ${s.wide === 'left' ? 'right' : 'left'}` : 'Flick up towards her'}</b>
+        <span>a treat that reaches her brings her a hop closer</span>
+      </p>
+    </div>
+  )
+}
+
+/** The shovel: drag across the snow on screen to scrape it off (while you're at the stop). */
+function ScrapeLayer() {
+  const s = useStore(mission)
+  const down = useRef(false)
+  /** where the last sample of this drag hit the ground: the blade scrapes the whole way from there */
+  const last = useRef<{ x: number; z: number } | null>(null)
+  if (s.stage !== 'scrape' || !s.near) return null
+  const at = (x: number, y: number) => {
+    const camera = cam.camera
+    const el = document.getElementById('game')
+    if (!camera || !el) return
+    const r = el.getBoundingClientRect()
+    const ndc = new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1)
+    const ray = new THREE.Raycaster()
+    ray.setFromCamera(ndc, camera)
+    const hit = new THREE.Vector3()
+    if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) return
+    // a quick swipe reports the finger only every few dozen pixels: scrape every quarter metre along the way
+    const from = last.current ?? { x: hit.x, z: hit.z }
+    const n = Math.max(1, Math.ceil(Math.hypot(hit.x - from.x, hit.z - from.z) / 0.25))
+    for (let i = 1; i <= n; i++) scrapeAt({ x: from.x + ((hit.x - from.x) * i) / n, z: from.z + ((hit.z - from.z) * i) / n })
+    last.current = { x: hit.x, z: hit.z }
+  }
+  return (
+    <div
+      className="scrape-layer"
+      data-testid="scrape"
+      aria-label="Drag across the snow to scrape it"
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        down.current = true
+        last.current = null
+        at(e.clientX, e.clientY)
+      }}
+      onPointerMove={(e) => down.current && at(e.clientX, e.clientY)}
+      onPointerUp={() => (down.current = false)}
+      onPointerCancel={() => (down.current = false)}
+    />
   )
 }
 
@@ -463,6 +568,18 @@ function HeatMeter() {
       )}
     </>
   )
+}
+
+/** The chase's objective line, by animal. */
+function chaseLine(c: ChaseDef, s: MissionState): string {
+  const away = Number.isFinite(s.ahead) ? `${s.ahead} m` : 'up on the street'
+  if (c.comeBack) {
+    if (s.stage === 'hold') return s.holding ? `It's coming back · ${away} · hold still` : 'Stop here, crouch and hold still'
+    return s.running ? `It thinks it's a game · ${away} ahead` : `Sniffing about · ${away} · stop close by`
+  }
+  if (s.stage === 'hold') return s.startled ? 'Too soon! Hold still' : c.animal === 'squirrel' ? 'Up the tree! Hold still under it' : 'Cornered! Hold still'
+  if (s.running) return `It's running · ${Number.isFinite(s.ahead) ? `${s.ahead} m ahead` : 'up on the street'}`
+  return `${c.animal === 'squirrel' ? 'At a tree' : 'Hiding'} · ${away} · spot ${s.spot} of ${lastSpot(c)}`
 }
 
 /** A timed one: the seconds left, as a ring that empties. */
@@ -518,9 +635,10 @@ function FollowChip() {
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
-/** Cornered: hold a thumb down (or Space) until it drops the lunch. Letting go too soon starts it again. */
+/** Cornered (or, for the dog, crouched): hold a thumb down (or Space) until it's done. Letting go too soon starts it again. */
 function HoldPad() {
   const s = useStore(mission)
+  const words = (missionById(s.id)?.chase ?? RACCOON).hold
   const first = useRef(!hintSeen('hold'))
   useEffect(() => {
     if (s.stage !== 'hold') return
@@ -549,7 +667,7 @@ function HoldPad() {
         type="button"
         className="hold"
         data-testid="hold"
-        aria-label="Hold until the raccoon drops the lunch"
+        aria-label={words.aria}
         aria-pressed={s.holding}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -580,8 +698,8 @@ function HoldPad() {
         <span>Hold</span>
       </button>
       <p>
-        <b>{first.current ? 'Press and hold here' : 'Hold until it drops the lunch'}</b>
-        <span>let go and it runs about again</span>
+        <b>{first.current ? 'Press and hold here' : words.label}</b>
+        <span>{words.sub}</span>
       </p>
     </div>
   )
@@ -1088,6 +1206,8 @@ export function Hud() {
 
   return (
     <div className="hud">
+      {/* first, so every other piece of the HUD sits above it */}
+      <ScrapeLayer />
       <Joystick />
       <OffscreenMarkersOnStreet />
       {/* the place chip, with the objective line under it however many lines the chip takes */}
@@ -1148,6 +1268,7 @@ export function Hud() {
       <MissionSheet />
       <DoneSheet />
       <HoldPad />
+      <FlickPad />
       <SettingsSheet />
     </div>
   )

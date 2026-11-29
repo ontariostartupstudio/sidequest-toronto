@@ -10,6 +10,8 @@ import { distancesFrom, isPathLevel, planRoute } from './route'
 import { arrivalAt, nextDepartures, nextStation, OSGOODE, stationById, SUBWAY, TRAIN_LEN, trainAt, type Dir, type Station } from './subway'
 import { ENTRANCES, subwayClock } from './world/Station'
 import { ui, type RideAction } from './store'
+import { isFullDock } from './chores'
+import { completeMission, mission, missionById } from './missions'
 import type { Vehicle } from './traffic'
 import { traffic } from './world/Traffic'
 
@@ -335,9 +337,18 @@ export function doAction(id: string, arg?: string) {
       lockedBike.at = null
       player.ride = { kind: 'bike' }
       break
-    case 'dock':
+    case 'dock': {
+      // returning a stranger's bike: a dock marked full won't take it; any other finishes the mission
+      const m = mission.get()
+      const ride = missionById(m.id)?.ride
+      if (m.stage === 'ride' && ride && isFullDock(ride, { x: player.pos.x, z: player.pos.z })) {
+        ui.set({ toast: 'This dock is full: no free spots' })
+        break
+      }
       player.ride = null
+      if (m.stage === 'ride' && ride) completeMission()
       break
+    }
     case 'lock':
       lockedBike.at = { x: player.pos.x, z: player.pos.z }
       player.ride = null

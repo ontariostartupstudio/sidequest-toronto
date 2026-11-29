@@ -7,6 +7,8 @@ import type { MarkerDef, MarkerKind } from './level'
 import type { Level } from './runtime'
 import { resetGuide, type FollowMode, type GuideDef, type Outfit, type Spot, type WaitWhy } from './guide'
 import { canPick, resetCarry, type DeliveryDef, type FindDef, type Heat, type Stop } from './errand'
+import { DOG, DOG_REACH, DOG_TROT, lastSpot, RACCOON, RACCOON_PATH, SQUIRREL, type ChaseDef } from './chases'
+import { aimFlick, cleared, CLEAR_ENOUGH, makeSnow, scrape, type CatDef, type Flick, type RideDef, type ShovelDef, type Snow, type XZ } from './chores'
 import { gameNow, torontoHM } from './timeOfDay'
 import { weatherNow, type Kind } from './weather'
 
@@ -26,12 +28,29 @@ export type MissionId =
   | 'mitten'
   | 'phone'
   | 'dog-tag'
+  | 'off-leash'
+  | 'bagel-thief'
+  | 'bike-return'
+  | 'cat'
+  | 'shovel'
 
 /**
  * When a mission is out: weekdays only, between two Toronto hours (wrapping past midnight), in some weather, at or
  * below a temperature (with no reading, snow or freezing rain counts as cold enough).
  */
-export type When = { weekdays?: boolean; from?: number; to?: number; weather?: Kind[]; maxTemp?: number }
+export type When = {
+  weekdays?: boolean
+  from?: number
+  to?: number
+  weather?: Kind[]
+  /** out in any weather but these */
+  except?: Kind[]
+  maxTemp?: number
+  /** snowing, or snow on the ground */
+  snowy?: boolean
+  /** out when any of these is (after dark, or freezing) */
+  any?: When[]
+}
 
 export type MissionDef = MarkerDef & {
   id: MissionId
@@ -45,6 +64,14 @@ export type MissionDef = MarkerDef & {
   delivery?: DeliveryDef
   /** a Find it: what's lost, and where */
   find?: FindDef
+  /** a chase: the animal and its route */
+  chase?: ChaseDef
+  /** return a Bike Share bike to a dock with space */
+  ride?: RideDef
+  /** coax a cat down with tossed treats */
+  cat?: CatDef
+  /** scrape a stop clear of snow */
+  shovel?: ShovelDef
   /** whoever posted it, waiting at the marker (a Show the way mission's is the guide's outfit) */
   figure?: Outfit
   /** who posted it, for the card's tag */
@@ -74,6 +101,7 @@ export const MISSIONS: MissionDef[] = [
     reward: 20,
     verb: 'Chase it',
     thanks: { quote: 'My lunch! Come by for a hot chocolate, on us.', by: "the clerk at Lam's" },
+    chase: RACCOON,
   },
   // ---- batch 1: Show the way ----
   {
@@ -420,6 +448,114 @@ export const MISSIONS: MissionDef[] = [
       way: 'Back west along Perry Lane to Bathurst.',
     },
   },
+  // ---- batch 3: Chase ----
+  {
+    id: 'off-leash',
+    kind: 'nb',
+    glyph: '!',
+    title: 'Off the leash',
+    poster: 'A dog owner',
+    place: 'Queen & Spadina',
+    desc: "Their puppy slipped its collar outside a shop and thinks it's a game. Chase it and it runs; stop close by, crouch, and let it come to you.",
+    x: 630,
+    z: -15,
+    minutes: 2,
+    reward: 20,
+    verb: 'Help catch it',
+    when: { from: 8, to: 19 },
+    figure: { jacket: 0x3f6f8a, pants: 0x2f3a4a, hat: 0xd9b44a, pack: null },
+    thanks: { quote: "Gotcha! Say thank you, Pickles. She's saying thank you.", by: 'the owner, at Spadina' },
+    chase: DOG,
+  },
+  {
+    id: 'bagel-thief',
+    kind: 'nb',
+    glyph: '!',
+    title: 'Bagel thief',
+    poster: 'A tourist',
+    place: 'Osgoode Hall',
+    desc: "A squirrel snatched a tourist's bagel and is off across the Osgoode Hall lawn. Chase it from tree to tree; when it's up a trunk, hold still underneath.",
+    x: 1508,
+    z: -26,
+    minutes: 2,
+    reward: 20,
+    verb: 'Chase it',
+    when: { from: 8, to: 17 },
+    figure: { jacket: 0xe07a3a, pants: 0x5b6b4a, hat: 0xe8dcc0, pack: 0x3a5a8a },
+    thanks: { quote: 'My breakfast! Toronto squirrels are something else.', by: 'the tourist, at Osgoode Hall' },
+    chase: SQUIRREL,
+  },
+  // ---- batch 3: Ride and the two hand-made ones ----
+  {
+    id: 'bike-return',
+    kind: 'nb',
+    glyph: '!',
+    title: 'Return the bike',
+    poster: 'Someone with a train to catch',
+    place: 'Queen & John',
+    desc: "Their Bike Share trip runs out soon and the dock here is full. Ride it to a dock with space: each dock's sign says how many spots are free.",
+    x: 1078,
+    z: -24,
+    minutes: 3,
+    reward: 20,
+    verb: 'Take the bike',
+    when: { except: ['snow', 'freezing'] },
+    figure: { jacket: 0x2f6f4f, pants: 0x30343c, hat: null, pack: 0x8a5a3c },
+    thanks: { quote: 'No late fee. You saved me twenty bucks!', by: 'the rider, by text' },
+    ride: {
+      full: [
+        { x: 1076.75, z: -30.75 },
+        { x: 1433.75, z: 20.25 },
+      ],
+      free: { x: 618.75, z: -73.75, spots: 4 },
+      label: 'A dock with space',
+      way: "The docks by John and by Osgoode are full: try west along Queen, by Spadina.",
+    },
+  },
+  {
+    id: 'cat',
+    kind: 'city',
+    glyph: '!',
+    title: 'Save the cat',
+    poster: 'The City',
+    place: 'Wolseley St',
+    desc: "A cat's stuck on a porch roof on Wolseley St and won't jump. Toss treats up to coax it down, one hop at a time.",
+    x: 90,
+    z: -87,
+    minutes: 2,
+    reward: 25,
+    verb: 'Get the treats',
+    when: { any: [{ from: 17, to: 7 }, { maxTemp: 0 }] },
+    figure: { jacket: 0x9a6b3e, pants: 0x3a3a3a, hat: 0x2f6f4f, pack: null },
+    thanks: { quote: "There she is. She's never done that before. Thank you!", by: 'the owner, on Wolseley St' },
+    cat: {
+      stand: { x: 86.6, z: -86.5 },
+      steps: [
+        { x: 86.6, z: -80.3, y: 2.95 },
+        { x: 86.6, z: -81.15, y: 2.95 },
+        { x: 85.92, z: -81.4, y: 1.1 },
+        { x: 86.6, z: -85.2, y: 0 },
+      ],
+    },
+  },
+  {
+    id: 'shovel',
+    kind: 'city',
+    glyph: '!',
+    title: 'Shovel for a stranger',
+    poster: 'The City',
+    place: 'Queen & Augusta',
+    desc: 'The westbound stop at Augusta is buried and someone with a cane is waiting for the 501. Scrape it clear before the sidewalk plow comes back and buries it again.',
+    x: 360,
+    z: -8,
+    minutes: 1,
+    reward: 20,
+    verb: 'Grab a shovel',
+    when: { snowy: true },
+    figure: { jacket: 0x6b4a6b, pants: 0x30343c, hat: 0xc42539, pack: null },
+    thanks: { quote: 'Bless you. My knees thank you too.', by: 'the stranger at the stop' },
+    shovel: { centre: { x: 364, z: -10 }, w: 6, d: 2.5, seconds: 60, late: { reward: 8, quote: 'The plow got some of it, but thank you, really.' } },
+  },
 ]
 
 /** Mission markers on the map: the missions not done today. */
@@ -456,9 +592,14 @@ export const doneToday = (id: MissionId) => progress.get().done[id] === torontoD
 const WEEKDAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', weekday: 'short' })
 
 /** Whether a mission is out at this time (Toronto's clock) in this weather. */
-export function isOut(m: MissionDef, ms: number, weather: Kind, tempC: number | null = null): boolean {
-  const w = m.when
-  if (!w) return true
+export function isOut(m: MissionDef, ms: number, weather: Kind, tempC: number | null = null, snowOnGround = false): boolean {
+  return !m.when || whenOut(m.when, ms, weather, tempC, snowOnGround)
+}
+
+function whenOut(w: When, ms: number, weather: Kind, tempC: number | null, snowOnGround: boolean): boolean {
+  if (w.any && !w.any.some((v) => whenOut(v, ms, weather, tempC, snowOnGround))) return false
+  if (w.except?.includes(weather)) return false
+  if (w.snowy && weather !== 'snow' && !snowOnGround) return false
   if (w.weather && !w.weather.includes(weather)) return false
   if (w.maxTemp !== undefined && !(tempC !== null ? tempC <= w.maxTemp : weather === 'snow' || weather === 'freezing')) return false
   if (w.weekdays && /Sat|Sun/.test(WEEKDAY.format(ms))) return false
@@ -475,7 +616,7 @@ export function isOut(m: MissionDef, ms: number, weather: Kind, tempC: number | 
 export function liveMarkers(): MissionDef[] {
   const ms = gameNow()
   const now = weatherNow()
-  return MISSIONS.filter((m) => !doneToday(m.id) && isOut(m, ms, now.kind, now.tempC))
+  return MISSIONS.filter((m) => !doneToday(m.id) && isOut(m, ms, now.kind, now.tempC, now.snowOnGround))
 }
 
 /** The level a mission's marker is on. */
@@ -483,7 +624,7 @@ export const levelOf = (m: MissionDef): Level => m.level ?? 'street'
 
 // ---------- the mission being played ----------
 
-export type Stage = 'chase' | 'hold' | 'guide' | 'find' | 'deliver' | 'done'
+export type Stage = 'chase' | 'hold' | 'guide' | 'find' | 'deliver' | 'ride' | 'coax' | 'scrape' | 'done'
 
 export type MissionState = {
   id: MissionId | null
@@ -515,6 +656,11 @@ export type MissionState = {
   /** Find it: the meter (0 Cold – 4 Hot), and whether it's within reach to pick up */
   heat: Heat | null
   near: boolean
+  /** the cat: treats that reached it so far; the shovel: how much of the stop is clear (0..1) */
+  treats: number
+  clear: number
+  /** the last toss that went wide, for the HUD */
+  wide: 'left' | 'right' | 'short' | null
 }
 
 const IDLE: MissionState = {
@@ -536,6 +682,9 @@ const IDLE: MissionState = {
   of: 0,
   heat: null,
   near: false,
+  treats: 0,
+  clear: 0,
+  wide: null,
 }
 export const mission = createStore<MissionState>({ ...IDLE })
 
@@ -559,11 +708,56 @@ export function startMission(id: MissionId, at: Spot) {
     mission.set({ ...IDLE, id, stage: 'find', heat: 0, of: 1 })
     return
   }
-  mission.set({ ...IDLE, id, stage: 'chase', running: true, spot: 1 })
+  if (def?.ride) {
+    mission.set({ ...IDLE, id, stage: 'ride' })
+    return
+  }
+  if (def?.cat) {
+    mission.set({ ...IDLE, id, stage: 'coax', of: def.cat.steps.length - 1 })
+    return
+  }
+  if (def?.shovel) {
+    snow.now = makeSnow(def.shovel)
+    mission.set({ ...IDLE, id, stage: 'scrape', left: def.shovel.seconds })
+    return
+  }
+  const chase = def?.chase ?? RACCOON
+  resetCritter(chase)
+  // the dog is sniffing about when you arrive; the others are already off
+  mission.set({ ...IDLE, id, stage: 'chase', running: !chase.comeBack, spot: 1 })
 }
 
 /** Whoever posted a Find it, if the mission names no outfit for them. */
 const OWNER: Outfit = { jacket: 0x5b6676, pants: 0x2f3a4a, hat: null, pack: null }
+
+// ---------- the cat and the shovel ----------
+
+/** A treat in the air (world/Chores.tsx draws it): when it was tossed, and whether it reaches the cat. */
+export const toss = { at: -1, hit: false, wide: null as 'left' | 'right' | 'short' | null }
+
+/** Toss a treat up at the cat. `toCat`: from where the flick started to the cat on screen. One that reaches it brings it a hop closer. */
+export function tossTreat(f: Flick, toCat: { dx: number; dy: number }) {
+  const s = mission.get()
+  const def = missionById(s.id)?.cat
+  if (s.stage !== 'coax' || !def || s.treats >= def.steps.length - 1) return
+  const r = aimFlick(f, toCat)
+  Object.assign(toss, { at: performance.now(), hit: r === 'hit', wide: r === 'hit' ? null : r })
+  if (r === 'hit') mission.set({ treats: s.treats + 1, wide: null })
+  else mission.set({ wide: r })
+}
+
+/** The snow on the stop being shovelled (cells left), made when the mission starts. */
+export const snow = { now: null as Snow | null }
+
+/** Scrape where the shovel is dragged over the ground; clear enough and the stop is done. */
+export function scrapeAt(p: XZ) {
+  const s = mission.get()
+  if (s.stage !== 'scrape' || !snow.now || !s.near) return
+  if (!scrape(snow.now, p)) return
+  const c = Math.round(cleared(snow.now) * 100) / 100
+  mission.set({ clear: c })
+  if (c >= CLEAR_ENOUGH) completeMission()
+}
 
 /** The people a delivery goes to: its stops, or for a Find it, whoever posted it (back at the marker). */
 export function stopsOf(def: MissionDef): Stop[] {
@@ -598,102 +792,95 @@ export function completeMission() {
 }
 
 /** The Thanks a mission earns: fewer for a timed one that ran out. */
-const lateOf = (def: MissionDef) => def.guide?.late ?? def.delivery?.late
+const lateOf = (def: MissionDef) => def.guide?.late ?? def.delivery?.late ?? def.shovel?.late
 export const rewardOf = (def: MissionDef, late: boolean) => (late && lateOf(def) ? lateOf(def)!.reward : def.reward)
 /** The done card's thank-you. */
 export const thanksOf = (def: MissionDef, late: boolean) => (late && lateOf(def) ? { quote: lateOf(def)!.quote, by: def.thanks.by } : def.thanks)
 
-// ---------- the raccoon ----------
+// ---------- the chases: the raccoon, the squirrel, the dog (routes and rules in chases.ts) ----------
 
-type Way = { x: number; z: number; y?: number; spot?: number }
+export { BOLT, CORNERED, HOLD_SECONDS, RACCOON_PATH } from './chases'
 
-/**
- * Its route, in the map's frame: from the ice chest at Lam's, across Queen with the light, down the east side of
- * Bathurst and along Perry Lane, the back lane behind the south side. It stops at three hiding spots: behind a green
- * bin, up on a garage roof, and cornered at the board fence where the lane bends south.
- */
-export const RACCOON_PATH: Way[] = [
-  { x: 14, z: -6 },
-  { x: 11, z: 8 },
-  { x: 9, z: 30 },
-  { x: 13, z: 43 },
-  { x: 40, z: 43.6, spot: 1 },
-  { x: 72, z: 43 },
-  { x: 97, z: 43.3 },
-  { x: 100, z: 45.4, y: 2.7, spot: 2 },
-  { x: 103, z: 43.5 },
-  { x: 122, z: 44 },
-  { x: 124, z: 50 },
-  { x: 126, z: 63, spot: 3 },
-]
-export const LAST_SPOT = 3
-/** It runs a little faster than you do. */
-export const RACCOON_SPEED = 7
-/** Come this close and it bolts for the next spot (at the last one, it's cornered). */
-export const BOLT = 6
-export const CORNERED = 4.5
-/** Seconds of holding still before it drops the lunch. */
-export const HOLD_SECONDS = 2
+/** The chase being played (or the raccoon's, so tests and tools that ask before a mission get an answer). */
+const chaseNow = () => missionById(mission.get().id)?.chase ?? RACCOON
+export const LAST_SPOT = lastSpot(RACCOON)
 
-export const raccoon = { x: RACCOON_PATH[0].x, z: RACCOON_PATH[0].z, y: 0, heading: 0, seg: 0, t: 0, startle: 0 }
+/** Where the animal is (for drawing, the camera and taps): one at a time. */
+export const critter = { x: RACCOON_PATH[0].x, z: RACCOON_PATH[0].z, y: 0, heading: 0, seg: 0, t: 0, startle: 0, still: 0, from: 0 }
+/** The raccoon's old name for the animal being chased (tests and test hooks). */
+export const raccoon = critter
 
-export function resetRaccoon() {
-  Object.assign(raccoon, { x: RACCOON_PATH[0].x, z: RACCOON_PATH[0].z, y: 0, heading: 0, seg: 0, t: 0, startle: 0 })
+export function resetCritter(def: ChaseDef = RACCOON) {
+  Object.assign(critter, { x: def.path[0].x, z: def.path[0].z, y: def.path[0].y ?? 0, heading: 0, seg: 0, t: 0, startle: 0, still: 0, from: 0 })
+}
+export const resetRaccoon = () => resetCritter(RACCOON)
+
+/** Run along the route (looping for the dog) until the next hiding spot; returns true when it got there. */
+function run(def: ChaseDef, dt: number, spot: number): boolean {
+  const r = critter
+  const n = def.path.length
+  const loop = !!def.comeBack
+  let step = def.speed * dt
+  let arrived = false
+  while (step > 0 && (loop || r.seg < n - 1)) {
+    const a = def.path[r.seg]
+    const b = def.path[(r.seg + 1) % n]
+    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6
+    const left = (1 - r.t) * len
+    r.heading = Math.atan2(b.z - a.z, b.x - a.x)
+    if (step < left) {
+      r.t += step / len
+      step = 0
+    } else {
+      step -= left
+      r.seg = (r.seg + 1) % n
+      r.t = 0
+      if (def.path[r.seg].spot === spot) {
+        arrived = true
+        break
+      }
+    }
+  }
+  const a = def.path[r.seg]
+  const b = def.path[(r.seg + 1) % n]
+  const t = arrived || (!loop && r.seg >= n - 1) ? 0 : r.t
+  r.x = a.x + (b.x - a.x) * t
+  r.z = a.z + (b.z - a.z) * t
+  r.y = (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * t
+  return arrived
 }
 
 /**
- * One step of the chase. `px, pz`: the player (null when they're underground: it waits). Moves the raccoon along its
- * route, and moves the mission on: running → waiting at a spot → bolting when you come close → cornered → held.
+ * One step of the chase. `px, pz`: the player (null when they're underground: it waits); `still`: they're standing
+ * still (the dog only comes back to someone who isn't chasing it). Moves the animal along its route and moves the
+ * mission on: running → waiting at a spot → bolting when you come close → cornered → held (the dog: → crouch →
+ * it trots back → leash on).
  */
-export function stepRaccoon(dt: number, px: number | null, pz: number | null) {
+export function stepChase(dt: number, px: number | null, pz: number | null, still = false) {
   const s = mission.get()
-  if (s.id !== 'raccoon' || !s.stage || s.stage === 'done') return
-  const r = raccoon
+  if (!s.stage || (s.stage !== 'chase' && s.stage !== 'hold')) return
+  const def = chaseNow()
+  if (def.comeBack) return stepDog(def, dt, px, pz, still)
+  const r = critter
   const patch: Partial<MissionState> = {}
-  if (s.running) {
-    let step = RACCOON_SPEED * dt
-    while (step > 0 && r.seg < RACCOON_PATH.length - 1) {
-      const a = RACCOON_PATH[r.seg]
-      const b = RACCOON_PATH[r.seg + 1]
-      const len = Math.hypot(b.x - a.x, b.z - a.z)
-      const left = (1 - r.t) * len
-      if (step < left) {
-        r.t += step / len
-        step = 0
-      } else {
-        step -= left
-        r.seg++
-        r.t = 0
-        if (RACCOON_PATH[r.seg].spot === s.spot) {
-          patch.running = false
-          break
-        }
-      }
-      r.heading = Math.atan2(b.z - a.z, b.x - a.x)
-    }
-    const a = RACCOON_PATH[r.seg]
-    const b = RACCOON_PATH[Math.min(r.seg + 1, RACCOON_PATH.length - 1)]
-    const t = patch.running === false ? 0 : r.t
-    r.x = a.x + (b.x - a.x) * t
-    r.z = a.z + (b.z - a.z) * t
-    r.y = (a.y ?? 0) + ((b.y ?? 0) - (a.y ?? 0)) * t
-  }
+  if (s.running && run(def, dt, s.spot)) patch.running = false
   const ahead = px === null || pz === null ? Infinity : Math.hypot(r.x - px, r.z - pz)
   patch.ahead = Math.round(ahead)
   const waiting = (patch.running ?? s.running) === false
-  if (s.stage === 'chase' && waiting && ahead < (s.spot === LAST_SPOT ? CORNERED : BOLT)) {
-    if (s.spot === LAST_SPOT) Object.assign(patch, { stage: 'hold' as Stage, hold: 0 })
+  const last = lastSpot(def)
+  if (s.stage === 'chase' && waiting && ahead < (s.spot === last ? def.cornered : def.bolt)) {
+    if (s.spot === last) Object.assign(patch, { stage: 'hold' as Stage, hold: 0 })
     else Object.assign(patch, { running: true, spot: s.spot + 1 })
   }
   if (s.stage === 'hold') {
     r.startle = Math.max(0, r.startle - dt)
     // walk off and it slips away to its corner again: the chase picks up from there
-    if (ahead > CORNERED * 2) {
+    if (ahead > def.cornered * 2) {
       mission.set({ stage: 'chase', hold: 0, holding: false, startled: false, ahead: patch.ahead })
       return
     }
     if (s.holding && r.startle === 0) {
-      const hold = Math.min(1, s.hold + dt / HOLD_SECONDS)
+      const hold = Math.min(1, s.hold + dt / def.holdSeconds)
       patch.hold = hold
       if (hold >= 1) {
         mission.set(patch)
@@ -707,13 +894,61 @@ export function stepRaccoon(dt: number, px: number | null, pz: number | null) {
   const cur = mission.get() as Record<string, unknown>
   if (Object.entries(patch).some(([k, v]) => cur[k] !== v)) mission.set(patch)
 }
+/** The raccoon heist's name for it (the tests). */
+export const stepRaccoon = stepChase
+
+/** The dog: laps while you chase it; crouch within reach of it and hold still, and it trots back to you. */
+function stepDog(def: ChaseDef, dt: number, px: number | null, pz: number | null, still: boolean) {
+  const s = mission.get()
+  const r = critter
+  const patch: Partial<MissionState> = {}
+  const ahead = px === null || pz === null ? Infinity : Math.hypot(r.x - px, r.z - pz)
+  r.still = still ? r.still + dt : 0
+  if (s.stage === 'chase') {
+    if (s.running) {
+      if (run(def, dt, s.spot)) patch.running = false
+    } else if (ahead < def.bolt && !still) {
+      // you came at it: it's a game, and it's off to its next spot
+      Object.assign(patch, { running: true, spot: (s.spot % lastSpot(def)) + 1 })
+    } else if (ahead < def.cornered && r.still > 0.6) {
+      // you stopped nearby: crouch, and it may come
+      Object.assign(patch, { stage: 'hold' as Stage, hold: 0 })
+      r.from = ahead
+    }
+  } else if (s.stage === 'hold') {
+    if (!still || ahead > def.cornered + 3) {
+      // you moved (or wandered off): it bolts again
+      Object.assign(patch, { stage: 'chase' as Stage, running: true, holding: false, hold: 0, spot: (s.spot % lastSpot(def)) + 1 })
+    } else if (s.holding) {
+      const k = Math.min(1, (DOG_TROT * dt) / Math.max(ahead, 1e-6))
+      r.heading = Math.atan2((pz ?? r.z) - r.z, (px ?? r.x) - r.x)
+      r.x += ((px ?? r.x) - r.x) * k
+      r.z += ((pz ?? r.z) - r.z) * k
+      const d = Math.hypot(r.x - (px ?? r.x), r.z - (pz ?? r.z))
+      patch.hold = Math.max(0, Math.min(1, 1 - (d - DOG_REACH) / Math.max(1e-6, r.from - DOG_REACH)))
+      if (d <= DOG_REACH) {
+        mission.set({ ...patch, hold: 1 })
+        completeMission()
+        return
+      }
+    }
+  }
+  patch.ahead = Math.round(ahead)
+  const cur = mission.get() as Record<string, unknown>
+  if (Object.entries(patch).some(([k, v]) => cur[k] !== v)) mission.set(patch)
+}
 
 /** The thumb comes down on the hold pad, or lifts. Lifting too soon startles it: the hold starts again. */
 export function setHolding(down: boolean) {
   const s = mission.get()
   if (s.stage !== 'hold') return
   if (!down && s.hold > 0 && s.hold < 1) {
-    raccoon.startle = 1.2
+    if (chaseNow().comeBack) {
+      // the dog bolts again
+      mission.set({ stage: 'chase', running: true, holding: false, hold: 0, startled: false, spot: (s.spot % lastSpot(chaseNow())) + 1 })
+      return
+    }
+    critter.startle = 1.2
     mission.set({ holding: false, hold: 0, startled: true })
     return
   }
