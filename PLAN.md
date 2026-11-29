@@ -139,6 +139,7 @@ the raccoon heist (3c) as the only mission; the cat (3d) and the shovel (3e) mov
 | 18 | Return a stranger's bike to a dock with space | Ride | Queen & John → the dock by Spadina | Not in snow | 3 (built) |
 | 19 | Save the cat: flick treats up to coax it off a porch roof | Hand-built | Wolseley St, by Ace Lane | After dark (5 pm–7 am) or 0°C and below | 3 (built) |
 | 20 | Shovel for a stranger: scrape the stop clear before the plow | Hand-built, timed (1:00) | The westbound stop at Queen & Augusta | Snowing or snow on the ground | 3 (built) |
+| 21 | Feed the pigeons: flick crumbs to draw the flock off a bench so a senior can sit | Hand-built | Nathan Phillips Square, a bench south of the pool | 11:30 am–2 pm, not in rain or snow | P1-4 4c (built) |
 
 **Batch 1 · Show the way (built).** Sign-off sample: https://claude.ai/artifact/FusDp1b6Z1Bc4JvKAxGdbM; Bach
 signed it off with the recommended picks ("Yes, start batch 1"). Someone lost waits at the marker, turned towards
@@ -233,7 +234,7 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
 | P1-1 · St Andrew + the first PATH — **built, on production** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
 | P1-2 · The streets above (Bach, 2026-11-20: "University to Bay"; plan approved 2026-11-21) — **done: 2a streets (PR #5) and 2b exits (PR #6) merged 2026-11-21** | Downtown street tiles over the PATH, University → Bay and Queen → Front (57 of the 86 PATH exits), in two PRs: **2a** the streets, **2b** the exits work both ways | Every PATH exit in the slice lands on a modelled street |
 | P1-3 · Getting around the PATH (Bach, 2026-11-21: "P1-3 wayfinding", plan approved with plain navy signs, tower names, street routing later) — **done: 3a routes and map (PR #7), 3b signs (PR #8), 3c Union connected (PR #9), merged 2026-11-21** | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
-| P1-4 · More of the network, more City missions, accounts — **plan approved 2026-11-27; 4a in review (PR #20), 4b built** | Streets John → Yonge with the rest of the connected PATH, Union and King on Line 1, Nathan Phillips Square, the fogged map | Every connected PATH exit John → Yonge comes up on a modelled street; ride Line 1 to King |
+| P1-4 · More of the network, more City missions, accounts — **plan approved 2026-11-27; 4a (PR #20) and 4b (PR #21) merged 2026-11-28, 4c built; 4d dropped (Bach, 2026-11-28: finish 4c, then stop)** | Streets John → Yonge with the rest of the connected PATH, Union and King on Line 1, Nathan Phillips Square, the fogged map | Every connected PATH exit John → Yonge comes up on a modelled street; ride Line 1 to King |
 
 #### P1-4 plan (approved 2026-11-27)
 
@@ -255,7 +256,7 @@ named missions now, the three weather missions later; the fogged map in P1-4; ma
   - **4a** streets John → Yonge, Queen → Front, and the PATH importer widened north and east;
   - **4b** Union and King as Line 1 stations;
   - **4c** Nathan Phillips Square, with Feed the pigeons there (lunchtime, dry days) as a mission in the table;
-  - **4d** the fogged map, kept on the phone beside the Thanks.
+  - **4d** the fogged map, kept on the phone beside the Thanks. **Dropped** (Bach, 2026-11-28: "Finish 4c, then stop").
 - **With the batches:** 4a–4c re-bake the world, as batch 3 (PR #18, opens Wolseley St) does, so each is rebased and
   re-baked on whatever merged first.
 - **4a · John → Yonge (built):** the downtown rectangle is now John St → Yonge St (x 1060–2140), Queen → Front,
@@ -284,6 +285,21 @@ named missions now, the three weather missions later; the fogged map in P1-4; ma
   then up into the PATH at King, "Where to?" → Exit · King St E (50 m), and up onto King St E. "Where to?" and the
   junction signs list all three PATH stations (`Union · Line 1` replaces the plain `Union`, a walkway spot);
   the status line gives the distance to each.
+- **4c · Nathan Phillips Square (built):** a fourth playable rectangle north of Queen, University → Bay, up to
+  Hagerman St behind City Hall (`import-block.mjs`), with a backdrop rectangle behind City Hall. `import-square.mjs` →
+  `data/square.json` from OSM: the square's outline (paved edge to edge), its six lawns, the pool OSM tags as the
+  rink, the three arches across it, and 47 real benches, each facing the pool or the square. The pool is water, or
+  ice with white boards from December to mid-March (`world/Square.tsx`); the arches are 9 m parabolas; the pool and
+  the arches' feet are solid. City Hall is the massing data's own building. The PATH importer and `path.ts` reach
+  under the square to City Hall: its stairs up are a door named for the building ("Toronto City Hall"). Unnamed exits
+  inside a named building now take that name everywhere (First Canadian Place, Scotia Plaza, Royal Bank Plaza…),
+  instead of the nearest street. Exits: 109 doors, 4 share one, 2 in pieces OSM doesn't connect, 5 past the PATH
+  built (2 of them City Hall's parking stairs). Parked cars are seeded per street, so opening more map no longer
+  moves the cars on streets already open. **Feed the pigeons** (mission 21, `chores.ts` flock rules,
+  `world/Pigeons.tsx`): nine pigeons on and around a real bench south of the pool, the senior waiting beside it. Flick
+  from the pad to toss crumbs (up the screen is ahead, a longer flick goes further, 3–9 m); crumbs any pigeon can see
+  (11 m) draw the whole flock, which pecks them up and walks or flies home. Keep the bench clear 5 s and the senior
+  sits down (+15 Thanks). A toss into the pool or out of their sight says so. "Nathan Phillips Square" is a taxi stop.
 
 #### P1-1 detail
 
@@ -721,4 +737,6 @@ Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's 
   stacked on 4a. GitHub Actions has refused every run since 2026-11-27 05:12 UTC, on `main` and every PR (the
   organization's billing), so the preview smoke ran from a laptop against each PR's Vercel preview instead.
 - 2026-11-28 — PRs #20 and #21 merged (Bach: "Merge both"). Batch 3 (PR #18) rebased onto them and re-baked
-  (Bach: "Rebase #18, merge, then 4c"), so 4c's pigeons can use Save the cat's flick.
+  (Bach: "Rebase #18, merge, then 4c"), so 4c's pigeons can use Save the cat's flick. Bach: "Finish 4c, then stop":
+  4d (the fogged map) dropped. 4c (Nathan Phillips Square, Feed the pigeons) built on `phase-1/p1-4c`, stacked on
+  batch 3.

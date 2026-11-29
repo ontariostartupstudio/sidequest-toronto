@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Builds src/game/data/queen-west.json: the playable streets from open data. Three rectangles: Queen St W from
+// Builds src/game/data/queen-west.json: the playable streets from open data. Four rectangles: Queen St W from
 // Bathurst to University (where Osgoode station is), downtown from John St to Yonge St, Queen down to Front (the
-// streets above the PATH), and Wolseley St from Bathurst to just past Ace Lane.
+// streets above the PATH), Wolseley St from Bathurst to just past Ace Lane, and north of Queen from University to
+// Bay up to City Hall (Nathan Phillips Square, see import-square.mjs).
 //
 //   Building footprints + heights: City of Toronto "3D Massing" (Open Government Licence – Toronto)
 //     https://open.toronto.ca/dataset/3d-massing/  → 3DMassingShapefile_2025_WGS84.zip (unzip anywhere)
@@ -28,11 +29,13 @@ const REGIONS = [
   { minX: -40, maxX: 1500, minZ: -78, maxZ: 66 }, // Queen St W, Bathurst → University
   { minX: 1060, maxX: 2140, minZ: -78, maxZ: 745 }, // downtown, John → Yonge, Queen → Front
   { minX: -20, maxX: 120, minZ: -115, maxZ: -78 }, // up Bathurst to Wolseley St, east past Ace Lane (the cat's porch)
+  { minX: 1430, maxX: 1830, minZ: -315, maxZ: -78 }, // north of Queen, University → Bay, up to Hagerman St behind City Hall
 ]
 // drawn around the playable streets, no physics
 const CONTEXTS = [
   { minX: -230, maxX: 1700, minZ: -240, maxZ: 230 },
   { minX: 900, maxX: 2330, minZ: -240, maxZ: 900 },
+  { minX: 1330, maxX: 1930, minZ: -440, maxZ: -240 }, // behind City Hall, past the square's playable edge
 ]
 const bboxOf = (rs) => ({
   minX: Math.min(...rs.map((r) => r.minX)),
@@ -44,7 +47,9 @@ const bboxOf = (rs) => ({
 // elsewhere as bay-and-gable housing)
 const DOWNTOWN = { minX: 900, maxX: 2330, minZ: 70, maxZ: 900 }
 const CORE = bboxOf(REGIONS)
-const CONTEXT = bboxOf(CONTEXTS)
+// the skyline and sky are laid out around the first two (the backdrop behind City Hall lies well inside their reach,
+// and counting it would move the middle of everything 100 m north)
+const CONTEXT = bboxOf(CONTEXTS.slice(0, 2))
 // the middle of everything drawn: skyline distances are measured from here (and the far skyline is laid out around it)
 const CENTRE = [(CONTEXT.minX + CONTEXT.maxX) / 2, (CONTEXT.minZ + CONTEXT.maxZ) / 2]
 const SKYLINE_R = 3200 // tall buildings this far out become the skyline

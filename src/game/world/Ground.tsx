@@ -472,6 +472,16 @@ export function chunkGround(ci: number, cj: number) {
     for (const [a, b, c] of triangulate(p.poly))
       upTri(park, [p.poly[a][0], 0.012, p.poly[a][1]], [p.poly[b][0], 0.012, p.poly[b][1]], [p.poly[c][0], 0.012, p.poly[c][1]])
   }
+  // Nathan Phillips Square: paved edge to edge, with its lawns on top
+  const sq = DATA.square
+  if (sq && near(bbox(sq.plaza))) {
+    const flat = (out: Buf, r: Pt[], y: number) => {
+      for (const [a, b, c] of triangulate(r)) upTri(out, [r[a][0], y, r[a][1]], [r[b][0], y, r[b][1]], [r[c][0], y, r[c][1]])
+    }
+    flat(side, sq.plaza, 0.0095)
+    // (well above the paving: the two at nearly one height flicker in the overhead map)
+    for (const l of sq.lawns) flat(park, l, 0.03)
+  }
   return [apron, park, side, kerb, lane, road, rail, yellow, white].map((b, k) => {
     const clipped = clipTo(b, x0, z0, x1, z1)
     return clipped.pos.length ? geometry(clipped, UV_SCALE[k]) : null

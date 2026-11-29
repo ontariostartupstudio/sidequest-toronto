@@ -37,13 +37,16 @@ describe('playable area made of rectangles', () => {
     for (const r of out) expect(inRegions(L, (r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2)).toBe(false)
   })
 
-  it('joins Queen West, downtown and Wolseley St into one area', () => {
-    expect(REGIONS.length).toBe(3)
-    // Queen West's rectangle with downtown hanging off its east end and Wolseley off its west end, north side
-    expect(outline(REGIONS)).toHaveLength(10)
+  it('joins Queen West, downtown, Wolseley St and Nathan Phillips Square into one area', () => {
+    expect(REGIONS.length).toBe(4)
+    // Queen West's rectangle with downtown hanging off its east end, Wolseley off its west end, north side, and the
+    // square standing on the north side of Queen between University and Bay
+    expect(outline(REGIONS)).toHaveLength(14)
     // Osgoode (Queen & University) is in both Queen West and downtown: the way from one to the other
     expect(REGIONS.slice(0, 2).every((r) => inRegions([r], 1450, 0))).toBe(true)
     // and up Bathurst from Queen onto Wolseley (the walk to the cat's porch)
     expect(inRegions([REGIONS[0]], 0, -78) && inRegions([REGIONS[2]], 0, -78)).toBe(true)
+    // and from Queen's north sidewalk into the square, in front of City Hall
+    expect(inRegions([REGIONS[1]], 1750, -78) && inRegions([REGIONS[3]], 1750, -78) && inRegions(REGIONS, 1750, -140)).toBe(true)
   })
 })

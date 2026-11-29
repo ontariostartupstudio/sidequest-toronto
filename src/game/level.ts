@@ -91,4 +91,5 @@ export const PLACES: MarkerDef[] = [
   { id: 'corner', kind: 'nb', glyph: '', title: "Queen & Bathurst · Lam's Variety", desc: 'The north-east corner.', x: 10, z: -8 },
   { id: 'osgoode', kind: 'city', glyph: '', title: 'Osgoode station', desc: 'Queen & University.', x: 1430, z: 14 },
   { id: 'union', kind: 'city', glyph: '', title: 'Front St at Union Station', desc: 'Across from Union Station.', x: 1758, z: 653.5 },
+  { id: 'square', kind: 'city', glyph: '', title: 'Nathan Phillips Square', desc: 'In front of City Hall, by the pool.', x: 1750, z: -32 },
 ]

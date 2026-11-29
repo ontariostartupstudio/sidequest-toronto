@@ -4,11 +4,13 @@
 
 import { createStore } from './store'
 import type { MarkerDef, MarkerKind } from './level'
-import type { Level } from './runtime'
+import { navs, type Level } from './runtime'
 import { resetGuide, type FollowMode, type GuideDef, type Outfit, type Spot, type WaitWhy } from './guide'
 import { canPick, resetCarry, type DeliveryDef, type FindDef, type Heat, type Stop } from './errand'
 import { DOG, DOG_REACH, DOG_TROT, lastSpot, RACCOON, RACCOON_PATH, SQUIRREL, type ChaseDef } from './chases'
-import { aimFlick, cleared, CLEAR_ENOUGH, makeSnow, scrape, type CatDef, type Flick, type RideDef, type ShovelDef, type Snow, type XZ } from './chores'
+import { addCrumbs, seen, aimFlick, cleared, CLEAR_ENOUGH, crumbLanding, makeFlock, makeSnow, scrape, type CatDef, type Flick, type Flock, type PigeonDef, type RideDef, type ShovelDef, type Snow, type XZ } from './chores'
+import { pointInRing } from './geom'
+import { DATA } from './level'
 import { gameNow, torontoHM } from './timeOfDay'
 import { weatherNow, type Kind } from './weather'
 
@@ -33,6 +35,7 @@ export type MissionId =
   | 'bike-return'
   | 'cat'
   | 'shovel'
+  | 'pigeons'
 
 /**
  * When a mission is out: weekdays only, between two Toronto hours (wrapping past midnight), in some weather, at or
@@ -72,6 +75,8 @@ export type MissionDef = MarkerDef & {
   cat?: CatDef
   /** scrape a stop clear of snow */
   shovel?: ShovelDef
+  /** Feed the pigeons: the bench, and the flock on it */
+  pigeons?: PigeonDef
   /** whoever posted it, waiting at the marker (a Show the way mission's is the guide's outfit) */
   figure?: Outfit
   /** who posted it, for the card's tag */
@@ -556,6 +561,26 @@ export const MISSIONS: MissionDef[] = [
     thanks: { quote: 'Bless you. My knees thank you too.', by: 'the stranger at the stop' },
     shovel: { centre: { x: 364, z: -10 }, w: 6, d: 2.5, seconds: 60, late: { reward: 8, quote: 'The plow got some of it, but thank you, really.' } },
   },
+  // ---- P1-4: Nathan Phillips Square ----
+  {
+    id: 'pigeons',
+    kind: 'city',
+    glyph: '!',
+    title: 'Feed the pigeons',
+    poster: 'The City',
+    place: 'Nathan Phillips Square',
+    desc: 'The pigeons have taken a bench by the pool, and a senior with a cane would like to sit down for lunch. Toss crumbs to draw the flock off and keep the bench clear.',
+    x: 1753.6,
+    z: -66,
+    minutes: 2,
+    reward: 15,
+    verb: 'Get the crumbs',
+    when: { from: 11.5, to: 14, except: ['rain', 'freezing', 'snow', 'storm'] },
+    figure: { jacket: 0x8a7656, pants: 0x3b3f47, hat: 0x4d3f30, pack: null },
+    thanks: { quote: 'Lovely. Now I can eat my sandwich in peace. Thank you!', by: 'the senior on the bench' },
+    // a real bench, in the row along the south side of the pool, facing the arches
+    pigeons: { bench: { x: 1751.95, z: -64.5, heading: -1.582 }, birds: 9 },
+  },
 ]
 
 /** Mission markers on the map: the missions not done today. */
@@ -624,7 +649,7 @@ export const levelOf = (m: MissionDef): Level => m.level ?? 'street'
 
 // ---------- the mission being played ----------
 
-export type Stage = 'chase' | 'hold' | 'guide' | 'find' | 'deliver' | 'ride' | 'coax' | 'scrape' | 'done'
+export type Stage = 'chase' | 'hold' | 'guide' | 'find' | 'deliver' | 'ride' | 'coax' | 'scrape' | 'feed' | 'done'
 
 export type MissionState = {
   id: MissionId | null
@@ -659,8 +684,10 @@ export type MissionState = {
   /** the cat: treats that reached it so far; the shovel: how much of the stop is clear (0..1) */
   treats: number
   clear: number
-  /** the last toss that went wide, for the HUD */
-  wide: 'left' | 'right' | 'short' | null
+  /** the last toss that went wide, for the HUD (crumbs can also land in the pool) */
+  wide: 'left' | 'right' | 'short' | 'pool' | 'far' | null
+  /** the pigeons: whole seconds the bench has been clear */
+  calm: number
 }
 
 const IDLE: MissionState = {
@@ -685,6 +712,7 @@ const IDLE: MissionState = {
   treats: 0,
   clear: 0,
   wide: null,
+  calm: 0,
 }
 export const mission = createStore<MissionState>({ ...IDLE })
 
@@ -716,6 +744,11 @@ export function startMission(id: MissionId, at: Spot) {
     mission.set({ ...IDLE, id, stage: 'coax', of: def.cat.steps.length - 1 })
     return
   }
+  if (def?.pigeons) {
+    flock.now = makeFlock(def.pigeons)
+    mission.set({ ...IDLE, id, stage: 'feed' })
+    return
+  }
   if (def?.shovel) {
     snow.now = makeSnow(def.shovel)
     mission.set({ ...IDLE, id, stage: 'scrape', left: def.shovel.seconds })
@@ -744,6 +777,32 @@ export function tossTreat(f: Flick, toCat: { dx: number; dy: number }) {
   Object.assign(toss, { at: performance.now(), hit: r === 'hit', wide: r === 'hit' ? null : r })
   if (r === 'hit') mission.set({ treats: s.treats + 1, wide: null })
   else mission.set({ wide: r })
+}
+
+/** The pigeons and the crumbs on the ground, made when the mission starts (world/Pigeons.tsx steps and draws them). */
+export const flock = { now: null as Flock | null }
+/** A handful of crumbs in the air: from your hands to where it lands. */
+export const crumbToss = { at: -1, from: { x: 0, z: 0 } as XZ, to: { x: 0, z: 0 } as XZ }
+
+/**
+ * Toss crumbs where the flick points (`yaw`: the camera's). A toss into the pool, one too weak to go anywhere, or one
+ * landing too far from every pigeon to be seen, says so (the last still lands: they may wander near it later).
+ */
+export function tossCrumbs(f: Flick, yaw: number, from: XZ) {
+  const s = mission.get()
+  if (s.stage !== 'feed' || !s.near || !flock.now) return
+  const aim = crumbLanding(f, yaw, from)
+  if (!aim) return mission.set({ wide: 'short' })
+  const pool = DATA.square?.pool
+  const wet = !!pool && pointInRing(aim.x, aim.z, pool)
+  // crumbs that would land on a bench, a wall or past the edge fall on the nearest open paving instead
+  const to = wet ? aim : (navs.street.nearestWalkable(aim, 4) ?? aim)
+  Object.assign(crumbToss, { at: performance.now(), from: { ...from }, to })
+  if (wet) return mission.set({ wide: 'pool' })
+  const far = !seen(flock.now, to)
+  addCrumbs(flock.now, to)
+  if (far) mission.set({ wide: 'far' })
+  else if (s.wide) mission.set({ wide: null })
 }
 
 /** The snow on the stop being shovelled (cells left), made when the mission starts. */

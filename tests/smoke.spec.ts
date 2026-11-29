@@ -600,6 +600,34 @@ test('Save the cat: treats flicked up bring her down off the porch roof', async 
   expect(errors).toEqual([])
 })
 
+// ---------- Nathan Phillips Square (P1-4 4c) ----------
+
+test('Feed the pigeons: in from Queen to the bench by the pool, crumbs tossed away until it stays clear', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one is enough per run: the GPU-less runner is slow')
+  test.setTimeout(300_000)
+  const errors = watchErrors(page)
+  await load(page, 'low', '&clock=12:30&weather=clear')
+  // Queen's north sidewalk, then a walk north into the square (the camera comes along behind, facing the pool)
+  await page.evaluate(() => window.__sq!.jump(1753.6, -26))
+  await page.waitForTimeout(1500)
+  await walkToMarker(page, info, 'pigeons', 60_000)
+  await expect(page.getByTestId('mission-card')).toContainText('Feed the pigeons')
+  await page.getByTestId('mission-start').click()
+  const pad = page.getByTestId('crumbs')
+  await expect(pad).toBeVisible({ timeout: 60_000 })
+  // the keyboard's tosses: off to the right (away from the bench, short of the pool), then straight on if need be
+  // (the pad goes once the senior sits, which can happen between the check and the toss)
+  for (let i = 0; i < 16 && (await gstate(page)).mission.stage === 'feed'; i++) {
+    if (!(await pad.isVisible())) break
+    await pad.focus({ timeout: 5_000 }).catch(() => {})
+    await page.keyboard.press(i % 4 === 3 ? 't' : 'ArrowRight')
+    await page.waitForTimeout(2500)
+  }
+  await expect.poll(async () => (await gstate(page)).mission.stage, { timeout: 60_000 }).toBe('done')
+  await expect(page.getByTestId('done-card')).toContainText('+15 Thanks')
+  expect(errors).toEqual([])
+})
+
 /** Hold the hold pad down until the mission's done. */
 async function holdUntilDone(page: Page) {
   const pad = page.getByTestId('hold')

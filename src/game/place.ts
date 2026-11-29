@@ -1,15 +1,16 @@
-// Placement of everything on the street, from the imported open data (scripts/import-block.mjs and
-// import-street-life.mjs): houses, shop signs, City furniture, lamps, trees, parked cars, and the obstacles the nav
+// Placement of everything on the street, from the imported open data (scripts/import-block.mjs,
+// import-street-life.mjs and import-square.mjs): houses, shop signs, City furniture, lamps, trees, parked cars, and the obstacles the nav
 // grid and colliders are made from. Runs at build time in scripts/bake-world.mjs (and in the unit tests), not in the
 // game: the game loads the baked result, a tile at a time (see world/tiles.ts).
 // Coordinates are metres. Origin = Queen & Bathurst, +x = east along Queen, -z = north, y = up.
 
 import raw from './data/queen-west.json'
+import squareRaw from './data/square.json'
 import { bbox, distSqPointSeg, distToRingEdges, pointInRing, type Pt, type Ring } from './geom'
 import { houseFor } from './houses'
 import type { BlockData, Footprint, Region, Road } from './level'
 import { inRegions, outsideRects } from './regions'
-import { placeFurniture, placeLaneStructures, placeSigns, type FurnitureKind } from './streetLife'
+import { placeFurniture, placeLaneStructures, placeSigns, rect, type FurnitureKind } from './streetLife'
 
 export const DATA = raw as unknown as BlockData
 /** The playable area's bounding box; the area itself is the union of REGIONS. */
@@ -47,6 +48,44 @@ const BAYS: Footprint[] = [...HOUSES.entries()].flatMap(([id, h]) =>
   h.bays.map((poly, k) => ({ id: `${id}-bay${k}`, poly, h: Math.min(h.eave, 6.5), kind: 'prop' as const })),
 )
 
+/** Nathan Phillips Square (import-square.mjs): its paving and lawns, the pool (the rink in winter), the arches, the benches. */
+export type SquareData = {
+  name: string
+  plaza: Ring
+  lawns: Ring[]
+  pool: Ring
+  /** each arch foot to foot across the pool: [x0, z0, x1, z1] */
+  arches: number[][]
+  benches: { x: number; z: number; heading: number; back: boolean }[]
+}
+export const SQUARE = squareRaw as unknown as SquareData
+/** How high the pool's rim stands (the rink's boards in winter). */
+export const POOL_RIM = 0.45
+/** The arches' feet: square posts this wide. */
+export const ARCH_FOOT = 0.7
+/** The square's real benches, facing the pool or the square. */
+const SQUARE_BENCHES: Footprint[] = SQUARE.benches.map((b, i) => ({
+  id: `sqbench${i}`,
+  poly: rect(b.x, b.z, b.heading, 0.3, 0.9),
+  h: 0.85,
+  kind: 'prop',
+  prop: 'bench',
+  heading: b.heading,
+  x: b.x,
+  z: b.z,
+  solid: true,
+}))
+/** The pool and the arches' feet stand in the way (the arches themselves are high overhead). */
+const SQUARE_SOLIDS: Footprint[] = [
+  { id: 'pool', poly: SQUARE.pool, h: POOL_RIM, kind: 'prop' },
+  ...SQUARE.arches.flatMap(([x0, z0, x1, z1], i) =>
+    [
+      [x0, z0],
+      [x1, z1],
+    ].map(([x, z], k) => ({ id: `arch${i}-${k}`, poly: rect(x, z, 0, ARCH_FOOT / 2, ARCH_FOOT / 2), h: 1, kind: 'prop' as const })),
+  ),
+]
+
 const square = (x: number, z: number, r: number): Ring => [
   [x - r, z - r],
   [x + r, z - r],
@@ -82,6 +121,7 @@ const STREET_FURNITURE = placeFurniture(BUILDINGS, ROADS, SIGNS, inCore)
 /** Street furniture, then garages and fences along the laneways around it. */
 export const FURNITURE = [
   ...STREET_FURNITURE,
+  ...SQUARE_BENCHES,
   ...placeLaneStructures(BUILDINGS, ROADS, DATA.parks.map((p) => p.poly), [...STREET_FURNITURE, ...BAYS], inCore),
 ]
 /** Within `d` metres of a piece of furniture's footprint (not its centre: a shelter is 3.8 m long, a dock 6.8 m). */
@@ -141,6 +181,10 @@ function parkedCars(): Footprint[] {
   const W = 0.95 // half width
   for (const road of ROADS) {
     if (road.kind !== 'secondary') continue
+    // each street's cars from its own seed (where it starts), so opening more of the map doesn't move the cars
+    // already parked on the streets there were
+    const [sx, sz] = road.line[0]
+    seed = (Math.abs(Math.round(sx * 7919 + sz * 104729)) % 2147483646) + 1
     for (const side of [1, -1]) {
       let gap = 2 + rnd() * 8
       for (let i = 1; i < road.line.length; i++) {
@@ -185,4 +229,4 @@ function parkedCars(): Footprint[] {
 }
 
 export const PROPS: Footprint[] = [...FURNITURE, ...streetFurniture(), ...parkedCars()]
-export const OBSTACLES: Footprint[] = [...BUILDINGS, ...BAYS, ...PROPS.filter((p) => p.solid !== false)]
+export const OBSTACLES: Footprint[] = [...BUILDINGS, ...BAYS, ...SQUARE_SOLIDS, ...PROPS.filter((p) => p.solid !== false)]

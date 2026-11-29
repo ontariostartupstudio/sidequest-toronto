@@ -15,12 +15,13 @@ import { fileURLToPath } from 'node:url'
 const [, , osmCache = 'osm-path-slice.json', streetsCache = 'osm-queen-west.json'] = process.argv
 const BBOX = '43.6410,-79.3930,43.6540,-79.3740' // John & Queen → Yonge & Queen → Union
 // the box is a lat/lon rectangle around the streets, which are turned 15.6° from north: keep only what's under them
-// in the game's frame (John → Yonge, Queen → Front, and Union south of Front east of University; not the aquarium's
-// tunnels south-west of Front, nor the Eaton Centre north of Queen). Keep in step with import-towers.mjs KEEP and
-// path.ts AREA, which builds the floors from it
+// in the game's frame (John → Yonge, Queen → Front, Union south of Front east of University, and under Nathan Phillips
+// Square to City Hall; not the aquarium's tunnels south-west of Front, nor the Eaton Centre north of Queen). Keep in
+// step with import-towers.mjs KEEP and path.ts AREA, which builds the floors from it
 const KEEP = [
   { minX: 1040, maxX: 2180, minZ: -100, maxZ: 700 },
   { minX: 1400, maxX: 2180, minZ: 700, maxZ: 920 },
+  { minX: 1430, maxX: 1830, minZ: -315, maxZ: -100 }, // under Nathan Phillips Square to City Hall
 ]
 const kept = (pts) => pts.some(([x, z]) => KEEP.some((r) => x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ))
 

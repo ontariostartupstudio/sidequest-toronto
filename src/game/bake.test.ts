@@ -98,3 +98,43 @@ describe('the baked street world', () => {
     expect(index.pathTowers.map((t) => t.name)).toEqual(expect.arrayContaining(['Royal Bank Plaza', 'First Canadian Place', 'Commerce Court']))
   })
 })
+
+describe('Nathan Phillips Square (P1-4 4c)', () => {
+  const street = navs.street
+  const sq = index.square
+  it('walks in from Queen, round the pool, up to City Hall', () => {
+    const queen = { x: 1750, z: -24 } // Queen's north sidewalk
+    const front = { x: 1750, z: -140 } // between the pool and City Hall
+    expect(street.walkableAt(queen)).toBe(true)
+    const way = street.findPath(queen, front)
+    expect(way).not.toBeNull()
+    // the pool is in the way: the walk goes round it, longer than straight across
+    expect(street.walkableAt({ x: 1750, z: -93 })).toBe(false)
+    const pts = [queen, ...way!]
+    let len = 0
+    for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)
+    expect(len).toBeGreaterThan(Math.hypot(front.x - queen.x, front.z - queen.z) + 5)
+  })
+
+  it('has the pool, three arches across it and the square’s own benches', () => {
+    expect(sq.name).toBe('Nathan Phillips Square')
+    expect(sq.arches).toHaveLength(3)
+    // each arch spans the pool north to south, its feet outside the water and solid
+    for (const [x0, z0, x1, z1] of sq.arches) {
+      expect(Math.abs(z1 - z0)).toBeGreaterThan(30)
+      for (const [x, z] of [
+        [x0, z0],
+        [x1, z1],
+      ])
+        expect(street.walkableAt({ x, z })).toBe(false)
+    }
+    expect(PROPS.filter((p) => p.id.startsWith('sqbench')).length).toBeGreaterThan(30)
+    expect(OBSTACLES.some((o) => o.id === 'pool')).toBe(true)
+  })
+
+  it('opens the PATH under the square as a door named for City Hall', () => {
+    const hall = index.pathDoors.find((d) => d.name === 'Toronto City Hall')
+    expect(hall).toBeTruthy()
+    expect(street.findPath({ x: 1750, z: -24 }, hall!)).not.toBeNull()
+  })
+})

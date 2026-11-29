@@ -3,7 +3,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { PLACES, streetNameAt } from '../game/level'
-import { levelOf, type MissionState, liveMarkers, mission, missionById, MISSIONS, pickUp, progress, rewardOf, scrapeAt, setHolding, startMission, stopMission, stopsOf, thanksOf, tossTreat } from '../game/missions'
+import { levelOf, type MissionState, liveMarkers, mission, missionById, MISSIONS, pickUp, progress, rewardOf, scrapeAt, setHolding, startMission, stopMission, stopsOf, thanksOf, tossCrumbs, tossTreat } from '../game/missions'
+import { CALM_SECONDS } from '../game/chores'
 import { HEAT_WORDS, nextStop } from '../game/errand'
 import { lastSpot, RACCOON, type ChaseDef } from '../game/chases'
 import { showWay } from '../game/guideWay'
@@ -370,6 +371,10 @@ function ObjectiveLine() {
           ? s.near
             ? `Drag across the snow · ${Math.round(s.clear * 100)} % clear${s.late ? ' · the plow came, keep going' : ''}`
             : 'The westbound stop at Augusta'
+          : s.stage === 'feed'
+            ? s.near
+              ? `Keep the bench clear · ${s.calm} of ${CALM_SECONDS} s`
+              : 'The bench by the pool'
     : s.stage === 'find'
       ? f!.label
       : s.stage === 'deliver'
@@ -475,6 +480,49 @@ function FlickPad() {
       <p>
         <b>{s.wide === 'short' ? 'Flick harder' : s.wide ? `A little to the ${s.wide === 'left' ? 'right' : 'left'}` : 'Flick up towards her'}</b>
         <span>a treat that reaches her brings her a hop closer</span>
+      </p>
+    </div>
+  )
+}
+
+/** The pigeons: flick from the pad to toss crumbs that way (up the screen is straight ahead); further for a longer flick. */
+function CrumbPad() {
+  const s = useStore(mission)
+  const start = useRef<{ x: number; y: number; t: number } | null>(null)
+  if (s.stage !== 'feed' || !s.near) return null
+  const toss = (dx: number, dy: number, ms: number) => tossCrumbs({ dx, dy, ms }, cam.yaw, { x: player.pos.x, z: player.pos.z })
+  return (
+    <div className="flick-pad">
+      <div
+        className="flick"
+        data-testid="crumbs"
+        role="button"
+        aria-label="Toss crumbs ahead (or press T; arrow keys aim left and right)"
+        tabIndex={0}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId)
+          start.current = { x: e.clientX, y: e.clientY, t: performance.now() }
+        }}
+        onPointerUp={(e) => {
+          const a = start.current
+          start.current = null
+          if (a) toss(e.clientX - a.x, e.clientY - a.y, performance.now() - a.t)
+        }}
+        onKeyDown={(e) => {
+          // keyboard: a long toss straight ahead, or off to either side
+          const side = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : e.key === 't' || e.key === 'T' || e.key === 'Enter' ? 0 : null
+          if (side === null) return
+          // (not a walk: the arrows move you everywhere else)
+          e.preventDefault()
+          e.stopPropagation()
+          toss(side * 90, -110, 200)
+        }}
+      >
+        <span aria-hidden="true">↑</span>
+      </div>
+      <p>
+        <b>{s.wide === 'short' ? 'Flick harder' : s.wide === 'pool' ? 'Splash! Not in the pool' : s.wide === 'far' ? "Too far: they didn't see that" : 'Flick crumbs away from the bench'}</b>
+        <span>the flock goes for crumbs it can see; keep the bench clear {CALM_SECONDS} seconds</span>
       </p>
     </div>
   )
@@ -1269,6 +1317,7 @@ export function Hud() {
       <DoneSheet />
       <HoldPad />
       <FlickPad />
+      <CrumbPad />
       <SettingsSheet />
     </div>
   )
