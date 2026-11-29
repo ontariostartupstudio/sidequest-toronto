@@ -616,8 +616,10 @@ test('Feed the pigeons: in from Queen to the bench by the pool, crumbs tossed aw
   const pad = page.getByTestId('crumbs')
   await expect(pad).toBeVisible({ timeout: 60_000 })
   // the keyboard's tosses: off to the right (away from the bench, short of the pool), then straight on if need be
+  // (the pad goes once the senior sits, which can happen between the check and the toss)
   for (let i = 0; i < 16 && (await gstate(page)).mission.stage === 'feed'; i++) {
-    await pad.focus()
+    if (!(await pad.isVisible())) break
+    await pad.focus({ timeout: 5_000 }).catch(() => {})
     await page.keyboard.press(i % 4 === 3 ? 't' : 'ArrowRight')
     await page.waitForTimeout(2500)
   }
