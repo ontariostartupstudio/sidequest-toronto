@@ -3,7 +3,7 @@
 Verified-at: `main` @ 7edf3e5 (PRs #7, #8, #9: P1-3 getting around the PATH, merged 2026-11-21; on production at sidequest-toronto-eight.vercel.app, where CI, unit tests, build and the Preview smoke workflow passed for each, and the 10 Playwright smoke checks passed again run directly against production; the live bundle has the level chips, "Where to?" and the junction signs, tile files answer 200 and unknown paths 404). Real-phone fps not measured yet.
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
-The pitch it comes from lives in [`docs/pitch/sidequest-toronto.html`](docs/pitch/sidequest-toronto.html).
+The game started as a pitch for a real-map Toronto exploration game; the pitch itself is not part of this repository.
 
 ## What the game is
 
@@ -17,30 +17,30 @@ Later phases add a real-world layer: paid walk-ins verified by QR + GPS, and hab
 (pickup soccer, basketball, run clubs) with real home courts mirrored in the game.
 Guardrails: public places only, location never shared, meetups 18+.
 
-## Phases (from the pitch)
+## Phases
 
 | Phase | Scope | Length | Status |
 |---|---|---|---|
-| **0 · Style slice** | One playable block of Queen St W in the final art style, with three missions | 3 weeks | **In progress — Step 2** |
-| 1 · Neighbourhood | **Focus: the PATH** (Bach, 2026-11-18: "phase 1's focus should be the path") — downtown's underground walkway network, reached from the street; plus more blocks streamed from open data, more City missions, accounts | see pitch | Not started |
-| 2 · Phone app + real visits | Capacitor wrap, store builds, GPS + QR walk-in verification | see pitch | Not started |
-| 3 · Sponsors | Sponsored missions, sponsor dashboard, per-visit billing | see pitch | Not started |
-| 4 · Crews | Habit crews with real home courts, streaks | see pitch | Not started |
-| 5 · Neighbours | Shop- and player-posted missions from templates | see pitch | Not started |
+| **0 · Style slice** | One playable block of Queen St W in the final art style, with three missions | 3 weeks | **Live** since 2026-11-25 (20 missions in batches since); playtest gates not run yet |
+| 1 · Neighbourhood | **Focus: the PATH** (the product owner, 2026-11-18: "phase 1's focus should be the path") — downtown's underground walkway network, reached from the street; plus more blocks streamed from open data, more City missions, accounts | not scheduled | **P1-1 to P1-4 done**, on production |
+| 2 · Phone app + real visits | Capacitor wrap, store builds, GPS + QR walk-in verification | not scheduled | Not started |
+| 3 · Sponsors | Sponsored missions, sponsor dashboard, per-visit billing | not scheduled | Not started |
+| 4 · Crews | Habit crews with real home courts, streaks | not scheduled | Not started |
+| 5 · Neighbours | Shop- and player-posted missions from templates | not scheduled | Not started |
 
-Exact week ranges for phases 1–5 are in the pitch roadmap; this file tracks Phase 0 in detail.
+Phases 2–5 are ideas, not commitments; this file tracks Phase 0 and Phase 1 in detail.
 
-### Phase 0 build order — check in with Bach after each step, never skip ahead
+### Phase 0 build order — check in with the product owner after each step, never skip ahead
 
 | Step | What | Acceptance | Status |
 |---|---|---|---|
-| **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | Bach signs off on the feel from a preview link on his own phone | **Signed off 2026-11-17** ("overall good to go", after his iPhone test) |
-| 2 · One real block | Queen St W from OpenStreetMap + City of Toronto 3D massing. Art direction changed 2026-11-17 from the pitch's low-poly dusk to a bright, realistic-stylised look (reference: the Hạ Long game). Getting around the Hạ Long way (2026-11-18): ambient traffic, hop-on streetcars, Bike Share, taxi | Bach signs off on the look | **In progress** — look, real places, 2b and the street to University built; 2c-2 (traffic and rides) in progress (see below) |
+| **1 · Feel prototype** | Grey boxes only: character, camera, tap-to-walk, floating joystick, pinch zoom, settings | The product owner signs off on the feel from a preview link on his own phone | **Signed off 2026-11-17** ("overall good to go", after his iPhone test) |
+| 2 · One real block | Queen St W from OpenStreetMap + City of Toronto 3D massing. Art direction changed 2026-11-17 from the pitch's low-poly dusk to a bright, realistic-stylised look (reference: the Hạ Long game). Getting around the Hạ Long way (2026-11-18): ambient traffic, hop-on streetcars, Bike Share, taxi | The product owner signs off on the look | **In progress** — look, real places, 2b and the street to University built; 2c-2 (traffic and rides) in progress (see below) |
 | 3 · Three missions | Save the cat, Shovel for a stranger, Lam's Variety raccoon. Live Toronto weather (Open-Meteo), day/night from Toronto time | Playtest gates below | **Plan approved 2026-11-21** — 3a (Toronto's clock, PR #10), 3b (live weather, PR #12) and 3c (missions + the Raccoon heist, PR #13) merged. Launch with the raccoon; the cat and the shovel move to the mission batches (see Launch plan) |
 
 ### Step 3 plan (approved 2026-11-21)
 
-Plan with wireframes, a weather and night style sample: https://claude.ai/artifact/AJVtw4F8Bz7r7HKvnBFtQH. Bach
+Plan with wireframes, a weather and night style sample: https://claude.ai/artifact/AJVtw4F8Bz7r7HKvnBFtQH. The product owner
 approved it with all six picks ("Yes, build Step 3") and made it the main line: "get it ready to be played first"
 (P1-4 on hold). His picks: Environment Canada for weather; missions follow live conditions, with "Play it now" for
 one that's waiting; Toronto's clock for everyone, Settings to pin a time; open Wolseley St (Bathurst → Ace Lane)
@@ -101,14 +101,14 @@ under 45 s.
   Bathurst hold a walk across for minutes. The playtest checklist now times the walk to the nearest
   mission (under 45 s).
 
-### Launch plan (Bach, 2026-11-25)
+### Launch plan (the product owner, 2026-11-25)
 
-Bach: "It's taking forever", then "Yes, launch with one" and "Launch, then batches". The public launch ships with
+The product owner: "It's taking forever", then "Yes, launch with one" and "Launch, then batches". The public launch ships with
 the raccoon heist (3c) as the only mission; the cat (3d) and the shovel (3e) move into the batches below.
 
 - **Launch:** 3c merged, then `launch/indexing` (production host open to search engines, every other host keeps
   `noindex`; `robots.txt` allows crawling; `sitemap.xml`; canonical link; the production smoke run checks all three); the share card re-shot from the live game at 11 am with the test markers gone).
-  Still from Bach: a contact address to show in the game, Web Analytics switched on in the Vercel project, five
+  Still from the product owner: a contact address to show in the game, Web Analytics switched on in the Vercel project, five
   minutes on his iPhone once 3c is live, and whether to move to a domain (one value each in `vercel.json`,
   `robots.txt`, `sitemap.xml` and `index.html`).
 - **20 missions, in batches after launch.** Four reusable mission types, each built once, so a mission is data on
@@ -141,7 +141,7 @@ the raccoon heist (3c) as the only mission; the cat (3d) and the shovel (3e) mov
 | 20 | Shovel for a stranger: scrape the stop clear before the plow | Hand-built, timed (1:00) | The westbound stop at Queen & Augusta | Snowing or snow on the ground | 3 (built) |
 | 21 | Feed the pigeons: flick crumbs to draw the flock off a bench so a senior can sit | Hand-built | Nathan Phillips Square, a bench south of the pool | 11:30 am–2 pm, not in rain or snow | P1-4 4c (built) |
 
-**Batch 1 · Show the way (built).** Sign-off sample: https://claude.ai/artifact/FusDp1b6Z1Bc4JvKAxGdbM; Bach
+**Batch 1 · Show the way (built).** Sign-off sample: https://claude.ai/artifact/FusDp1b6Z1Bc4JvKAxGdbM; the product owner
 signed it off with the recommended picks ("Yes, start batch 1"). Someone lost waits at the marker, turned towards
 you; after "Show the way" they walk a few metres behind along your own footsteps (`guide.ts`), so they take the same
 doors, stairs and crossings, and stairs, a station entrance or the subway take them along while they're with you.
@@ -154,7 +154,7 @@ street in the rain, only the few metres to the station entrance. Markers can now
 own floor); missions come out by Toronto's clock, weekdays and weather. Changed from the sample: Wrong exit starts at
 St Andrew, not King station (King is past the map's east edge).
 
-**Batch 2 · Deliver and find (built).** Sign-off sample: https://claude.ai/artifact/NHh2BthZjUczji9z5JSQ1f; Bach
+**Batch 2 · Deliver and find (built).** Sign-off sample: https://claude.ai/artifact/NHh2BthZjUczji9z5JSQ1f; the product owner
 signed it off with the recommended picks ("Yes, build batch 2"). Delivery (`errand.ts`): "Pick it up" puts the
 parcel in your hands (drawn in front of you, a "Carrying" chip on screen); the people it's for wait at the drop-off
 and walking up to one hands it over, in any order where there are several (a count of what's left). Timed ones show
@@ -168,7 +168,7 @@ or freezing rain counts as cold). Changed from the sample: the mitten's owner wa
 Lam's, and the keys' pin stands on the Queen & Bathurst north-west corner (three of Lam's pins in one spot was a
 pile-up).
 
-**Batch 3 · Chase and ride (built).** Sign-off sample: https://claude.ai/artifact/199HSj9p9rapaRBVSmFzLL; Bach signed
+**Batch 3 · Chase and ride (built).** Sign-off sample: https://claude.ai/artifact/199HSj9p9rapaRBVSmFzLL; the product owner signed
 it off with the recommended picks ("Yes, build batch 3"). The raccoon's chase now drives any animal (`chases.ts`:
 route, speed, spots, hold words; `world/Critter.tsx` draws the raccoon, the squirrel or the puppy). The squirrel
 runs three trees on the Osgoode Hall lawn (drawn by the game; the lawn's own aren't in the open data) and is held
@@ -206,17 +206,17 @@ this stretch, so benches come with the transit shelters and the café patio tabl
 | Sub-step | What | Status |
 |---|---|---|
 | 2a · Real block, base look | Real footprints and heights, real streets, laneways and rails, skyline + CN Tower. Physics = convex pieces of each footprint; nav grid rasterises the real polygons. | **Built** |
-| 2a+ · Realistic look (Bach, after his phone test: "higher level of realistic, like the Hạ Long one" — game.thienban.vn) | Bright day by default with sun shadows that follow the player and filmic tone mapping; clouds. Facades with brick texture, white-framed windows, shopfronts with sign bands, cornices, gravel roofs; awnings on Queen/Bathurst frontages. Paved sidewalks to the building line, kerbs, textured asphalt, double-yellow centre and dashed lane lines, ladder crosswalks at every main-street intersection, grass yards. Leafy trees, parked cars (walk-around obstacles), people strolling the sidewalks. Settings → Graphics High/Low (Low: no shadows or people, resolution cap 1.25). Dusk/night kept as `?time=` previews. | **Built** — Bach then defined realism as real places (next row) |
-| 2a++ · Real places (Bach: "realism here mean having actual store, attraction, benches, etc.") | 91 of the block's 96 real shops signed on their own facade (plain lettering, lit at night). Graffiti Alley (Rush Lane east of Portland) painted with original murals floor to roof. City street furniture at its real positions: 9 bins, 3 shelters with benches, 51 bike rings, a bike-share dock, 5 hydrants, traffic-signal poles at each signalised corner, café patio tables at the 5 cafés. Solid pieces block the player and feed the nav grid; bike rings don't. Laneways and main-street frontages paved, not lawn. | **Built — waiting on Bach's check** |
-| 2b · Detail pass (Bach: "Yes, do 2b") | Bay-and-gable houses on the side streets: a steep painted gable per house, a canted two-storey bay, a porch, Victorian brick facades (5 terraces in the playable block on Wolseley, 35 around it); every other low building on a side street drawn as housing, not shops. Lam's Variety on the Queen & Bathurst north-east corner, signed on both street walls, with a fruit stand and an ice chest. 63 garages and about 490 m of board fence along the laneways (not in Graffiti Alley). A five-section streetcar waiting at the real westbound Bathurst stop; overhead wire above every track. Centre and lane lines now stop at intersections. | **Built — waiting on Bach's check** |
-| 2c · Real transit (Bach: "per commute, I want real life level methods. like trams, subway, bus, exact lines"; then "Reach the subway") | Real routes, stops and vehicles from the TTC's published GTFS timetable data (City open data, monthly), with no operator logos. In the block per the Nov 2026 data: 501 Queen, 504 King (diverted onto Queen) and 511 Bathurst streetcars, night 301/304 cars and the 307 Bathurst bus. Nearest subway: Osgoode (Line 1) at Queen & University, 1.3 km east of spawn. | Split in three, below |
-| 2c-1 · Reach University Ave | Playable street extended east from Augusta to University Ave (Osgoode station): 440 m → 1.54 km, 320 playable + 670 surrounding buildings, 277 real shops signed, City street furniture re-imported, test marker 4 at Osgoode. To keep it fast: all buildings batched per map tile with one facade-atlas material (dithered per-building fades instead of per-building meshes); buildings, furniture, trees, lamps and cars culled per tile in the fog; placement and pathfinding made to scale (load-time placement 2 s → 0.45 s; a 1.2 km path plans in about 11 ms). | **Built — waiting on Bach's check** |
-| 2c-2 · Getting around, the Hạ Long way (Bach: "I think we can draw back a bit. See Ha Long…"; then "Yes, Hạ Long way") | Replaces the timetable plan. The Hạ Long game has no routes or schedules: generic traffic flows on the road graph (cars, taxis, motorbikes, buses with simple car-following), and players walk, summon a vehicle and drive it, or call a taxi. Here: **A** — ambient cars, taxis, cyclists, buses and streetcars on the real roads and tracks (streetcars on the rails, real route numbers on their signs, pausing at the real stops); **B** — hop on a streetcar and get off at any stop, a Bike Share bike from a real dock, call a taxi. | **A and B built — waiting on Bach's check** |
-| 2c-3 · Osgoode station (Bach: "Do Osgoode next") | The 4 real entrances (OSM) on the Queen & University corners; "Enter Osgoode station" takes you down to the real island platform under University Ave (OSM outline; a second walkable level with its own nav grid, colliders, camera floor). Line 1 trains run in both directions at Osgoode's real departure times (TTC GTFS, Toronto time) — roll in, doors open 25 s, leave; the banner shows the next train each way. Board → ride to the next station (St Andrew / St Patrick) → an arrival card (St Andrew: "the PATH starts here — Phase 1") → ride back. Stairs at each end exit to the nearest entrance. | **Built — waiting on Bach's check** |
+| 2a+ · Realistic look (the product owner, after his phone test: "higher level of realistic, like the Hạ Long one" — game.thienban.vn) | Bright day by default with sun shadows that follow the player and filmic tone mapping; clouds. Facades with brick texture, white-framed windows, shopfronts with sign bands, cornices, gravel roofs; awnings on Queen/Bathurst frontages. Paved sidewalks to the building line, kerbs, textured asphalt, double-yellow centre and dashed lane lines, ladder crosswalks at every main-street intersection, grass yards. Leafy trees, parked cars (walk-around obstacles), people strolling the sidewalks. Settings → Graphics High/Low (Low: no shadows or people, resolution cap 1.25). Dusk/night kept as `?time=` previews. | **Built** — the product owner then defined realism as real places (next row) |
+| 2a++ · Real places (the product owner: "realism here mean having actual store, attraction, benches, etc.") | 91 of the block's 96 real shops signed on their own facade (plain lettering, lit at night). Graffiti Alley (Rush Lane east of Portland) painted with original murals floor to roof. City street furniture at its real positions: 9 bins, 3 shelters with benches, 51 bike rings, a bike-share dock, 5 hydrants, traffic-signal poles at each signalised corner, café patio tables at the 5 cafés. Solid pieces block the player and feed the nav grid; bike rings don't. Laneways and main-street frontages paved, not lawn. | **Built — waiting on the product owner's check** |
+| 2b · Detail pass (the product owner: "Yes, do 2b") | Bay-and-gable houses on the side streets: a steep painted gable per house, a canted two-storey bay, a porch, Victorian brick facades (5 terraces in the playable block on Wolseley, 35 around it); every other low building on a side street drawn as housing, not shops. Lam's Variety on the Queen & Bathurst north-east corner, signed on both street walls, with a fruit stand and an ice chest. 63 garages and about 490 m of board fence along the laneways (not in Graffiti Alley). A five-section streetcar waiting at the real westbound Bathurst stop; overhead wire above every track. Centre and lane lines now stop at intersections. | **Built — waiting on the product owner's check** |
+| 2c · Real transit (the product owner: "per commute, I want real life level methods. like trams, subway, bus, exact lines"; then "Reach the subway") | Real routes, stops and vehicles from the TTC's published GTFS timetable data (City open data, monthly), with no operator logos. In the block per the Nov 2026 data: 501 Queen, 504 King (diverted onto Queen) and 511 Bathurst streetcars, night 301/304 cars and the 307 Bathurst bus. Nearest subway: Osgoode (Line 1) at Queen & University, 1.3 km east of spawn. | Split in three, below |
+| 2c-1 · Reach University Ave | Playable street extended east from Augusta to University Ave (Osgoode station): 440 m → 1.54 km, 320 playable + 670 surrounding buildings, 277 real shops signed, City street furniture re-imported, test marker 4 at Osgoode. To keep it fast: all buildings batched per map tile with one facade-atlas material (dithered per-building fades instead of per-building meshes); buildings, furniture, trees, lamps and cars culled per tile in the fog; placement and pathfinding made to scale (load-time placement 2 s → 0.45 s; a 1.2 km path plans in about 11 ms). | **Built — waiting on the product owner's check** |
+| 2c-2 · Getting around, the Hạ Long way (the product owner: "I think we can draw back a bit. See Ha Long…"; then "Yes, Hạ Long way") | Replaces the timetable plan. The Hạ Long game has no routes or schedules: generic traffic flows on the road graph (cars, taxis, motorbikes, buses with simple car-following), and players walk, summon a vehicle and drive it, or call a taxi. Here: **A** — ambient cars, taxis, cyclists, buses and streetcars on the real roads and tracks (streetcars on the rails, real route numbers on their signs, pausing at the real stops); **B** — hop on a streetcar and get off at any stop, a Bike Share bike from a real dock, call a taxi. | **A and B built — waiting on the product owner's check** |
+| 2c-3 · Osgoode station (the product owner: "Do Osgoode next") | The 4 real entrances (OSM) on the Queen & University corners; "Enter Osgoode station" takes you down to the real island platform under University Ave (OSM outline; a second walkable level with its own nav grid, colliders, camera floor). Line 1 trains run in both directions at Osgoode's real departure times (TTC GTFS, Toronto time) — roll in, doors open 25 s, leave; the banner shows the next train each way. Board → ride to the next station (St Andrew / St Patrick) → an arrival card (St Andrew: "the PATH starts here — Phase 1") → ride back. Stairs at each end exit to the nearest entrance. | **Built — waiting on the product owner's check** |
 
-### Phase 1 plan — the PATH (started 2026-11-19; Bach picked P1-1 first)
+### Phase 1 plan — the PATH (started 2026-11-19; the product owner picked P1-1 first)
 
-Bach: "start Phase 1, the PATH". Data: OpenStreetMap has the PATH mapped — about 19 km of underground walkways
+The product owner: "start Phase 1, the PATH". Data: OpenStreetMap has the PATH mapped — about 19 km of underground walkways
 (774 ways around Union, King, Queen, St Andrew and the Eaton Centre) with their levels (-1, -2), stairs and
 entrances up to the street, named concourses ("PATH Main Route", "Bay Concourse", "York Concourse", "St. Andrew
 Station Concourse"…). The City's Pedestrian Network is street-level only (no PATH).
@@ -230,16 +230,16 @@ Hạ Long streams its world in chunks (near chunks in detail, far ones merged in
 
 | Step | What | Acceptance |
 |---|---|---|
-| P1-0 · Streaming tiles — **done, merged 2026-11-20 (PR #4)** (Bach, 2026-11-19: "tiles first", as P1-2's first slice) | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
+| P1-0 · Streaming tiles — **done, merged 2026-11-20 (PR #4)** (the product owner, 2026-11-19: "tiles first", as P1-2's first slice) | The importers bake per-tile files (buildings, roads, props, decals) ahead of time; the game loads only the tiles around the player and drops far ones. Start-up stops growing with the map. | Ready time and memory flat when the map doubles; no pop-in inside the fog |
 | P1-1 · St Andrew + the first PATH — **built, on production** | Ride Line 1 one stop to St Andrew for real: its platform and concourse, then the PATH from St Andrew to Union (Royal Bank Plaza, TD Centre, the Union concourses) from OSM, with its real shops and food courts on their levels, and the stairs and doors up to King, York, Bay and Front | Walk St Andrew → Union underground; come up at a real exit (exits are signed; coming up waits for P1-2's streets) |
-| P1-2 · The streets above (Bach, 2026-11-20: "University to Bay"; plan approved 2026-11-21) — **done: 2a streets (PR #5) and 2b exits (PR #6) merged 2026-11-21** | Downtown street tiles over the PATH, University → Bay and Queen → Front (57 of the 86 PATH exits), in two PRs: **2a** the streets, **2b** the exits work both ways | Every PATH exit in the slice lands on a modelled street |
-| P1-3 · Getting around the PATH (Bach, 2026-11-21: "P1-3 wayfinding", plan approved with plain navy signs, tower names, street routing later) — **done: 3a routes and map (PR #7), 3b signs (PR #8), 3c Union connected (PR #9), merged 2026-11-21** | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
-| P1-4 · More of the network, more City missions, accounts — **plan approved 2026-11-27; 4a (PR #20) and 4b (PR #21) merged 2026-11-28, 4c built; 4d dropped (Bach, 2026-11-28: finish 4c, then stop)** | Streets John → Yonge with the rest of the connected PATH, Union and King on Line 1, Nathan Phillips Square, the fogged map | Every connected PATH exit John → Yonge comes up on a modelled street; ride Line 1 to King |
+| P1-2 · The streets above (the product owner, 2026-11-20: "University to Bay"; plan approved 2026-11-21) — **done: 2a streets (PR #5) and 2b exits (PR #6) merged 2026-11-21** | Downtown street tiles over the PATH, University → Bay and Queen → Front (57 of the 86 PATH exits), in two PRs: **2a** the streets, **2b** the exits work both ways | Every PATH exit in the slice lands on a modelled street |
+| P1-3 · Getting around the PATH (the product owner, 2026-11-21: "P1-3 wayfinding", plan approved with plain navy signs, tower names, street routing later) — **done: 3a routes and map (PR #7), 3b signs (PR #8), 3c Union connected (PR #9), merged 2026-11-21** | Wayfinding like the real one: signs to exits and towers, the map showing both levels, tap-to-walk across levels (stairs and escalators) | Tap a destination on the other level and walk there |
+| P1-4 · More of the network, more City missions, accounts — **plan approved 2026-11-27; 4a (PR #20) and 4b (PR #21) merged 2026-11-28, 4c built; 4d dropped (the product owner, 2026-11-28: finish 4c, then stop)** | Streets John → Yonge with the rest of the connected PATH, Union and King on Line 1, Nathan Phillips Square, the fogged map | Every connected PATH exit John → Yonge comes up on a modelled street; ride Line 1 to King |
 
 #### P1-4 plan (approved 2026-11-27)
 
 Plan with wireframes, a fogged-map sample and the decisions: https://claude.ai/artifact/5aqzYoKZh4qXUHWsK7UoZ8.
-Bach approved it with all six picks ("Approve my picks"): east to Yonge, west to John and Nathan Phillips Square;
+The product owner approved it with all six picks ("Approve my picks"): east to Yonge, west to John and Nathan Phillips Square;
 Union and King as real Line 1 stations; progress on the phone, accounts in Phase 2 as the pitch says; the pitch's
 named missions now, the three weather missions later; the fogged map in P1-4; map work first.
 
@@ -256,7 +256,7 @@ named missions now, the three weather missions later; the fogged map in P1-4; ma
   - **4a** streets John → Yonge, Queen → Front, and the PATH importer widened north and east;
   - **4b** Union and King as Line 1 stations;
   - **4c** Nathan Phillips Square, with Feed the pigeons there (lunchtime, dry days) as a mission in the table;
-  - **4d** the fogged map, kept on the phone beside the Thanks. **Dropped** (Bach, 2026-11-28: "Finish 4c, then stop").
+  - **4d** the fogged map, kept on the phone beside the Thanks. **Dropped** (the product owner, 2026-11-28: "Finish 4c, then stop").
 - **With the batches:** 4a–4c re-bake the world, as batch 3 (PR #18, opens Wolseley St) does, so each is rebased and
   re-baked on whatever merged first.
 - **4a · John → Yonge (built):** the downtown rectangle is now John St → Yonge St (x 1060–2140), Queen → Front,
@@ -329,7 +329,7 @@ named missions now, the three weather missions later; the fogged map in P1-4; ma
 #### P1-2 detail (the streets above)
 
 - **Area:** a second playable rectangle, University → Bay and Queen → Front, joined to Queen West at Queen &
-  University (Bach chose University to Bay; it runs up to Queen, not just Adelaide, so Osgoode connects). The
+  University (the product owner chose University to Bay; it runs up to Queen, not just Adelaide, so Osgoode connects). The
   playable area is now a union of rectangles (`regions` in the data, `src/game/regions.ts`): the importers, the nav
   grid (the bounding box's parts outside the area are obstacles), the invisible walls (along the outline) and
   traffic all follow it. A building counts as playable (solid) if any of it is inside the area.
@@ -366,7 +366,7 @@ named missions now, the three weather missions later; the fogged map in P1-4; ma
 
 #### P1-3 detail (getting around the PATH)
 
-Plan with wireframes, approved 2026-11-21: https://claude.ai/artifact/FmWZQ67BTwD2pvwdQ8gEKE (Bach's picks: plain
+Plan with wireframes, approved 2026-11-21: https://claude.ai/artifact/FmWZQ67BTwD2pvwdQ8gEKE (the product owner's picks: plain
 navy signs, real tower names in plain text, "Where to?" from the street later).
 
 - **3a, routes and the map (merged, PR #7):** `route.ts` plans a walk across the PATH's two levels: the stairs that make
@@ -426,7 +426,7 @@ placement and the nav grid (~0.7 s) did, and so did geometry, colliders and the 
 - **Seen while testing, not caused by this:** on `main` too, a long tap-to-walk gave up when cars stood in a
   crossing (it re-planned once, then stopped). Fixed in P1-2 2a: a walk blocked by a vehicle waits (up to 30 s).
 
-Phase 0 Step 3 (the three missions, live weather, day/night): Bach chose 2026-11-21 to run it alongside P1-4; its
+Phase 0 Step 3 (the three missions, live weather, day/night): the product owner chose 2026-11-21 to run it alongside P1-4; its
 plan is under "Step 3 plan (proposed)" above.
 
 ## Stack
@@ -525,7 +525,7 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 ## Post-launch ideas (not scheduled)
 
 Picked up from [PHỐ CÓ HẸN](https://www.spawn.co/@lukasgame/pho-co-hen), a browser life sim of Hà Nội's Old
-Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's sign-off before it's built.
+Quarter (the product owner, 2026-11-23: "Yes, add them"). Each needs its own plan and the product owner's sign-off before it's built.
 
 1. **Real-place photo spots.** A few landmarks on the map (Osgoode Hall, a PATH junction, a Queen West corner) get a
    marked spot. The player takes an in-game photo, then sees it beside a photo of the real place. Ours is the real
@@ -539,7 +539,7 @@ Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's 
 4. **A sit-down game at a real public spot.** For example, a chess table in a park or square: sit, play a short
    game, and a second player who sits down plays you. This belongs with Phase 4's crews, once there are other
    players to meet.
-5. **Missions players make themselves** (Bach, 2026-11-26: "just like roblox", then "Yes, add it"). Every mission
+5. **Missions players make themselves** (the product owner, 2026-11-26: "just like roblox", then "Yes, add it"). Every mission
    is already data (a type, pins on the real map, who posted it, the card's words, when it's out, the Thanks), so a
    maker is four steps: pick a type (Show the way, Delivery, Find it), drop the pins, write the card, pick when it's
    out. Two stages. **Share by link first:** made on the phone and sent as a link only the people who get it can play,
@@ -582,37 +582,37 @@ Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's 
 - 2026-11-17 — Repo created; PLAN written; Step 1 grey-box feel prototype built. Added beyond the spec after a
   portrait check: tappable edge indicators for off-screen markers (the 50 m marker is off-screen at spawn in portrait).
   `/code-review` run on the branch: 7 findings fixed, 1 deferred (allocations). CLI preview deployed. Vercel Authentication
-  turned off at Bach's request so testers can open previews without a Vercel account (still noindexed); smoke checks
+  turned off at the product owner's request so testers can open previews without a Vercel account (still noindexed); smoke checks
   pass against the public preview.
 - 2026-11-17 — Moved to OSS's standard setup: repo transferred to `ontariostartupstudio`, Vercel project recreated in
   team `on-startup-studio` (git-linked, public noindexed previews, GitHub deployment events on so the preview smoke
   workflow fires). The temporary `oss-free` project was deleted.
-- 2026-11-17 — Bach's phone test (iOS, Messenger browser): a drag left a blue text-selection mark over the edge pills.
+- 2026-11-17 — the product owner's phone test (iOS, Messenger browser): a drag left a blue text-selection mark over the edge pills.
   Cause: only the canvas blocked selection, the HUD next to it didn't. Fixed at the page root (no selection, copy
   callout or tap flash anywhere); reproduced and confirmed fixed in the iOS Simulator; smoke test now fails if the
   HUD is selectable.
 - 2026-11-17 — Edge pills moved out of the thumb zone (bottom 42 % of the screen): they keep to the upper band and
   spill onto the top edge instead of overlapping. Smoke test turns the camera a full circle and fails if a pill
-  enters the thumb zone or two pills overlap. Bach signed off on the Step 1 feel.
+  enters the thumb zone or two pills overlap. The product owner signed off on the Step 1 feel.
 - 2026-11-17 — PR #1 merged (Step 1). Step 2a built: the real Queen & Bathurst → Augusta block from City massing +
   OSM, in the pitch's dusk style. Marker walks verified in the iOS Simulator (Rush Lane in 8.8 s). Skyline thinned to
   the 4 tallest towers per 0.75° of bearing (70k → 34k triangles) after a headless fps drop.
-- 2026-11-17 — Bach's phone test of 2a: "graphic was blinking" and "I want higher level of realistic — like the Hạ Long one".
+- 2026-11-17 — the product owner's phone test of 2a: "graphic was blinking" and "I want higher level of realistic — like the Hạ Long one".
   Blinking: the adaptive resolution oscillated (11 canvas resizes on a one-minute walk, now 3 at start-up then
   steady); building fades now hold 0.6 s. Look: rebuilt as a bright realistic-stylised day scene (see 2a+).
   Headless software-GL fps dropped (~27 vs ~47) with shadows and street life; added Graphics High/Low.
   Real-phone fps still to measure.
-- 2026-11-18 — Bach: "realism here mean having actual store, attraction, benches, etc." Built 2a++ from open data:
+- 2026-11-18 — the product owner: "realism here mean having actual store, attraction, benches, etc." Built 2a++ from open data:
   real shop signs, Graffiti Alley murals, City street furniture at real positions (see Step 2 detail). Also fixed a
   pre-existing bug where the lawn plane showed through sidewalks as grass strips at low camera angles (one 2.4 km
   quad lost the depth test to a sidewalk 1 cm above it; now 4 cm below). `/code-review`: 9 findings, all fixed;
   new unit tests pin sign readability/overlap and furniture placement.
-- 2026-11-18 — Bach approved the real-places look ("Yes, do 2b"). Step 2b built (see Step 2 detail). Dev builds
+- 2026-11-18 — the product owner approved the real-places look ("Yes, do 2b"). Step 2b built (see Step 2 detail). Dev builds
   take `?at=x,z,yaw` to start anywhere for visual checks (ignored in production). `/code-review`: 5 findings, 3
   fixed (camera could enter the streetcar; gables over notched footprints; per-candidate array copies), 2 left with
-  reasons. Bach also asked for real transit ("trams, subway, bus, exact lines"): 2c re-scoped to TTC GTFS data,
+  reasons. The product owner also asked for real transit ("trams, subway, bus, exact lines"): 2c re-scoped to TTC GTFS data,
   scope question open.
-- 2026-11-18 — Bach chose "Reach the subway": 2c split into 2c-1 (reach University Ave), 2c-2 (ride the real
+- 2026-11-18 — the product owner chose "Reach the subway": 2c split into 2c-1 (reach University Ave), 2c-2 (ride the real
   streetcars), 2c-3 (Osgoode station). 2c-1 built: City massing re-imported out to University (road widths now from
   OSM lane counts), buildings re-architected as tile batches with an atlas material and dithered fades, fog-distance
   culling, faster placement and pathfinding, chain list extended for the new shops. Dev builds expose
@@ -652,30 +652,30 @@ Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's 
   dev start underground crashed the street), and entering Osgoode put the player inside a platform column. On phones
   the ride banner now sits under the place chip instead of over it. Dev builds take `&level=` with `?at=` to start
   underground.
-- 2026-11-19 — PR #2 (Step 2) merged into `main` on Bach's go-ahead, with all checks green. PR #3 (P1-1) now targets `main`.
-- 2026-11-19 — PR #3 (P1-1) merged into `main` on Bach's go-ahead; production deploy passed the smoke workflow (10/10)
+- 2026-11-19 — PR #2 (Step 2) merged into `main` on the product owner's go-ahead, with all checks green. PR #3 (P1-1) now targets `main`.
+- 2026-11-19 — PR #3 (P1-1) merged into `main` on the product owner's go-ahead; production deploy passed the smoke workflow (10/10)
   and serves the ride to St Andrew and the PATH. Next: P1-2, proposed with streaming tiles (P1-0) as its first slice;
-  waiting on Bach's sign-off.
+  waiting on the product owner's sign-off.
 - 2026-11-20 — P1-0 built (see P1-0 detail): the street world is baked into 128 m tiles and streamed around the
   player; start-up 5.3 s → 4.9 s, heap 80 → 63 MB, both unchanged with a map twice the size. `/code-review`
   (high): 10 findings, all fixed (ground chunks rebuilt whole streets, a failing tile could hang loading, the
   player could move before colliders, jumps streamed back slowly, too small a margin for buildings overhanging
   their tile, unversioned tile files, per-pass scans, stale docs, a copied hash).
-- 2026-11-20 — PR #4 (P1-0) merged into `main` on Bach's go-ahead, all checks green and no open review comments;
+- 2026-11-20 — PR #4 (P1-0) merged into `main` on the product owner's go-ahead, all checks green and no open review comments;
   production passed the smoke checks (10/10) and serves the versioned tiles. Next: the rest of P1-2 (downtown
-  streets), waiting on Bach's choice of area and where Phase 0 Step 3 goes.
+  streets), waiting on the product owner's choice of area and where Phase 0 Step 3 goes.
 - 2026-11-21 — P1-2 2a built (see P1-2 detail): downtown University → Bay, Queen → Front is playable and joined to
   Queen West at Osgoode; 57 of the 86 PATH exits now sit on a modelled street. Long walks plan through a coarse
   corridor (2 km in 12–20 ms, was 459 ms); far towers stand in for downtown from Queen West; walks wait for
   traffic. `/code-review` (high): 8 findings, all fixed.
-- 2026-11-21 — PR #5 (P1-2 2a) merged into `main` on Bach's go-ahead, all checks green and no open review comments;
+- 2026-11-21 — PR #5 (P1-2 2a) merged into `main` on the product owner's go-ahead, all checks green and no open review comments;
   production passed the smoke checks (10/10) and serves the downtown tiles. Next: P1-2 2b (PATH exits both ways).
 - 2026-11-21 — P1-2 2b built (see P1-2 detail): the PATH's exits work both ways, 49 doors on the downtown streets
   with "PATH" signs; every exit reachable underground in the slice lands on a modelled street. `/code-review`
   (high): 5 findings, all fixed.
-- 2026-11-21 — PR #6 (P1-2 2b) merged into `main` on Bach's go-ahead, all checks green and no open review comments;
+- 2026-11-21 — PR #6 (P1-2 2b) merged into `main` on the product owner's go-ahead, all checks green and no open review comments;
   production passed the smoke checks (10/10). P1-2 is done. Next: P1-3 (wayfinding across the PATH's levels), and
-  Bach's call on where Phase 0 Step 3 goes.
+  the product owner's call on where Phase 0 Step 3 goes.
 - 2026-11-21 — P1-3 plan approved (wireframes and a sign sample on a private page). 3a built: walks across the
   PATH's levels (the map's level chips, "Where to?"); `/code-review` (high): 5 findings, all fixed.
 - 2026-11-21 — P1-3 3b built: junction signs and towers (see P1-3 detail); found that Union's concourses south of
@@ -683,16 +683,16 @@ Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's 
 - 2026-11-21 — P1-3 3c: Union's concourses connected (re-imported the PATH from today's OSM; platform levels kept,
   stairs where -1 and -2 walkways meet end-on): 58 of 62 slice exits now reach the street. `/code-review` (high):
   1 finding, fixed.
-- 2026-11-21 — PRs #7, #8, #9 (P1-3) merged into `main` in order on Bach's go-ahead, each with all checks green and
+- 2026-11-21 — PRs #7, #8, #9 (P1-3) merged into `main` in order on the product owner's go-ahead, each with all checks green and
   no open review comments; production passed the smoke checks (10/10). P1-3 is done. Next: P1-4 (more of the
-  network, more City missions, accounts, per the pitch) and Bach's call on Phase 0 Step 3.
+  network, more City missions, accounts, per the pitch) and the product owner's call on Phase 0 Step 3.
 - 2026-11-21 — Step 3 plan proposed (private page with wireframes, a weather and night style sample and six open
-  decisions, linked under "Step 3 plan (proposed)"); waiting on Bach's sign-off before any build.
-- 2026-11-21 — Bach approved the Step 3 plan with all six picks ("Yes, build Step 3") and made it the main line ("get
+  decisions, linked under "Step 3 plan (proposed)"); waiting on the product owner's sign-off before any build.
+- 2026-11-21 — the product owner approved the Step 3 plan with all six picks ("Yes, build Step 3") and made it the main line ("get
   it ready to be played first"; P1-4 on hold). 3a built (Toronto's clock, see Step 3 plan). `/code-review` (high):
   5 findings, all fixed (signs dimmed after midnight, a shader check that could flake, the shadow pass running all
   night, a stale time in Settings, clouds at night).
-- 2026-11-22 — Launch basics (Bach: "keep going til launchable"): a share card for shared links (`public/og.jpg`,
+- 2026-11-22 — Launch basics (the product owner: "keep going til launchable"): a share card for shared links (`public/og.jpg`,
   1200×630, from the game on Queen West, with Open Graph and Twitter tags), an iPhone icon, a web manifest with
   192 and 512 px icons, and `favicon.ico`. Still to do for a public launch: a domain (production stays
   `noindex` and `robots.txt` disallows all while it's on `*.vercel.app`; a sitemap waits for the domain), Vercel Web
@@ -703,40 +703,40 @@ Quarter (Bach, 2026-11-23: "Yes, add them"). Each needs its own plan and Bach's 
 - 2026-11-22 — 3b built (live weather, see Step 3 plan). `/code-review` (high): 5 findings, all fixed (a two-day-old
   snow reading left snow lying at 5°C, mist and haze drawn as thick fog, a cached reading could be 30 minutes old,
   rain shaders not precompiled when a visit starts underground, no link to the weather licence). PR #10 (3a) is
-  green and mergeable; its merge needs Bach's own go-ahead in this session.
+  green and mergeable; its merge needs the product owner's own go-ahead in this session.
 - 2026-11-23 — Added "Post-launch ideas" (photo spots at real places, a shareable first-mission card, never an empty
   street, a sit-down game at a real spot), picked up from another browser city game. None is scheduled.
-- 2026-11-25 — Bach wants to launch sooner: 3c wrapped as it stands (missions + the Raccoon heist), 3d and 3e held
+- 2026-11-25 — the product owner wants to launch sooner: 3c wrapped as it stands (missions + the Raccoon heist), 3d and 3e held
   so he can launch with one mission and add the cat and the shovel as updates. `/code-review` (high): 5 findings,
   all fixed (the mission store re-rendered the HUD every frame, the playtest checklist still used the test
   markers, a done mission didn't return after midnight, an emoji pin glyph could render as a box, the hold counted
   from a block away).
-- 2026-11-25 — Launch plan (Bach: "Launch, then batches"): launch with the raccoon heist only, then 20 missions in
+- 2026-11-25 — Launch plan (the product owner: "Launch, then batches"): launch with the raccoon heist only, then 20 missions in
   three batches built on four reusable mission types (see Launch plan). `launch/indexing` prepared and held until
   3c merges.
 - 2026-11-25 — Launched (PR #14): production open to search engines, previews `noindex`, production smoke passed
-  with the launch-host check. Bach signed off batch 1 ("Yes, start batch 1"): the six Show the way missions built
+  with the launch-host check. The product owner signed off batch 1 ("Yes, start batch 1"): the six Show the way missions built
   on `batch-1/show-the-way` (see the Batch 1 note under the mission table).
-- 2026-11-26 — Batch 1 merged (PR #15); every mission walked end to end in the local smoke run. Bach, playing
+- 2026-11-26 — Batch 1 merged (PR #15); every mission walked end to end in the local smoke run. The product owner, playing
   from Vietnam (Toronto is dark for most of his day): "it's dark when the time is dark" and "change angle is so
   hard". Nights and dusk lit brighter, still on Toronto's clock (a lit city street: sidewalk, shopfronts and people
   easy to see); a look drag turns the view about 70 % further, and the view now stays where it's turned until you
   walk (it used to swing back behind you 2 s after you let go). Underground (the PATH, the platforms) is now lit like
   midday at any hour and in any weather: it used to take the outdoor night's light and turn dark blue.
-- 2026-11-26 — Batch 2 sample published and signed off (Bach: "Yes, build batch 2"); the five deliveries and three
+- 2026-11-26 — Batch 2 sample published and signed off (the product owner: "Yes, build batch 2"); the five deliveries and three
   Find its built on `batch-2/deliver-and-find` (see the Batch 2 note under the mission table).
 - 2026-11-27 — Batch 2 merged (PR #17). Its production smoke run never started: GitHub refused the job ("recent
   account payments have failed or your spending limit needs to be increased" on the organization). Batch 3 sample
-  signed off (Bach: "Yes, build batch 3") and built on `batch-3/chase-and-ride`. Bach on the look: "the menu etc are
+  signed off (the product owner: "Yes, build batch 3") and built on `batch-3/chase-and-ride`. The product owner on the look: "the menu etc are
   very Claude like", "make it more game-like"; three looks published for a pick
   (https://claude.ai/artifact/G9GH3e9QWsvABMC2BjLHdR).
-- 2026-11-27 — P1-4 plan approved (Bach: "Approve my picks"). Trimmed to the map work and the fogged map, since
+- 2026-11-27 — P1-4 plan approved (the product owner: "Approve my picks"). Trimmed to the map work and the fogged map, since
   batches 1 and 2 built three of its four missions; Feed the pigeons joins the mission table with the square (4c).
   4a (streets John → Yonge, the rest of the connected PATH) started on `phase-1/p1-4-plan`.
-- 2026-11-28 — 4a up as PR #20. Bach: "Go on to 4b". 4b (Union and King on Line 1) built on `phase-1/p1-4b`,
+- 2026-11-28 — 4a up as PR #20. The product owner: "Go on to 4b". 4b (Union and King on Line 1) built on `phase-1/p1-4b`,
   stacked on 4a. GitHub Actions has refused every run since 2026-11-27 05:12 UTC, on `main` and every PR (the
   organization's billing), so the preview smoke ran from a laptop against each PR's Vercel preview instead.
-- 2026-11-28 — PRs #20 and #21 merged (Bach: "Merge both"). Batch 3 (PR #18) rebased onto them and re-baked
-  (Bach: "Rebase #18, merge, then 4c"), so 4c's pigeons can use Save the cat's flick. Bach: "Finish 4c, then stop":
+- 2026-11-28 — PRs #20 and #21 merged (the product owner: "Merge both"). Batch 3 (PR #18) rebased onto them and re-baked
+  (the product owner: "Rebase #18, merge, then 4c"), so 4c's pigeons can use Save the cat's flick. The product owner: "Finish 4c, then stop":
   4d (the fogged map) dropped. 4c (Nathan Phillips Square, Feed the pigeons) built on `phase-1/p1-4c`, stacked on
   batch 3.
