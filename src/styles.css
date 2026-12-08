@@ -501,6 +501,20 @@ body.lefty .actions {
     top: calc(var(--safe-t) + 124px);
   }
 }
+/* with a mission on, the banner joins the top stack under the objective line instead of floating over it */
+.top-stack .ride-banner.stacked {
+  transform: none;
+  text-align: left;
+  /* as wide as the objective line above it and compact (title and line run on), to keep clear of the character */
+  width: max-content;
+  max-width: calc(100vw - var(--safe-l) - var(--safe-r));
+  padding: 6px 12px;
+}
+.top-stack .ride-banner.stacked b {
+  display: inline;
+  margin-right: 6px;
+  font-size: 0.88rem;
+}
 .toast {
   top: calc(var(--safe-t) + 64px);
   left: 50%;

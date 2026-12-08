@@ -34,6 +34,8 @@ export type FindDef = {
   /** what's lost: "the mitten" */
   item: string
   color: number
+  /** drawn as itself rather than a small parcel on the ground: a bird (the pigeon in the PATH) */
+  look?: 'pigeon'
   /** where it lies (fixed, so it's fair to look for) */
   at: Spot
   /** the search area, for the objective line */

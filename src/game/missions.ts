@@ -806,6 +806,7 @@ export const MISSIONS: MissionDef[] = [
     find: {
       item: 'the pigeon',
       color: 0x8a8f99,
+      look: 'pigeon',
       at: { level: 'path', x: 1784.5, z: 427.5 },
       label: 'Somewhere in the PATH, towards the TD Centre',
       hint: 'last seen riding an escalator towards the TD Centre',

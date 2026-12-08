@@ -73,12 +73,14 @@ export function WorldVisuals() {
         <Square />
         <Precipitation />
         <Critter />
-        <Guide />
-        <Errand />
         <Chores />
         <Beacon />
         <Pigeons />
       </group>
+      {/* on every level (each piece checks which level it's on): the people at the markers, the one you walk with,
+          and a Find it's lost thing, which can be down in the PATH */}
+      <Guide />
+      <Errand />
       <Station />
       <Path />
     </group>

@@ -541,12 +541,13 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
    **Built in PR #24 (merged 2026-12-08):** an arrow over the animal (or cat, or toque) drawn through walls, an edge
    pill that points the way and walks you there, and the camera framing the cat at the porch. Not yet re-checked on a
    phone.
-8. The sky smoke test reads the game clock right after `setClock('22:00')`; if the clock ticks in between it reads
-   "10:01 pm" and fails. Seen once, in a full local run sharing the GPU with a video recording; it passed alone.
-   The fix is to compare to the minute set, allowing one tick.
-9. The pigeon-on-the-escalator mission has no pigeon model on screen yet: you find the spot, not a bird. Critters
-   in general are small on a phone screen.
-10. Down in the PATH the place banner sits over the mission's objective line (seen while recording the promo video).
+8. Fixed on `fix/pigeon-banner-clock`: the sky smoke test now sets and reads the clock in one call and allows the
+   minute to tick ("10:01 pm" failed it once under load).
+9. Fixed on `fix/pigeon-banner-clock`: nothing a Find it or delivery drew showed underground (the lost thing, the
+   ring, the parcel, the waiting people were in the street-only group), so the PATH's pigeon, phone, lunch and
+   busker missions had nothing to see; the pigeon is now drawn as a pigeon. Critters in general are small on a phone.
+10. Fixed on the same branch: with a mission on, the PATH/ride banner joins the top stack under the objective line.
+    Still open: on phones a toast during a mission lands on the objective line (it did before too).
 
 ## Post-launch ideas (not scheduled)
 
