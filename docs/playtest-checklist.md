@@ -35,7 +35,7 @@ takes notes; the player thinks aloud.
 
 ## Gates (all must hold)
 
-- [ ] 5 of 5 reach the nearest mission in under 45 s, no instructions (Bach, 2026-11-21: replaces the 50 m test
+- [ ] 5 of 5 reach the nearest mission in under 45 s, no instructions (the product owner, 2026-11-21: replaces the 50 m test
   marker in 15 s, the same pace, now that the test markers are gone).
 - [ ] Zero "camera stuck in a wall" moments across all sessions.
 - [ ] 4 of 5 finish every mission in the game unaided (the Raccoon heist first; the cat and the shovel when they ship).

@@ -1,7 +1,6 @@
 # Sidequest Toronto
 
 Mobile-web game on a real map of Toronto. Plan, phases and acceptance gates: [PLAN.md](PLAN.md).
-Pitch: [docs/pitch/sidequest-toronto.html](docs/pitch/sidequest-toronto.html).
 
 ```bash
 npm install
@@ -44,3 +43,10 @@ Commit both. `bake.test.ts` fails if they're out of date.
 
 Building footprints and heights: City of Toronto 3D Massing, Open Government Licence – Toronto.
 Streets: © OpenStreetMap contributors, ODbL. Both are credited in the game's Settings sheet.
+
+## Contributing and licence
+
+Anyone is welcome to continue this game: start with [CONTRIBUTING.md](CONTRIBUTING.md) and [PLAN.md](PLAN.md).
+
+Code: [MIT](LICENSE). Map, transit and weather data: their own open-data licences (OpenStreetMap ODbL, Open
+Government Licence – Toronto, ECCC); see [DATA_LICENSES.md](DATA_LICENSES.md).

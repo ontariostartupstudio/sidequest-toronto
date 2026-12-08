@@ -950,9 +950,9 @@ function SettingsSheet() {
         </span>
       </div>
       <p className="credits">
-        Map, shops and places © OpenStreetMap contributors (ODbL). Buildings and street furniture: contains
+        Map, shops and places © OpenStreetMap contributors (ODbL). Buildings, street furniture and transit: contains
         information licensed under the Open Government Licence – Toronto (City of Toronto 3D Massing, Street
-        furniture). Weather: {CREDIT} (
+        furniture, TTC Routes and Schedules). Weather: {CREDIT} (
         <a href={LICENCE_URL} target="_blank" rel="noopener noreferrer">
           licence
         </a>
