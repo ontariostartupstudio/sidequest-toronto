@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `main` @ 7edf3e5 (PRs #7, #8, #9: P1-3 getting around the PATH, merged 2026-11-21; on production at sidequest-toronto-eight.vercel.app, where CI, unit tests, build and the Preview smoke workflow passed for each, and the 10 Playwright smoke checks passed again run directly against production; the live bundle has the level chips, "Where to?" and the junction signs, tile files answer 200 and unknown paths 404). Real-phone fps not measured yet.
+Verified-at: `main` @ 607bcdb (PRs #23 open source and #19 privacy/404/analytics, merged 2026-12-08; CI, unit tests, build and the Preview smoke workflow passed on each PR's head. Probed on production at sidequest-toronto-eight.vercel.app: `/` and `/privacy` 200, an unknown path 404 with the "Wrong turn" page, `robots.txt`, `sitemap.xml` and the Vercel analytics script 200, and the live bundle carries the Open Government Licence – Toronto credits). Real-phone fps not measured yet.
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The game started as a pitch for a real-map Toronto exploration game; the pitch itself is not part of this repository.
@@ -512,8 +512,8 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 
 ## Known limits
 
-1. The `ontariostartupstudio` org is on GitHub Free, which doesn't enforce required checks on private repos, so "can't merge red" is by convention until
-   the org is on a paid plan or the repo is public.
+1. The repo has been public since 2026-12-08, so GitHub can now enforce required checks (CI `check`, Preview `smoke`)
+   on `main`; that branch rule isn't turned on yet, so "can't merge red" is still by convention.
 2. The preview smoke job is pinned to `ubuntu-24.04`: `ubuntu-latest` is 26.04, which Playwright 1.56 can't install
    browsers on. Unpin when Playwright is upgraded.
 3. CI fps is software-rendered (about 6 fps in GitHub Actions), so it is logged, not gated. Real fps comes from phones.
@@ -528,6 +528,13 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
    through, the corridor search along that route finds none, and the whole-map search runs. The fix is coarse cells
    that know which of their parts connect (a flood fill per cell at bake time). The nav test allows that one walk
    40 ms instead of 30.
+
+7. **Found in the 2026-12-08 simulator playtest (iPhone 17): the animal you're after is hard to find.** In Save the
+   cat the camera never frames the cat, so "flick up towards her" can't be followed; only blind flicks to the right
+   worked (1 in 3). In the Raccoon heist the raccoon is small and dark at night, and neither the street nor the Map
+   view marks it: the banner's distance ("Hiding · 58 m") is the only clue. Fix before the five-player playtest: an
+   on-screen pointer to the animal (and frame the cat when the flick pad shows). Walk to the nearest mission: 41 s
+   (gate 45 s); drag-to-look, pinch and the Map/Street toggle all passed.
 
 ## Post-launch ideas (not scheduled)
 
@@ -751,3 +758,12 @@ Quarter (the product owner, 2026-11-23: "Yes, add them"). Each needs its own pla
   contact. Fixed on `launch/privacy-404-analytics` (see Launch plan); the privacy text waits on legal approval and
   the contact address before merge. `vite preview` now answers like Vercel (clean URLs, the 404 page with a 404
   status), so the smoke checks run the same locally.
+- 2026-12-08 — Open-sourced (the product owner: "opensource so whoever wanna continue can continue"; MIT, pitch removed,
+  docs anonymized): LICENSE, DATA_LICENSES.md, CONTRIBUTING.md, OGL-Toronto credits wording, repo made public, which
+  also ended the Actions billing block. Path-planning time budgets in the nav test are x3 on CI runners and unit tests
+  get 30 s. PR #23 merged, then PR #19 (privacy page now points to the repo's GitHub issues for contact) — the product
+  owner: "merge both when CI passes". Production probed (see Verified-at).
+- 2026-12-08 — Simulator playtest of the checklist: see Known limits 7. Ten Toronto missions drafted for sign-off
+  (the Mayor's speech, raccoon at the podium, hockey night, parade aftermath, short turn, rink rescue, goose
+  standoff, toque on a lamppost, pigeon on the escalator, the proposal); not built. Real people's and teams' names
+  vs roles and parody names is the product owner's call.
