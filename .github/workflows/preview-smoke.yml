@@ -40,9 +40,15 @@ jobs:
         run: |
           curl -sI "$BASE_URL" | tee headers.txt
           grep -qi '^x-robots-tag: .*noindex' headers.txt
-          code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/this-page-does-not-exist")
+          # an unknown path is a real 404, and shows the game's own page (not the host's plain one)
+          code=$(curl -s -o notfound.html -w '%{http_code}' "$BASE_URL/this-page-does-not-exist")
           echo "unknown path -> $code"
           test "$code" = "404"
+          grep -q 'data-page="not-found"' notfound.html || { echo "unknown path is not the game's 404 page"; exit 1; }
+          code=$(curl -s -o privacy.html -w '%{http_code}' "$BASE_URL/privacy")
+          echo "/privacy -> $code"
+          test "$code" = "200"
+          grep -q 'data-page="privacy"' privacy.html
       - name: Launch host is open to search engines (production only)
         if: always() && github.event.deployment.environment == 'Production'
         run: |
@@ -58,7 +64,9 @@ jobs:
           if [ -z "$ok" ]; then echo "launch host did not answer 200"; exit 1; fi
           if grep -qi '^x-robots-tag: .*noindex' launch.txt; then echo "launch host still sends noindex"; exit 1; fi
           curl -sf "$HOST/robots.txt" | grep -q '^Allow: /$'
-          curl -sf "$HOST/sitemap.xml" | grep -q "<loc>$HOST/</loc>"
+          curl -sf "$HOST/sitemap.xml" > sitemap.xml
+          grep -q "<loc>$HOST/</loc>" sitemap.xml
+          grep -q "<loc>$HOST/privacy</loc>" sitemap.xml
           # the host is written in several files; all must agree
           for f in vercel.json public/robots.txt public/sitemap.xml index.html; do
             grep -q "sidequest-toronto-eight.vercel.app" "$f" || { echo "$f does not name the launch host"; exit 1; }
