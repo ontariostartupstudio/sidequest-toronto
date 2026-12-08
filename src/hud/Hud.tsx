@@ -461,7 +461,7 @@ function MissionSheet() {
 function ObjectiveLine() {
   const s = useStore(mission)
   const m = missionById(s.id)
-  if (!m || !s.stage || s.stage === 'done') return null
+  if (!m || !objectiveShowing(s)) return null
   const g = m.guide
   const d = m.delivery
   const f = m.find
@@ -1131,12 +1131,20 @@ function Actions() {
   )
 }
 
-/** Riding (or waiting for a taxi): what and where to. */
-function RideBanner() {
+/** Whether a mission's objective line is showing (the top stack then carries the ride banner too). */
+const objectiveShowing = (s: MissionState) => !!missionById(s.id) && !!s.stage && s.stage !== 'done'
+
+/**
+ * Riding (or waiting for a taxi, or the PATH corridor you're in): what and where to. With a mission on it joins the
+ * top stack under the objective line, so it can't cover it (and steps aside at the mission's spot, where the stack
+ * carries its action instead, to stay clear of the character); otherwise it floats top centre.
+ */
+function RideBanner({ stacked = false }: { stacked?: boolean }) {
   const s = useStore(ui)
-  if (!s.ride) return null
+  const m = useStore(mission)
+  if (!s.ride || objectiveShowing(m) !== stacked || (stacked && m.near)) return null
   return (
-    <div className="chip ride-banner" role="status" data-testid="ride">
+    <div className={stacked ? 'chip ride-banner stacked' : 'chip ride-banner'} role="status" data-testid="ride">
       <b>{s.ride.title}</b>
       <span>{s.ride.sub}</span>
     </div>
@@ -1388,6 +1396,7 @@ export function Hud() {
           </span>
         </div>
         <ObjectiveLine />
+        <RideBanner stacked />
       </div>
       <ThanksPill />
       <PerfOverlay />

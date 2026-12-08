@@ -173,3 +173,36 @@ function Senior() {
   })
   return <Person group={group} body={body} look={look} />
 }
+
+/**
+ * One pigeon on its own, for a Find it whose lost thing is a bird (the one riding the PATH escalators): the flock's
+ * body, neck and head, pacing a step or two each way and pecking now and then, a little larger again than the flock
+ * so a single bird reads down a corridor. Still with Reduce motion.
+ */
+export function Pigeon() {
+  const bird = useRef<THREE.Group>(null)
+  const head = useRef<THREE.Mesh>(null)
+  const geo = useMemo(() => new THREE.IcosahedronGeometry(1, 1), [])
+  useFrame(({ clock }) => {
+    const g = bird.current
+    if (!g) return
+    const still = settings.get().reduceMotion
+    const t = clock.elapsedTime
+    // a slow back and forth along a metre, turning at each end
+    g.position.x = still ? 0 : Math.sin(t * 0.5) * 0.5
+    g.rotation.y = still || Math.cos(t * 0.5) >= 0 ? 0 : Math.PI
+    g.position.y = still ? 0 : Math.abs(Math.sin(t * 7)) * 0.03
+    // a peck every few seconds
+    const peck = still ? 0 : Math.max(0, Math.sin(t * 1.3)) ** 8 * 0.08
+    head.current?.position.set(0.15 * S + peck, 0.26 * S - peck * 1.4, 0)
+  })
+  return (
+    <group scale={1.4}>
+      <group ref={bird}>
+        <mesh geometry={geo} material={GREY} position={[0, 0.14 * S, 0]} scale={[0.17 * S, 0.11 * S, 0.1 * S]} castShadow />
+        <mesh geometry={geo} material={NECK} position={[0.1 * S, 0.2 * S, 0]} scale={[0.07 * S, 0.06 * S, 0.07 * S]} />
+        <mesh ref={head} geometry={geo} material={DARK} position={[0.15 * S, 0.26 * S, 0]} scale={0.065 * S} />
+      </group>
+    </group>
+  )
+}

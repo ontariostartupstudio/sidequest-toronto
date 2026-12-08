@@ -1,5 +1,5 @@
 // Delivery and Find it missions in the world: steps them every frame (errand.ts), and draws the people waiting for
-// what you carry, the parcel in your hands, the lost thing on the ground (glinting once you're close), and the ring
+// what you carry, the parcel in your hands, the lost thing on the ground (glinting once you're close; the PATH's pigeon pacing about), and the ring
 // around you that beats faster the warmer you get.
 
 import { useMemo, useRef } from 'react'
@@ -10,6 +10,7 @@ import { completeMission, mission, missionById, stopsOf, type MissionState } fro
 import { cam, LEVEL_Y, player, PLAYER_HALF_HEIGHT, PLAYER_RADIUS } from '../runtime'
 import { settings, ui, useStore } from '../store'
 import { lookFrom } from './Figure'
+import { Pigeon } from './Pigeons'
 import { Waiter } from './Guide'
 
 export function Errand() {
@@ -125,9 +126,13 @@ function Lost() {
   return (
     <>
       <group ref={item} position={[def.at.x, LEVEL_Y[def.at.level], def.at.z]}>
-        <mesh position={[0, 0.05, 0]} material={mat} rotation-y={0.5}>
-          <boxGeometry args={[0.24, 0.08, 0.16]} />
-        </mesh>
+        {def.look === 'pigeon' ? (
+          <Pigeon />
+        ) : (
+          <mesh position={[0, 0.05, 0]} material={mat} rotation-y={0.5}>
+            <boxGeometry args={[0.24, 0.08, 0.16]} />
+          </mesh>
+        )}
         <mesh ref={glint} material={GLINT}>
           <octahedronGeometry args={[0.22, 0]} />
         </mesh>
