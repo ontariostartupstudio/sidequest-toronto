@@ -7,5 +7,6 @@ export default defineConfig({
   base: './',
   plugins: [react()],
   build: { target: 'es2022', chunkSizeWarningLimit: 2500 },
-  test: { include: ['src/**/*.test.ts'] },
+  // the map tests build the whole nav grid; GitHub's runners are several times slower than a laptop
+  test: { include: ['src/**/*.test.ts'], testTimeout: 30_000 },
 })
