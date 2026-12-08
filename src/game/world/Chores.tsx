@@ -1,5 +1,6 @@
 // Batch 3's hand-made missions in the world (rules in chores.ts, mission state in missions.ts): signs over the docks
-// when you're returning a bike, the cat on its porch roof coming down a hop per treat (and the treat in the air),
+// when you're returning a bike, the cat on its porch roof coming down a hop per treat (and the treat in the air) or
+// the toque on a traffic light knocked down a step per snowball,
 // and the snow on the Augusta stop that the shovel scrapes away. Steps the timers and "close enough" flags too.
 
 import { useMemo, useRef } from 'react'
@@ -107,10 +108,15 @@ function DockSigns() {
 const FUR = new THREE.MeshStandardMaterial({ color: 0xd9822b, roughness: 0.9, flatShading: true })
 const BIB = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.9, flatShading: true })
 const TREAT = new THREE.MeshStandardMaterial({ color: 0xb36f2e, roughness: 0.8, flatShading: true })
+/** A blue-and-white hockey toque (team colours, no crest) and the snowball that knocks it down. */
+const KNIT = new THREE.MeshStandardMaterial({ color: 0x1d3f8f, roughness: 1, flatShading: true })
+const KNIT_BAND = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 1, flatShading: true })
+const SNOWBALL = new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 1, flatShading: true })
 
-/** The cat, hopping down a step for each treat that reaches it, and the treat in the air. */
+/** The cat, hopping down a step for each treat that reaches it, and the treat in the air (or the toque and the snowball). */
 function Cat() {
   const def = missionById(mission.get().id)!.cat!
+  const toque = def.look === 'toque'
   const g = useRef<THREE.Group>(null)
   const treat = useRef<THREE.Mesh>(null)
   const pos = useRef(new THREE.Vector3(def.steps[0].x, def.steps[0].y, def.steps[0].z))
@@ -127,8 +133,9 @@ function Cat() {
     const hop = !still && d > 0.05 ? Math.min(0.4, d) * Math.sin(Math.min(1, d) * Math.PI) : 0
     if (g.current) {
       g.current.position.set(pos.current.x, pos.current.y + hop, pos.current.z)
-      g.current.rotation.y = -Math.atan2(player.pos.z - pos.current.z, player.pos.x - pos.current.x)
-      g.current.children[0].rotation.z = still ? 0 : Math.sin(clock.elapsedTime * 3) * 0.2
+      if (!toque) g.current.rotation.y = -Math.atan2(player.pos.z - pos.current.z, player.pos.x - pos.current.x)
+      // the cat's tail twitches; the toque's pompom wobbles in the wind
+      g.current.children[0].rotation.z = still ? 0 : Math.sin(clock.elapsedTime * (toque ? 5 : 3)) * (toque ? 0.12 : 0.2)
     }
     // the treat: from your hands up towards the cat, half a second; one that misses falls short beside it
     const tr = treat.current
@@ -144,6 +151,28 @@ function Cat() {
       }
     }
   })
+  if (toque)
+    return (
+      <>
+        <group ref={g}>
+          {/* the pompom (wobbles) first, so it's children[0] */}
+          <group>
+            <mesh material={KNIT_BAND} position={[0, 0.3, 0]}>
+              <icosahedronGeometry args={[0.06, 1]} />
+            </mesh>
+          </group>
+          <mesh material={KNIT} position={[0, 0.15, 0]} castShadow>
+            <coneGeometry args={[0.13, 0.26, 8]} />
+          </mesh>
+          <mesh material={KNIT_BAND} position={[0, 0.04, 0]}>
+            <cylinderGeometry args={[0.135, 0.135, 0.07, 10]} />
+          </mesh>
+        </group>
+        <mesh ref={treat} material={SNOWBALL} visible={false}>
+          <icosahedronGeometry args={[0.1, 0]} />
+        </mesh>
+      </>
+    )
   return (
     <>
       <group ref={g}>

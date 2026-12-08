@@ -11,6 +11,7 @@ import { Critter } from './world/Critter'
 import { Guide } from './world/Guide'
 import { Errand } from './world/Errand'
 import { Chores } from './world/Chores'
+import { Beacon } from './world/Beacon'
 import { Square } from './world/Square'
 import { Pigeons } from './world/Pigeons'
 import { Precipitation } from './world/Precipitation'
@@ -75,6 +76,7 @@ export function WorldVisuals() {
         <Guide />
         <Errand />
         <Chores />
+        <Beacon />
         <Pigeons />
       </group>
       <Station />

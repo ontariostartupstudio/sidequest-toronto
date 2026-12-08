@@ -6,6 +6,7 @@ import { useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RUN } from './constants'
+import { mission, targetOf } from './missions'
 import { cam, input, LEVEL_CEILING, LEVEL_Y, perf, player } from './runtime'
 import { settings, ui } from './store'
 import { buildingAt, buildingFade } from './World'
@@ -34,6 +35,9 @@ export const zoomToDist = (z: number) => ZOOM_NEAR * Math.pow(ZOOM_FAR / ZOOM_NE
 const ray = new THREE.Raycaster()
 const look = new THREE.Vector3()
 const lookAhead = new THREE.Vector3()
+/** How far the view has turned to frame a target up high (the cat, the toque), 0..1. */
+const frame = { k: 0, off: false, step: -1 }
+const toward = new THREE.Vector3()
 
 export function CameraRig() {
   const { camera, size } = useThree()
@@ -102,6 +106,24 @@ export function CameraRig() {
       // looking around a fight)
     }
 
+    // ---- framing a target up high ----
+    // At the cat's porch (or under the toque's traffic light), standing still, the view turns to face it and tilts
+    // up so it's on screen: "flick up towards her" can't be followed if she's behind you or above the frame. A look
+    // drag takes over at once.
+    const m = mission.get()
+    const t = m.stage === 'coax' && m.near ? targetOf(m) : null
+    // a look drag means the player wants to look elsewhere: no framing again until they walk on or land a hit
+    if (input.look.active && frame.k > 0.05) frame.off = true
+    if (player.speed >= 0.3 || m.treats !== frame.step) frame.off = false
+    frame.step = m.treats
+    const framing = !!t && !frame.off && !lookingRecently && player.speed < 0.3 && cam.zoom < 0.5
+    frame.k += ((framing ? 1 : 0) - frame.k) * (1 - Math.exp(-dt * (reduce ? 30 : 3)))
+    if (t && framing) {
+      const want = Math.atan2(-(t.x - player.pos.x), -(t.z - player.pos.z))
+      cam.yaw += angleDelta(cam.yaw, want) * (1 - Math.exp(-dt * (reduce ? 30 : 3)))
+      toward.set(t.x, t.y, t.z)
+    }
+
     // ---- pose ----
     const z = cam.zoom
     const basePitch = THREE.MathUtils.lerp(0.26, 1.22, smooth(z))
@@ -111,6 +133,8 @@ export function CameraRig() {
     const ahead = player.travelDir && !reduce ? player.travelDir.clone().multiplyScalar(Math.min(1.6, player.speed * 0.28) * (1 - z)) : new THREE.Vector3()
     lookAhead.lerp(ahead, 1 - Math.exp(-dt * 3))
     look.set(player.pos.x, player.pos.y + THREE.MathUtils.lerp(0.75, -0.85, z), player.pos.z).add(lookAhead)
+    // framing: aim partway up towards the target, so both it and you are in view
+    if (frame.k > 0.001) look.lerp(toward, 0.45 * frame.k)
 
     const dir = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(cam.yaw) * Math.cos(pitch))
     // never below the street, and underground never above the ceiling (except the map, which looks down through it:

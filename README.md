@@ -48,5 +48,8 @@ Streets: © OpenStreetMap contributors, ODbL. Both are credited in the game's Se
 
 Anyone is welcome to continue this game: start with [CONTRIBUTING.md](CONTRIBUTING.md) and [PLAN.md](PLAN.md).
 
+Sidequest Toronto is a fan-made game. Real people, teams and places appear in made-up, light-hearted situations.
+None of them made, endorse or are connected with this game. Team names belong to their owners; no logos are used.
+
 Code: [MIT](LICENSE). Map, transit and weather data: their own open-data licences (OpenStreetMap ODbL, Open
 Government Licence – Toronto, ECCC); see [DATA_LICENSES.md](DATA_LICENSES.md).

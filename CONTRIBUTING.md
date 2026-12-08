@@ -32,6 +32,8 @@ The map data is generated; see "Map data" in the [README](README.md) to rebuild 
   "Controls" in `PLAN.md`.
 - **Never disable page zoom.** The smoke run checks the viewport meta.
 - **Real places, no brands.** Independent shops keep their real names; chains get plain descriptions; no logos.
+  Real people and teams can appear by name, only kindly and in made-up situations, under the fan-made disclaimer
+  (Settings and README).
 - **Keep the data credits** (see [`DATA_LICENSES.md`](DATA_LICENSES.md)).
 
 ## Pull requests

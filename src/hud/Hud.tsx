@@ -3,8 +3,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { PLACES, streetNameAt } from '../game/level'
-import { levelOf, type MissionState, liveMarkers, mission, missionById, MISSIONS, pickUp, progress, rewardOf, scrapeAt, setHolding, startMission, stopMission, stopsOf, thanksOf, tossCrumbs, tossTreat } from '../game/missions'
-import { CALM_SECONDS } from '../game/chores'
+import { levelOf, type MissionState, liveMarkers, mission, missionById, MISSIONS, pickUp, progress, rewardOf, scrapeAt, setHolding, startMission, stopMission, stopsOf, targetOf, thanksOf, tossCrumbs, tossTreat } from '../game/missions'
+import { CALM_SECONDS, CAT_WORDS } from '../game/chores'
 import { HEAT_WORDS, nextStop } from '../game/errand'
 import { lastSpot, RACCOON, type ChaseDef } from '../game/chases'
 import { showWay } from '../game/guideWay'
@@ -56,6 +56,8 @@ function Joystick() {
  * Tapping one walks there, so a far marker is always one tap away.
  */
 const PILL_W = 130
+/** Edge pills for at most this many markers: the nearest. */
+export const MAX_PILLS = 6
 const PILL_H = 52
 const SIDE_L = 0
 const SIDE_R = 1
@@ -73,7 +75,7 @@ function OffscreenMarkers() {
     let raf = 0
     // which missions are out changes with the clock and the weather: checked once a second, not every frame
     let live = liveMarkers()
-    let liveAt = performance.now()
+    let liveAt = -1
     const v = new THREE.Vector3()
     const p = new THREE.Vector3()
     // per-frame layout state, allocated once (this runs every frame on low-end phones)
@@ -130,9 +132,18 @@ function OffscreenMarkers() {
       // no pills while a mission is on (the objective line says where to go), for missions done today or not out now,
       // or for ones down in the PATH
       const playing = mission.get().stage !== null
-      // (and every frame while one's on, so the one just done is gone the moment its card closes)
-      if (playing || performance.now() - liveAt > 1000) {
+      // (straight after one ends too, so the one just done is gone the moment its card closes)
+      if (playing) liveAt = -1
+      // (no pills at all while one's on, so nothing to work out)
+      if (!playing && (liveAt < 0 || performance.now() - liveAt > 1000)) {
+        // only the nearest few on the street get a pill: with thirty missions out at rush hour, a pill for every one
+        // buries the view (the rest are still pins in the world, and on the map)
         live = liveMarkers()
+          .filter((m) => levelOf(m) === 'street')
+          .map((m) => ({ m, d: Math.hypot(m.x - player.pos.x, m.z - player.pos.z) }))
+          .sort((a, b) => a.d - b.d)
+          .slice(0, MAX_PILLS)
+          .map((e) => e.m)
         liveAt = performance.now()
       }
       for (const m of MISSIONS) {
@@ -260,6 +271,103 @@ function OffscreenMarkers() {
   )
 }
 
+/**
+ * The pointer to what you're after (the animal in a chase, the cat or toque up high) when it's off screen: an edge
+ * pill with an arrow and the distance, like a marker's. Tapping it walks you there. On screen, the arrow over it
+ * (world/Beacon.tsx) does the job.
+ */
+function TargetPill() {
+  const btn = useRef<HTMLButtonElement | null>(null)
+  const s = useStore(mission)
+  const { level } = useStore(ui)
+  const on = level === 'street' && (s.stage === 'chase' || s.stage === 'hold' || s.stage === 'coax')
+  useEffect(() => {
+    if (!on) return
+    let raf = 0
+    const v = new THREE.Vector3()
+    const p = new THREE.Vector3()
+    const tick = () => {
+      raf = requestAnimationFrame(tick)
+      const b = btn.current
+      const camera = cam.camera
+      const el = document.getElementById('game')
+      const t = targetOf()
+      if (!b || !camera || !el) return
+      if (!t || ui.get().settingsOpen) {
+        b.style.display = 'none'
+        return
+      }
+      const W = el.clientWidth
+      const H = el.clientHeight
+      v.set(t.x, t.y + 0.4, t.z).applyMatrix4(camera.matrixWorldInverse)
+      let onScreen = false
+      if (v.z < 0) {
+        p.copy(v).applyMatrix4(camera.projectionMatrix)
+        onScreen = Math.abs(p.x) <= 0.92 && Math.abs(p.y) <= 0.92
+      }
+      if (onScreen) {
+        b.style.display = 'none'
+        return
+      }
+      // the markers' band, but starting below the mission's objective line (however many lines it wraps to), and
+      // above the thumb zone
+      const l = 24
+      const r = W - 24
+      const obj = document.querySelector('[data-testid="objective"]')
+      const top = Math.max(92, obj ? obj.getBoundingClientRect().bottom - el.getBoundingClientRect().top + 8 : 92)
+      const bottom = Math.max(top + 2 * PILL_H, H - Math.max(H * THUMB_ZONE, 104))
+      const len = Math.hypot(v.x, v.z) || 1
+      const ux = v.x / len
+      const uy = v.z / len
+      const cx = W / 2
+      const cy = (top + bottom) / 2
+      const kx = ux > 0 ? (r - PILL_W / 2 - cx) / ux : ux < 0 ? (l + PILL_W / 2 - cx) / ux : Infinity
+      const ky = uy > 0 ? (bottom - PILL_H / 2 - cy) / uy : uy < 0 ? (top + PILL_H / 2 - cy) / uy : Infinity
+      const k = Math.min(kx, ky)
+      let x = Math.min(r - PILL_W / 2, Math.max(l + PILL_W / 2, cx + ux * k))
+      const y = Math.min(bottom - PILL_H / 2, Math.max(top + PILL_H / 2, cy + uy * k))
+      // never over the character: slide it aside
+      if (Math.abs(x - cx) < CHARACTER_ZONE.halfWidth + PILL_W / 2 && y + PILL_H / 2 > H * CHARACTER_ZONE.top && y - PILL_H / 2 < H * CHARACTER_ZONE.bottom)
+        x = cx + (ux >= 0 ? 1 : -1) * (CHARACTER_ZONE.halfWidth + PILL_W / 2 + 4)
+      b.style.display = 'flex'
+      const pos = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`
+      if (b.style.transform !== pos) b.style.transform = pos
+      const arrow = b.firstElementChild as HTMLElement
+      const rot = `rotate(${Math.round((Math.atan2(uy, ux) * 180) / Math.PI / 5) * 5}deg)`
+      if (arrow.style.transform !== rot) arrow.style.transform = rot
+      const dist = Math.round(Math.hypot(t.x - player.pos.x, t.z - player.pos.z))
+      const label = b.lastElementChild as HTMLElement
+      const text = `${dist} m`
+      if (label.textContent !== text) label.textContent = text
+      const aria = `Walk towards ${t.what}, ${dist} metres`
+      if (b.getAttribute('aria-label') !== aria) b.setAttribute('aria-label', aria)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [on])
+  if (!on) return null
+  const m = missionById(s.id)
+  return (
+    <button
+      type="button"
+      className="edge-marker target-pill"
+      data-testid="target-pill"
+      style={{ display: 'none', ['--k' as string]: '#ffb020' }}
+      ref={btn}
+      onClick={() => {
+        // up high, the place to stand is on the sidewalk below; an animal, wherever it is now
+        const t = targetOf()
+        const to = m?.cat ? m.cat.stand : t
+        if (to) requests.walkTo = { x: to.x, z: to.z }
+      }}
+    >
+      <i aria-hidden="true" />
+      <b>{m?.chase?.animal === 'raccoon' ? <RaccoonFace /> : '!'}</b>
+      <span />
+    </button>
+  )
+}
+
 function Hint() {
   const s = useStore(ui)
   useEffect(() => {
@@ -365,8 +473,8 @@ function ObjectiveLine() {
       ? m.ride!.label
       : s.stage === 'coax'
         ? s.treats >= m.cat!.steps.length - 1
-          ? "Here she comes!"
-          : `${s.near ? 'Flick a treat up to her' : 'Stand in front of the porch'} · ${s.treats} of ${m.cat!.steps.length - 1}`
+          ? (m.cat!.words ?? CAT_WORDS).done
+          : `${s.near ? (m.cat!.words ?? CAT_WORDS).near : (m.cat!.words ?? CAT_WORDS).far} · ${s.treats} of ${m.cat!.steps.length - 1}`
         : s.stage === 'scrape'
           ? s.near
             ? `Drag across the snow · ${Math.round(s.clear * 100)} % clear${s.late ? ' · the plow came, keep going' : ''}`
@@ -451,7 +559,7 @@ function FlickPad() {
         className="flick"
         data-testid="flick"
         role="button"
-        aria-label="Toss a treat up to the cat (or press T)"
+        aria-label={(m.words ?? CAT_WORDS).aria}
         tabIndex={0}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -478,8 +586,8 @@ function FlickPad() {
         <span aria-hidden="true">↑</span>
       </div>
       <p>
-        <b>{s.wide === 'short' ? 'Flick harder' : s.wide ? `A little to the ${s.wide === 'left' ? 'right' : 'left'}` : 'Flick up towards her'}</b>
-        <span>a treat that reaches her brings her a hop closer</span>
+        <b>{s.wide === 'short' ? 'Flick harder' : s.wide ? `A little to the ${s.wide === 'left' ? 'right' : 'left'}` : (m.words ?? CAT_WORDS).aim}</b>
+        <span>{(m.words ?? CAT_WORDS).sub}</span>
       </p>
     </div>
   )
@@ -622,7 +730,8 @@ function HeatMeter() {
 function chaseLine(c: ChaseDef, s: MissionState): string {
   const away = Number.isFinite(s.ahead) ? `${s.ahead} m` : 'up on the street'
   if (c.comeBack) {
-    if (s.stage === 'hold') return s.holding ? `It's coming back · ${away} · hold still` : 'Stop here, crouch and hold still'
+    if (s.stage === 'hold') return s.holding ? `It's coming ${c.animal === 'goose' ? 'over' : 'back'} · ${away} · hold still` : 'Stop here, crouch and hold still'
+    if (c.animal === 'goose') return s.running ? `Waddling off, honking · ${away} ahead` : `Hissing at traffic · ${away} · stop close by`
     return s.running ? `It thinks it's a game · ${away} ahead` : `Sniffing about · ${away} · stop close by`
   }
   if (s.stage === 'hold') return s.startled ? 'Too soon! Hold still' : c.animal === 'squirrel' ? 'Up the tree! Hold still under it' : 'Cornered! Hold still'
@@ -958,6 +1067,11 @@ function SettingsSheet() {
         </a>
         ).
       </p>
+      <p className="credits" data-testid="disclaimer">
+        Sidequest Toronto is a fan-made game. Real people, teams and places appear in made-up, light-hearted
+        situations. None of them made, endorse or are connected with this game. Team names belong to their owners; no
+        logos are used.
+      </p>
       <p className="credits">
         <a href="/privacy" target="_blank" rel="noopener" data-testid="privacy-link">
           Privacy
@@ -1264,6 +1378,7 @@ export function Hud() {
       <ScrapeLayer />
       <Joystick />
       <OffscreenMarkersOnStreet />
+      <TargetPill />
       {/* the place chip, with the objective line under it however many lines the chip takes */}
       <div className="top-stack">
         <div className="chip">

@@ -1,5 +1,5 @@
 // The animal being chased: the raccoon with the clerk's lunch (a paper bag) in its mouth, the squirrel with a
-// tourist's bagel, or the puppy trailing its leash. Low-poly figures, +x is the nose. Their movement and the
+// tourist's bagel, the puppy trailing its leash, or a Canada goose with its neck out. Low-poly figures, +x is the nose. Their movement and the
 // mission's progress are in missions.ts (stepChase, routes in chases.ts); this draws the one being chased, steps it
 // every frame, and draws the squirrel's trees on the Osgoode Hall lawn.
 
@@ -21,6 +21,9 @@ const BAGEL = new THREE.MeshStandardMaterial({ color: 0xc98f4a, roughness: 0.9, 
 const PUP = new THREE.MeshStandardMaterial({ color: 0xc58b4e, roughness: 0.9, flatShading: true })
 const PUP_DARK = new THREE.MeshStandardMaterial({ color: 0x6b4426, roughness: 0.9, flatShading: true })
 const LEASH = new THREE.MeshStandardMaterial({ color: 0xc42539, roughness: 0.7 })
+const GOOSE_BODY = new THREE.MeshStandardMaterial({ color: 0x8a7e6e, roughness: 0.95, flatShading: true })
+const GOOSE_BLACK = new THREE.MeshStandardMaterial({ color: 0x1c1b1a, roughness: 0.9, flatShading: true })
+const GOOSE_WHITE = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.9, flatShading: true })
 const BARK = new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 1, flatShading: true })
 const LEAVES = new THREE.MeshStandardMaterial({ color: 0x4f7a3c, roughness: 1, flatShading: true })
 
@@ -100,6 +103,25 @@ function Chased() {
           <mesh material={BAGEL} position={[0.27, 0.22, 0]} rotation={[0, Math.PI / 2, 0]}>
             <torusGeometry args={[0.05, 0.025, 6, 10]} />
           </mesh>
+        </group>
+      </group>
+    )
+  if (animal === 'goose')
+    return (
+      <group ref={group}>
+        <group ref={body}>
+          {/* body, pale belly and tail, the long black neck, the head with its white chinstrap, the beak */}
+          <mesh geometry={geo.ball} material={GOOSE_BODY} position={[0, 0.42, 0]} scale={[0.36, 0.2, 0.2]} castShadow />
+          <mesh geometry={geo.ball} material={GOOSE_WHITE} position={[0.02, 0.32, 0]} scale={[0.26, 0.1, 0.15]} />
+          <mesh geometry={geo.cone} material={GOOSE_BLACK} position={[-0.38, 0.47, 0]} rotation={[0, 0, Math.PI / 2]} scale={[0.08, 0.14, 0.08]} />
+          <mesh geometry={geo.ring} material={GOOSE_BLACK} position={[0.32, 0.7, 0]} rotation={[0, 0, -0.35]} scale={[0.045, 0.42, 0.045]} castShadow />
+          <mesh geometry={geo.ball} material={GOOSE_BLACK} position={[0.42, 0.92, 0]} scale={[0.09, 0.07, 0.07]} />
+          <mesh geometry={geo.box} material={GOOSE_WHITE} position={[0.41, 0.89, 0]} scale={[0.05, 0.05, 0.145]} />
+          <mesh geometry={geo.cone} material={GOOSE_BLACK} position={[0.53, 0.91, 0]} rotation={[0, 0, -Math.PI / 2]} scale={[0.035, 0.08, 0.035]} />
+          {/* legs */}
+          {[0.07, -0.07].map((z) => (
+            <mesh key={z} geometry={geo.box} material={GOOSE_BLACK} position={[0, 0.12, z]} scale={[0.035, 0.24, 0.035]} />
+          ))}
         </group>
       </group>
     )
