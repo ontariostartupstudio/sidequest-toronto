@@ -1,6 +1,6 @@
 // Delivery and Find it missions in the world: steps them every frame (errand.ts), and draws the people waiting for
-// what you carry, the parcel in your hands, the lost thing on the ground (glinting once you're close; the PATH's pigeon pacing about), and the ring
-// around you that beats faster the warmer you get.
+// what you carry, the parcel in your hands, the lost thing on the ground (glinting once you're close; the PATH's
+// pigeon pacing about), and the ring around you that beats faster the warmer you get.
 
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -110,7 +110,7 @@ function Lost() {
     if (glint.current) {
       glint.current.visible = here && d < GLINT_AT
       glint.current.rotation.y = still ? 0.6 : t * 2
-      glint.current.position.y = 0.45 + (still ? 0 : Math.sin(t * 3) * 0.06)
+      glint.current.position.y = (def.look === 'pigeon' ? 0.95 : 0.45) + (still ? 0 : Math.sin(t * 3) * 0.06)
       GLINT.opacity = 0.6 + (still ? 0.3 : Math.abs(Math.sin(t * 4)) * 0.4)
     }
     const r = ring.current

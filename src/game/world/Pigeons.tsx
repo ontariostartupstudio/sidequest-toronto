@@ -174,6 +174,9 @@ function Senior() {
   return <Person group={group} body={body} look={look} />
 }
 
+/** The lone pigeon's body, neck and head, shared by every mount. */
+const BALL = new THREE.IcosahedronGeometry(1, 1)
+
 /**
  * One pigeon on its own, for a Find it whose lost thing is a bird (the one riding the PATH escalators): the flock's
  * body, neck and head, pacing a step or two each way and pecking now and then, a little larger again than the flock
@@ -182,7 +185,7 @@ function Senior() {
 export function Pigeon() {
   const bird = useRef<THREE.Group>(null)
   const head = useRef<THREE.Mesh>(null)
-  const geo = useMemo(() => new THREE.IcosahedronGeometry(1, 1), [])
+  const geo = BALL
   useFrame(({ clock }) => {
     const g = bird.current
     if (!g) return
