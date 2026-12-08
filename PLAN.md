@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `main` @ 3c753f0 (PR #24 ten Toronto missions, merged 2026-12-08; CI `check`, Preview `smoke` and the Vercel preview passed on its head 39a5631, and locally 146 unit tests and typecheck passed on the same head. Probed on production at sidequest-toronto-eight.vercel.app: `/` 200, an unknown path 404, the live bundle carries the goose, the podium raccoon and the fan-made disclaimer, and the page loads with no console errors at 76 fps in a desktop browser). Real-phone fps not measured yet; the new pointer not yet tried on a phone.
+Verified-at: `main` @ 5d45dee (PR #25 PATH missions visible + banner under the objective, merged 2026-12-08; CI `check`, Preview `smoke` and the Vercel preview passed on its head a323f1a. Probed on production at sidequest-toronto-eight.vercel.app: `/` 200, and with the pigeon mission started in the PATH at phone size the route banner sits under the objective line with no console errors). Before that, PR #24 (ten Toronto missions) was probed the same way. Real-phone fps not measured yet; the pointer and the PATH pigeon not yet tried on a phone.
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The game started as a pitch for a real-map Toronto exploration game; the pitch itself is not part of this repository.
@@ -541,12 +541,12 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
    **Built in PR #24 (merged 2026-12-08):** an arrow over the animal (or cat, or toque) drawn through walls, an edge
    pill that points the way and walks you there, and the camera framing the cat at the porch. Not yet re-checked on a
    phone.
-8. Fixed on `fix/pigeon-banner-clock`: the sky smoke test now sets and reads the clock in one call and allows the
+8. Fixed in PR #25: the sky smoke test now sets and reads the clock in one call and allows the
    minute to tick ("10:01 pm" failed it once under load).
-9. Fixed on `fix/pigeon-banner-clock`: nothing a Find it or delivery drew showed underground (the lost thing, the
+9. Fixed in PR #25: nothing a Find it or delivery drew showed underground (the lost thing, the
    ring, the parcel, the waiting people were in the street-only group), so the PATH's pigeon, phone, lunch and
    busker missions had nothing to see; the pigeon is now drawn as a pigeon. Critters in general are small on a phone.
-10. Fixed on the same branch: with a mission on, the PATH/ride banner joins the top stack under the objective line.
+10. Fixed in PR #25: with a mission on, the PATH/ride banner joins the top stack under the objective line.
     Still open: on phones a toast during a mission lands on the objective line (it did before too).
 
 ## Post-launch ideas (not scheduled)
@@ -786,3 +786,7 @@ Quarter (the product owner, 2026-11-23: "Yes, add them"). Each needs its own pla
   both passed alone on a fresh build. PR #24 merged on green CI (the product owner: "Yes, merge on green"). A 44 s
   vertical promo video with a narrator voice was made in a separate local HyperFrames project
   (`sidequest-toronto-video`, not in this repo). Merged worktrees and local branches removed.
+- 2026-12-08 — PR #25 merged on green CI (the product owner: "Yes, merge on green"): Find it and delivery missions
+  in the PATH now draw their lost thing, ring, parcel and people underground (they were in the street-only group);
+  the escalator pigeon is a pigeon; the route banner stacks under the objective line; the sky test tolerates a tick.
+  Local unit timing budgets (ground chunk, nav search) ran ~2x over at load average 38 from other work; CI passed.
