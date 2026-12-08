@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `main` @ 607bcdb (PRs #23 open source and #19 privacy/404/analytics, merged 2026-12-08; CI, unit tests, build and the Preview smoke workflow passed on each PR's head. Probed on production at sidequest-toronto-eight.vercel.app: `/` and `/privacy` 200, an unknown path 404 with the "Wrong turn" page, `robots.txt`, `sitemap.xml` and the Vercel analytics script 200, and the live bundle carries the Open Government Licence – Toronto credits). Real-phone fps not measured yet.
+Verified-at: `main` @ 3c753f0 (PR #24 ten Toronto missions, merged 2026-12-08; CI `check`, Preview `smoke` and the Vercel preview passed on its head 39a5631, and locally 146 unit tests and typecheck passed on the same head. Probed on production at sidequest-toronto-eight.vercel.app: `/` 200, an unknown path 404, the live bundle carries the goose, the podium raccoon and the fan-made disclaimer, and the page loads with no console errors at 76 fps in a desktop browser). Real-phone fps not measured yet; the new pointer not yet tried on a phone.
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The game started as a pitch for a real-map Toronto exploration game; the pitch itself is not part of this repository.
@@ -538,6 +538,15 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
    view marks it: the banner's distance ("Hiding · 58 m") is the only clue. Fix before the five-player playtest: an
    on-screen pointer to the animal (and frame the cat when the flick pad shows). Walk to the nearest mission: 41 s
    (gate 45 s); drag-to-look, pinch and the Map/Street toggle all passed.
+   **Built in PR #24 (merged 2026-12-08):** an arrow over the animal (or cat, or toque) drawn through walls, an edge
+   pill that points the way and walks you there, and the camera framing the cat at the porch. Not yet re-checked on a
+   phone.
+8. The sky smoke test reads the game clock right after `setClock('22:00')`; if the clock ticks in between it reads
+   "10:01 pm" and fails. Seen once, in a full local run sharing the GPU with a video recording; it passed alone.
+   The fix is to compare to the minute set, allowing one tick.
+9. The pigeon-on-the-escalator mission has no pigeon model on screen yet: you find the spot, not a bird. Critters
+   in general are small on a phone screen.
+10. Down in the PATH the place banner sits over the mission's objective line (seen while recording the promo video).
 
 ## Post-launch ideas (not scheduled)
 
@@ -770,3 +779,9 @@ Quarter (the product owner, 2026-11-23: "Yes, add them"). Each needs its own pla
   (the Mayor's speech, raccoon at the podium, hockey night, parade aftermath, short turn, rink rescue, goose
   standoff, toque on a lamppost, pigeon on the escalator, the proposal); not built. Real people's and teams' names
   vs roles and parody names is the product owner's call.
+- 2026-12-08 — The ten Toronto missions built with real names (the product owner: "Real names", "Build all, with
+  marker"), plus the pointer to the animal from Known limits 7, a goose model, a toque version of the flick mission
+  and the TORONTO sign. Full local smoke: 37 passed, 2 failed while the GPU was shared with a long recording (11 fps);
+  both passed alone on a fresh build. PR #24 merged on green CI (the product owner: "Yes, merge on green"). A 44 s
+  vertical promo video with a narrator voice was made in a separate local HyperFrames project
+  (`sidequest-toronto-video`, not in this repo). Merged worktrees and local branches removed.
