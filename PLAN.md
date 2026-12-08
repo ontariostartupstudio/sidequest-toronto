@@ -508,6 +508,9 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 
 - No real brand logos (TTC, PRESTO, chains). Real place names are fine: independent shops keep their names, chains
   are shown by what they sell.
+- Real people and teams may appear by name (the product owner, 2026-12-08: "Real names"), only in kind,
+  light-hearted, made-up situations, never with a logo, and with the fan-made disclaimer in Settings and the README.
+  No voice that imitates a real person.
 - English only.
 
 ## Known limits

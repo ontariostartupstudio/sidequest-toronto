@@ -1,21 +1,18 @@
 // Nathan Phillips Square's pool and its three arches (the paving and lawns are in world/Ground.tsx, the benches are
 // street furniture, City Hall is a building from the massing data). The pool is a skating rink in winter, with the
-// rink's boards for a rim; the rest of the year it's water.
+// rink's boards for a rim; the rest of the year it's water. The TORONTO sign stands at the pool's south edge.
 
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { triangulate } from '../geom'
 import { DATA } from '../level'
-import { torontoDay } from '../missions'
+import { rinkSeason } from '../missions'
 import { gameNow } from '../timeOfDay'
+
+export { rinkSeason }
 
 /** How high the arches rise over the pool. */
 export const ARCH_RISE = 9
-/** Ice from December to mid-March, as the City runs the rink; water the rest of the year. */
-export function rinkSeason(ms: number) {
-  const [, m, d] = torontoDay(ms).split('-').map(Number)
-  return m === 12 || m === 1 || m === 2 || (m === 3 && d <= 15)
-}
 
 const CONCRETE = new THREE.MeshStandardMaterial({ color: 0xe6e3dc, roughness: 0.85 })
 const BOARDS = new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.6 })
@@ -65,6 +62,54 @@ export function Square() {
       {geo.arches.map((g, i) => (
         <mesh key={i} geometry={g} material={CONCRETE} castShadow />
       ))}
+      <TorontoSign />
     </group>
   )
+}
+
+/** The letters, 5 × 7 blocks each, top row first. */
+const GLYPHS: Record<string, string[]> = {
+  T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
+  O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  R: ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+  N: ['#...#', '##..#', '##..#', '#.#.#', '#..##', '#..##', '#...#'],
+}
+/** Lit up in a run of colours, as the sign often is at night. */
+const SIGN_COLOURS = [0xe8443a, 0xf28c28, 0xf2c43a, 0x4fae5a, 0x2fa3a8, 0x3a6fd9, 0x8a52c9]
+export const SIGN = { word: 'TORONTO', cell: 0.42, gap: 0.5, depth: 0.5, centre: { x: 1751.5, z: -79.6 } }
+/** Where each block of the sign sits (x along the sign, y up), and its letter's index. */
+export function signBlocks() {
+  const out: { x: number; y: number; letter: number }[] = []
+  const pitch = 5 * SIGN.cell + SIGN.gap
+  const x0 = SIGN.centre.x - (SIGN.word.length * pitch - SIGN.gap) / 2
+  ;[...SIGN.word].forEach((ch, li) => {
+    GLYPHS[ch].forEach((row, r) =>
+      [...row].forEach((c, k) => {
+        if (c === '#') out.push({ x: x0 + li * pitch + (k + 0.5) * SIGN.cell, y: (6 - r + 0.5) * SIGN.cell, letter: li })
+      }),
+    )
+  })
+  return out
+}
+
+const SIGN_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff })
+
+/** The TORONTO sign: block letters at the pool's south edge, facing Queen (inside the pool's outline, so off the walkable paving). */
+function TorontoSign() {
+  const blocks = useMemo(signBlocks, [])
+  const geo = useMemo(() => new THREE.BoxGeometry(SIGN.cell * 0.98, SIGN.cell * 0.98, SIGN.depth), [])
+  const ref = useRef<THREE.InstancedMesh>(null)
+  useLayoutEffect(() => {
+    const im = ref.current
+    if (!im) return
+    const m = new THREE.Matrix4()
+    const c = new THREE.Color()
+    blocks.forEach((b, i) => {
+      im.setMatrixAt(i, m.makeTranslation(b.x, b.y, SIGN.centre.z))
+      im.setColorAt(i, c.setHex(SIGN_COLOURS[b.letter % SIGN_COLOURS.length]))
+    })
+    im.instanceMatrix.needsUpdate = true
+    if (im.instanceColor) im.instanceColor.needsUpdate = true
+  }, [blocks])
+  return <instancedMesh ref={ref} args={[geo, SIGN_MAT, blocks.length]} castShadow />
 }

@@ -104,11 +104,11 @@ describe('Show the way: the person walking with you', () => {
   })
 })
 
-describe('Show the way: the six missions', () => {
+describe('Show the way: the ten missions', () => {
   const guides = MISSIONS.filter((m) => m.guide)
 
-  it('six of them, each marker on walkable ground on its own level', () => {
-    expect(guides.map((m) => m.id)).toEqual(['path-visitor', 'wrong-exit', 'streetcar', 'stay-dry', 'courthouse', 'walk-home'])
+  it('ten of them, each marker on walkable ground on its own level', () => {
+    expect(guides.map((m) => m.id)).toEqual(['path-visitor', 'wrong-exit', 'streetcar', 'stay-dry', 'courthouse', 'walk-home', 'leafs-night', 'raptors-2019', 'jays-short-turn', 'rink-rescue'])
     for (const m of guides) expect(navs[levelOf(m)].walkableAt(m), m.id).toBe(true)
   })
 

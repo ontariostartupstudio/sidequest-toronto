@@ -55,9 +55,9 @@ describe('Batch 2: the eight missions', () => {
   const delivery = MISSIONS.filter((m) => m.delivery)
   const find = MISSIONS.filter((m) => m.find)
 
-  it('five deliveries and three Find its, each marker on walkable ground on its own level', () => {
+  it('five deliveries and six Find its, each marker on walkable ground on its own level', () => {
     expect(delivery.map((m) => m.id)).toEqual(['lunch', 'keys', 'bouquet', 'busker', 'umbrellas'])
-    expect(find.map((m) => m.id)).toEqual(['mitten', 'phone', 'dog-tag'])
+    expect(find.map((m) => m.id)).toEqual(['mitten', 'phone', 'dog-tag', 'mayor-speech', 'pigeon-escalator', 'proposal'])
     for (const m of [...delivery, ...find]) {
       expect(navs[levelOf(m)].walkableAt(m), m.id).toBe(true)
       expect(m.figure, `${m.id}: someone waits at the marker`).toBeTruthy()

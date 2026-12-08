@@ -11,8 +11,21 @@ export type RideDef = { full: XZ[]; free: XZ & { spots: number }; label: string;
 export const DOCK_MATCH = 6
 export const isFullDock = (def: RideDef, p: XZ) => def.full.some((d) => Math.hypot(d.x - p.x, d.z - p.z) < DOCK_MATCH)
 
-/** The cat: where it sits (up on a porch roof), where you stand to toss treats, and its way down, one treat a step. */
-export type CatDef = { stand: XZ; steps: (XZ & { y: number })[] }
+/** What the flick pad and the objective line say: the cat's, or a mission's own (a toque up a traffic light). */
+export type FlickWords = { near: string; far: string; aim: string; sub: string; done: string; aria: string }
+export const CAT_WORDS: FlickWords = {
+  near: 'Flick a treat up to her',
+  far: 'Stand in front of the porch',
+  aim: 'Flick up towards her',
+  sub: 'a treat that reaches her brings her a hop closer',
+  done: 'Here she comes!',
+  aria: 'Toss a treat up to the cat (or press T)',
+}
+/**
+ * Something up high you flick at from the sidewalk, a step down for each hit: a cat on a porch roof (coaxed with
+ * treats), or a toque caught on a traffic light (knocked down with snowballs).
+ */
+export type CatDef = { stand: XZ; steps: (XZ & { y: number })[]; look?: 'cat' | 'toque'; words?: FlickWords }
 /** Close enough to the porch to toss treats up. */
 export const TOSS_REACH = 9
 /**

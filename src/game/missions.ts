@@ -7,7 +7,7 @@ import type { MarkerDef, MarkerKind } from './level'
 import { navs, type Level } from './runtime'
 import { resetGuide, type FollowMode, type GuideDef, type Outfit, type Spot, type WaitWhy } from './guide'
 import { canPick, resetCarry, type DeliveryDef, type FindDef, type Heat, type Stop } from './errand'
-import { DOG, DOG_REACH, DOG_TROT, lastSpot, RACCOON, RACCOON_PATH, SQUIRREL, type ChaseDef } from './chases'
+import { DOG, DOG_REACH, DOG_TROT, GOOSE, lastSpot, PODIUM_RACCOON, RACCOON, RACCOON_PATH, SQUIRREL, type ChaseDef } from './chases'
 import { addCrumbs, seen, aimFlick, cleared, CLEAR_ENOUGH, crumbLanding, makeFlock, makeSnow, scrape, type CatDef, type Flick, type Flock, type PigeonDef, type RideDef, type ShovelDef, type Snow, type XZ } from './chores'
 import { pointInRing } from './geom'
 import { DATA } from './level'
@@ -36,6 +36,16 @@ export type MissionId =
   | 'cat'
   | 'shovel'
   | 'pigeons'
+  | 'mayor-speech'
+  | 'podium-raccoon'
+  | 'leafs-night'
+  | 'raptors-2019'
+  | 'jays-short-turn'
+  | 'rink-rescue'
+  | 'goose'
+  | 'toque'
+  | 'pigeon-escalator'
+  | 'proposal'
 
 /**
  * When a mission is out: weekdays only, between two Toronto hours (wrapping past midnight), in some weather, at or
@@ -53,6 +63,8 @@ export type When = {
   snowy?: boolean
   /** out when any of these is (after dark, or freezing) */
   any?: When[]
+  /** only while the Nathan Phillips Square pool is a skating rink */
+  rink?: boolean
 }
 
 export type MissionDef = MarkerDef & {
@@ -581,6 +593,252 @@ export const MISSIONS: MissionDef[] = [
     // a real bench, in the row along the south side of the pool, facing the arches
     pigeons: { bench: { x: 1751.95, z: -64.5, heading: -1.582 }, birds: 9 },
   },
+  // ---- Toronto's own: the Mayor, the teams, the rink, a goose, a proposal. Real people and teams, in made-up,
+  // light-hearted situations (the disclaimer is in Settings and the README). Kind to everyone named. ----
+  {
+    id: 'mayor-speech',
+    kind: 'city',
+    glyph: '*',
+    title: "The Mayor's speech went flying",
+    poster: 'Mayor Olivia Chow',
+    place: 'Nathan Phillips Square',
+    desc: "Mayor Chow is about to cut a ribbon in front of City Hall, and a gust just took page 3 of her speech. Pages 1 and 2 are back. Find page 3 before the crowd gets restless.",
+    x: 1752,
+    z: -140,
+    minutes: 2,
+    reward: 25,
+    verb: 'Look for it',
+    when: { weekdays: true, from: 9, to: 17 },
+    figure: { jacket: 0xb5302f, pants: 0x2a2a2a, hat: null, pack: null },
+    thanks: { quote: 'Page 3 was the funny one. Thank you! Stay for the ribbon?', by: 'Mayor Olivia Chow' },
+    find: {
+      item: 'page 3',
+      color: 0xf6f3ea,
+      at: { level: 'street', x: 1707, z: -48 },
+      label: 'Somewhere on Nathan Phillips Square',
+      hint: 'the wind was blowing south, towards Queen',
+      back: 'Back to Mayor Chow at City Hall',
+      way: 'Back north across the square to City Hall.',
+    },
+  },
+  {
+    id: 'podium-raccoon',
+    kind: 'city',
+    glyph: 'raccoon',
+    title: 'Raccoon at the podium',
+    poster: "The Mayor's office",
+    place: 'City Hall',
+    desc: "A raccoon has climbed the podium minutes before Mayor Chow's press conference, and it has her notes. The cameras are rolling. Chase it off and get the notes back.",
+    x: 1772,
+    z: -136,
+    minutes: 2,
+    reward: 25,
+    verb: 'Chase it',
+    when: { weekdays: true, from: 9, to: 17 },
+    figure: { jacket: 0x2b2f3a, pants: 0x2b2f3a, hat: null, pack: null },
+    thanks: { quote: "The notes are a bit chewed, but I know this one by heart. Thank you!", by: 'Mayor Olivia Chow' },
+    chase: PODIUM_RACCOON,
+  },
+  {
+    id: 'leafs-night',
+    kind: 'nb',
+    glyph: '?',
+    title: 'Leafs night, wrong way',
+    poster: 'A Leafs fan',
+    place: 'Queen & York',
+    desc: "Full jersey, face paint, and walking the wrong way: puck drop is soon and the arena is down by Union. Walk them to Union Station on Front St before the anthem.",
+    x: 1650,
+    z: -14,
+    minutes: 4,
+    reward: 25,
+    verb: 'Show the way',
+    when: { from: 17.5, to: 19.5 },
+    thanks: { quote: 'Made the anthem! Go Leafs Go!', by: 'the fan, at Union' },
+    guide: {
+      to: { level: 'street', x: 1839, z: 680, r: 10, label: 'Union Station · Front St' },
+      who: 'the fan',
+      outfit: { jacket: 0x1d3f8f, pants: 0xf4f4f2, hat: 0x1d3f8f, pack: null },
+      seconds: 330,
+      late: { reward: 10, quote: 'Missed the anthem, made the first goal. Thanks!' },
+      way: 'South down York or Bay St to Front St: Union is on the south side.',
+    },
+  },
+  {
+    id: 'raptors-2019',
+    kind: 'nb',
+    glyph: '?',
+    title: 'Still celebrating 2019',
+    poster: 'A park warden',
+    place: 'Osgoode Hall lawn',
+    desc: "A Raptors fan wrapped in a team flag has fallen asleep on the Osgoode Hall lawn, still celebrating 2019. Wake them gently and walk them to Osgoode station.",
+    x: 1515,
+    z: -40,
+    minutes: 1,
+    reward: 15,
+    verb: 'Walk with them',
+    when: { from: 6, to: 10 },
+    thanks: { quote: 'We the North! ...Is it Tuesday?', by: 'the fan, at Osgoode station' },
+    guide: {
+      to: { level: 'street', x: 1424, z: -12, r: 5, label: 'Osgoode station' },
+      who: 'the fan',
+      outfit: { jacket: 0xb5302f, pants: 0x1c1b1a, hat: null, pack: 0xb5302f },
+      way: 'Out through the gate and west along Queen to University.',
+    },
+  },
+  {
+    id: 'jays-short-turn',
+    kind: 'nb',
+    glyph: '?',
+    title: 'Jays fan, short turn',
+    poster: 'A Blue Jays fan',
+    place: 'Queen W, east of Spadina',
+    desc: "The streetcar short-turned and dropped everyone off. A Blue Jays fan heading for the ballpark needs the stop at John St, where the next car picks up. The sign says 2 minutes. It might be lying.",
+    x: 760,
+    z: -12,
+    minutes: 2,
+    reward: 20,
+    verb: 'Show the way',
+    when: { from: 11, to: 19 },
+    thanks: { quote: 'Made it! First pitch is mine to miss another day.', by: 'the fan, at John St' },
+    guide: {
+      to: { level: 'street', x: 1075, z: -2, r: 6, label: 'The stop at Queen & John' },
+      who: 'the fan',
+      outfit: { jacket: 0x134a8e, pants: 0x30343c, hat: 0x134a8e, pack: null },
+      seconds: 140,
+      late: { reward: 8, quote: 'Missed that one, but here comes another. Thanks!' },
+      way: 'East along Queen, past Peter, to John St.',
+    },
+  },
+  {
+    id: 'rink-rescue',
+    kind: 'city',
+    glyph: '?',
+    title: 'Rink rescue',
+    poster: 'The City',
+    place: 'Nathan Phillips Square rink',
+    desc: "A tourist on rental skates has been clinging to the boards for twenty minutes. Lend them an arm and get them round to the rink's west gate, where the benches are.",
+    x: 1740,
+    z: -113,
+    minutes: 1,
+    reward: 15,
+    verb: 'Lend an arm',
+    when: { rink: true, from: 10, to: 22 },
+    thanks: { quote: 'Never again. Well, maybe tomorrow. Thank you!', by: 'the tourist, on the bench' },
+    guide: {
+      to: { level: 'street', x: 1712, z: -95, r: 4, label: "The rink's west gate" },
+      who: 'the tourist',
+      outfit: { jacket: 0xe8a33d, pants: 0x3a4a5a, hat: 0xc42539, pack: null },
+      way: 'Along the boards, round the west end of the rink.',
+    },
+  },
+  {
+    id: 'goose',
+    kind: 'city',
+    glyph: '!',
+    title: 'Goose standoff',
+    poster: 'A streetcar driver',
+    place: 'Nathan Phillips Square, by Queen',
+    desc: 'A Canada goose is waddling up and down the edge of the square by Queen, honking at every 501 that goes by. Chasing it only makes it angrier. Stop close by, crouch and hold still, and it comes to you.',
+    x: 1722,
+    z: -24,
+    minutes: 2,
+    reward: 20,
+    verb: 'Help with the goose',
+    when: { from: 7, to: 19 },
+    figure: { jacket: 0x3d4a5c, pants: 0x2a2a2a, hat: 0x3d4a5c, pack: null },
+    thanks: { quote: "It hissed at me for ten minutes and walked off with you like an old friend. Thank you!", by: 'the streetcar driver' },
+    chase: GOOSE,
+  },
+  {
+    id: 'toque',
+    kind: 'nb',
+    glyph: '!',
+    title: 'Toque on the traffic light',
+    poster: 'A Leafs fan',
+    place: 'Queen & Spadina',
+    desc: "The wind took a Leafs fan's lucky toque and left it on top of the traffic light at Queen & Spadina. Knock it down with snowballs, one ledge at a time, before game time.",
+    x: 621,
+    z: -20,
+    minutes: 2,
+    reward: 20,
+    verb: 'Make snowballs',
+    when: { maxTemp: 5 },
+    figure: { jacket: 0x1d3f8f, pants: 0x30343c, hat: null, pack: null },
+    thanks: { quote: "It's back! We can't lose now. Thank you!", by: 'the fan, at Spadina' },
+    cat: {
+      stand: { x: 624, z: -18 },
+      look: 'toque',
+      // the signal pole on the north-east corner (as streetLife.ts plants it): on its cap, snagged on the signal
+      // head, on the walk signal, then on the sidewalk
+      steps: [
+        { x: 620.02, z: -15.8, y: 4.22 },
+        { x: 620.02, z: -15.66, y: 3.95 },
+        { x: 620.02, z: -15.66, y: 2.72 },
+        { x: 620.9, z: -17, y: 0 },
+      ],
+      words: {
+        near: 'Flick a snowball at the toque',
+        far: 'Stand on the corner by the traffic light',
+        aim: 'Flick up at the toque',
+        sub: 'each snowball that hits knocks it down a ledge',
+        done: "Here it comes!",
+        aria: 'Throw a snowball at the toque (or press T)',
+      },
+    },
+  },
+  {
+    id: 'pigeon-escalator',
+    kind: 'nb',
+    glyph: '*',
+    title: 'Pigeon on the escalator',
+    poster: 'A PATH security guard',
+    place: 'PATH · First Canadian Place',
+    level: 'path',
+    desc: 'A pigeon got into the PATH and has been riding the escalators like it has a meeting. Find it; the guard has a box to carry it back outside.',
+    x: 1730.5,
+    z: 291.5,
+    minutes: 3,
+    reward: 15,
+    verb: 'Look for it',
+    when: { weekdays: true, from: 7, to: 19 },
+    figure: { jacket: 0x1f2a36, pants: 0x1f2a36, hat: 0x1f2a36, pack: null },
+    thanks: { quote: "Out it goes. Third one this week. Thank you!", by: 'the security guard' },
+    find: {
+      item: 'the pigeon',
+      color: 0x8a8f99,
+      at: { level: 'path', x: 1784.5, z: 427.5 },
+      label: 'Somewhere in the PATH, towards the TD Centre',
+      hint: 'last seen riding an escalator towards the TD Centre',
+      back: 'Back to the guard at First Canadian Place',
+      way: 'Back north through the PATH to First Canadian Place.',
+    },
+  },
+  {
+    id: 'proposal',
+    kind: 'nb',
+    glyph: '*',
+    title: 'The proposal',
+    poster: 'Someone very nervous',
+    place: 'The TORONTO sign',
+    desc: "They were about to propose in front of the TORONTO sign and dropped the ring box in the snow. Their partner arrives any minute. Find it, fast and quietly.",
+    x: 1735,
+    z: -72,
+    minutes: 2,
+    reward: 25,
+    verb: 'Look for it',
+    when: { from: 16, to: 22 },
+    figure: { jacket: 0x2b2f3a, pants: 0x2b2f3a, hat: null, pack: null },
+    thanks: { quote: 'They said yes!! You have to come to the wedding.', by: 'the happy couple' },
+    find: {
+      item: 'the ring box',
+      color: 0xc42539,
+      at: { level: 'street', x: 1808, z: -60 },
+      label: 'Somewhere on Nathan Phillips Square',
+      hint: 'they were pacing by the lawn on the east side',
+      back: 'Back to the TORONTO sign',
+      way: 'Back west along the rink to the TORONTO sign.',
+    },
+  },
 ]
 
 /** Mission markers on the map: the missions not done today. */
@@ -614,6 +872,12 @@ export const progress = createStore<Saved>(readSaved(), (s) => {
 
 export const doneToday = (id: MissionId) => progress.get().done[id] === torontoDay()
 
+/** Ice on the Nathan Phillips Square pool from December to mid-March, as the City runs the rink; water the rest of the year. */
+export function rinkSeason(ms: number) {
+  const [, m, d] = torontoDay(ms).split('-').map(Number)
+  return m === 12 || m === 1 || m === 2 || (m === 3 && d <= 15)
+}
+
 const WEEKDAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', weekday: 'short' })
 
 /** Whether a mission is out at this time (Toronto's clock) in this weather. */
@@ -627,6 +891,7 @@ function whenOut(w: When, ms: number, weather: Kind, tempC: number | null, snowO
   if (w.snowy && weather !== 'snow' && !snowOnGround) return false
   if (w.weather && !w.weather.includes(weather)) return false
   if (w.maxTemp !== undefined && !(tempC !== null ? tempC <= w.maxTemp : weather === 'snow' || weather === 'freezing')) return false
+  if (w.rink && !rinkSeason(ms)) return false
   if (w.weekdays && /Sat|Sun/.test(WEEKDAY.format(ms))) return false
   if (w.from !== undefined && w.to !== undefined) {
     const { h, m: min } = torontoHM(ms)
@@ -816,6 +1081,22 @@ export function scrapeAt(p: XZ) {
   const c = Math.round(cleared(snow.now) * 100) / 100
   mission.set({ clear: c })
   if (c >= CLEAR_ENOUGH) completeMission()
+}
+
+/**
+ * What you're after right now, so the game can point at it: the animal in a chase, or the cat (or toque) up high in a
+ * flick mission. Null for everything else: a Find it is found with its hot-and-cold meter, and the people you walk
+ * with or deliver to have their own markers.
+ */
+export function targetOf(s: MissionState = mission.get()): { x: number; y: number; z: number; what: string } | null {
+  const def = missionById(s.id)
+  if (!def) return null
+  if ((s.stage === 'chase' || s.stage === 'hold') && def.chase) return { x: critter.x, y: critter.y, z: critter.z, what: `the ${def.chase.animal}` }
+  if (s.stage === 'coax' && def.cat) {
+    const at = def.cat.steps[Math.min(s.treats, def.cat.steps.length - 1)]
+    return { x: at.x, y: at.y, z: at.z, what: def.cat.look === 'toque' ? 'the toque' : 'the cat' }
+  }
+  return null
 }
 
 /** The people a delivery goes to: its stops, or for a Find it, whoever posted it (back at the marker). */
