@@ -49,25 +49,26 @@ jobs:
           echo "/privacy -> $code"
           test "$code" = "200"
           grep -q 'data-page="privacy"' privacy.html
-      - name: Old address forwards to the LiveSoft home (production only)
+      - name: Old address forwards to the LiveSoft games page (production only)
         if: always() && github.event.deployment.environment == 'Production'
         run: |
           # The game lives at game.livesoft.ca/sidequest-toronto/ (copied into the livesoftca repo).
-          # Vercel only hosts previews; its production address answers with a permanent redirect there.
+          # Vercel only hosts previews; its production address sends every path to the LiveSoft games page.
           OLD=https://sidequest-toronto-eight.vercel.app
-          NEW=https://game.livesoft.ca/sidequest-toronto/
+          NEW=https://game.livesoft.ca/
+          GAME=https://game.livesoft.ca/sidequest-toronto/
           ok=
           for i in 1 2 3 4 5 6; do
             curl -sI "$OLD/" > launch.txt
-            if grep -qi "^location: $NEW" launch.txt; then ok=1; break; fi
+            if grep -qi "^location: $NEW\s*$" launch.txt; then ok=1; break; fi
             sleep 10
           done
           cat launch.txt
           if [ -z "$ok" ]; then echo "old address does not forward to $NEW"; exit 1; fi
-          curl -sI "$OLD/privacy" | grep -qi "^location: ${NEW}privacy.html"
+          curl -sI "$OLD/privacy" | grep -qi "^location: $NEW\s*$"
           # the new address is written in several files; all must agree
           for f in public/robots.txt public/sitemap.xml index.html public/privacy.html; do
-            grep -q "game.livesoft.ca/sidequest-toronto/" "$f" || { echo "$f does not name the game's address"; exit 1; }
+            grep -q "$GAME" "$f" || { echo "$f does not name the game's address"; exit 1; }
           done
       - name: Performance summary
         if: always()
