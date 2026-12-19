@@ -1073,7 +1073,7 @@ function SettingsSheet() {
         logos are used.
       </p>
       <p className="credits">
-        <a href="/privacy" target="_blank" rel="noopener" data-testid="privacy-link">
+        <a href="./privacy.html" target="_blank" rel="noopener" data-testid="privacy-link">
           Privacy
         </a>
         : what the game keeps on this device, and what it sends.

@@ -42,8 +42,8 @@ describe('launch pages', () => {
 
   it('the sitemap lists the home page and the privacy page', () => {
     const sitemap = read('public/sitemap.xml')
-    expect(sitemap).toContain('<loc>https://sidequest-toronto-eight.vercel.app/</loc>')
-    expect(sitemap).toContain('<loc>https://sidequest-toronto-eight.vercel.app/privacy</loc>')
+    expect(sitemap).toContain('<loc>https://game.livesoft.ca/sidequest-toronto/</loc>')
+    expect(sitemap).toContain('<loc>https://game.livesoft.ca/sidequest-toronto/privacy.html</loc>')
   })
 
   it('the 404 page is kept out of search and leads back into the game', () => {

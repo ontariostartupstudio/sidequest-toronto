@@ -125,7 +125,7 @@ test('launch pages: a helpful 404 that is still a 404, and the privacy page', as
   await load(page)
   await page.getByRole('button', { name: 'Settings' }).click()
   const link = page.getByTestId('privacy-link')
-  await expect(link).toHaveAttribute('href', '/privacy')
+  await expect(link).toHaveAttribute('href', './privacy.html')
   await expect(link).toHaveAttribute('target', '_blank')
 })
 
