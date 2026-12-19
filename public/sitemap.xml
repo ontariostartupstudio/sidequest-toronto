@@ -4,6 +4,9 @@
     <loc>https://game.livesoft.ca/sidequest-toronto/</loc>
   </url>
   <url>
-    <loc>https://game.livesoft.ca/sidequest-toronto/privacy.html</loc>
+    <loc>https://game.livesoft.ca/sidequest-toronto/play/</loc>
+  </url>
+  <url>
+    <loc>https://game.livesoft.ca/sidequest-toronto/play/privacy.html</loc>
   </url>
 </urlset>
