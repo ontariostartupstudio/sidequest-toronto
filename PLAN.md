@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `main` @ 2c62afb (PR #27 forwards the old root too; PR #26 merged 2026-12-18: the game's home is **https://game.livesoft.ca/sidequest-toronto/**, served from livesoftca#38; CI `check` and Preview `smoke` passed on its head. Probed live: the LiveSoft page loads the game with its world tiles and weather, `/sidequest-toronto` 308s to the slash, unknown paths 404, the shelf card at game.livesoft.ca links in, and the old sidequest-toronto-eight.vercel.app forwards every path there in a browser (curl gets Vercel's bot checkpoint)). Before that, PR #25 (PATH missions) was probed on the old host. Real-phone fps not measured yet; the pointer and the PATH pigeon not yet tried on a phone.
+Verified-at: `main` @ 5ce9fda (PR #28: the old vercel.app link sends every path to the LiveSoft games page game.livesoft.ca, probed 308 on `/`, `/privacy` and a file; PR #26 merged 2026-12-18: the game's home is **https://game.livesoft.ca/sidequest-toronto/**, served from livesoftca#38; CI `check` and Preview `smoke` passed on its head. Probed live: the LiveSoft page loads the game with its world tiles and weather, `/sidequest-toronto` 308s to the slash, unknown paths 404, the shelf card at game.livesoft.ca links in, and the old sidequest-toronto-eight.vercel.app forwards every path there in a browser (curl gets Vercel's bot checkpoint)). Before that, PR #25 (PATH missions) was probed on the old host. Real-phone fps not measured yet; the pointer and the PATH pigeon not yet tried on a phone.
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The game started as a pitch for a real-map Toronto exploration game; the pitch itself is not part of this repository.
@@ -490,7 +490,7 @@ plan is under "Step 3 plan (proposed)" above.
   `404.html`, `robots.txt`, `sitemap.xml`) in `ontariostartupstudio/livesoftca` under `public/sidequest-toronto/`,
   with its test `test/seo/sidequest-toronto.test.ts`. **A merge here does not reach players by itself:** rebuild,
   re-copy into livesoftca and merge a PR there. Vercel's production alias `sidequest-toronto-eight.vercel.app`
-  only 308s to LiveSoft; every Vercel host sends noindex.
+  only 308s to the LiveSoft games page (game.livesoft.ca); every Vercel host sends noindex.
 - **CI on every push/PR** (`.github/workflows/ci.yml`): typecheck, unit tests (nav grid, A*, gesture classifier),
   production build.
 - **Preview smoke** (`.github/workflows/preview-smoke.yml`): when Vercel reports a successful deployment,
@@ -802,3 +802,5 @@ Quarter (the product owner, 2026-11-23: "Yes, add them"). Each needs its own pla
 - 2026-12-18 — PR #27: the production check on #26 failed because Vercel's `/:path*` doesn't match `/`, so the old root still
   served the previous build (blank page, React errors) while its files forwarded. Added an explicit `/` rule; the old
   root now 308s to LiveSoft.
+- 2026-12-18 — PR #28 (the product owner: "It should lead to the landing page"): the old vercel.app link now lands on
+  the LiveSoft games page, game.livesoft.ca, for every path, instead of going straight into the game.
