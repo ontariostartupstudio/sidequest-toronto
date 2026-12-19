@@ -1,6 +1,6 @@
 # Sidequest Toronto — PLAN
 
-Verified-at: `main` @ 5d45dee (PR #25 PATH missions visible + banner under the objective, merged 2026-12-08; CI `check`, Preview `smoke` and the Vercel preview passed on its head a323f1a. Probed on production at sidequest-toronto-eight.vercel.app: `/` 200, and with the pigeon mission started in the PATH at phone size the route banner sits under the objective line with no console errors). Before that, PR #24 (ten Toronto missions) was probed the same way. Real-phone fps not measured yet; the pointer and the PATH pigeon not yet tried on a phone.
+Verified-at: `main` @ bcf7ef2 (PR #26 merged 2026-12-18: the game's home is **https://game.livesoft.ca/sidequest-toronto/**, served from livesoftca#38; CI `check` and Preview `smoke` passed on its head. Probed live: the LiveSoft page loads the game with its world tiles and weather, `/sidequest-toronto` 308s to the slash, unknown paths 404, the shelf card at game.livesoft.ca links in, and the old sidequest-toronto-eight.vercel.app forwards every path there in a browser (curl gets Vercel's bot checkpoint)). Before that, PR #25 (PATH missions) was probed on the old host. Real-phone fps not measured yet; the pointer and the PATH pigeon not yet tried on a phone.
 
 This file is the source of truth for what is built, what is next and how each step is accepted.
 The game started as a pitch for a real-map Toronto exploration game; the pitch itself is not part of this repository.
@@ -486,6 +486,11 @@ plan is under "Step 3 plan (proposed)" above.
 - Repo `ontariostartupstudio/sidequest-toronto`, git-linked to Vercel project `sidequest-toronto` in team
   `on-startup-studio` (production branch `main`). Every PR gets its own public preview. Previews send
   `X-Robots-Tag: noindex`.
+- **Where players play:** `https://game.livesoft.ca/sidequest-toronto/`, a copy of this repo's `dist/` (without
+  `404.html`, `robots.txt`, `sitemap.xml`) in `ontariostartupstudio/livesoftca` under `public/sidequest-toronto/`,
+  with its test `test/seo/sidequest-toronto.test.ts`. **A merge here does not reach players by itself:** rebuild,
+  re-copy into livesoftca and merge a PR there. Vercel's production alias `sidequest-toronto-eight.vercel.app`
+  only 308s to LiveSoft; every Vercel host sends noindex.
 - **CI on every push/PR** (`.github/workflows/ci.yml`): typecheck, unit tests (nav grid, A*, gesture classifier),
   production build.
 - **Preview smoke** (`.github/workflows/preview-smoke.yml`): when Vercel reports a successful deployment,
@@ -790,3 +795,7 @@ Quarter (the product owner, 2026-11-23: "Yes, add them"). Each needs its own pla
   in the PATH now draw their lost thing, ring, parcel and people underground (they were in the street-only group);
   the escalator pigeon is a pigeon; the route banner stacks under the objective line; the sky test tolerates a tick.
   Local unit timing budgets (ground chunk, nav search) ran ~2x over at load average 38 from other work; CI passed.
+- 2026-12-18 — Moved to the LiveSoft game shelf (the product owner: "add to livesoft then"): livesoftca#38 adds the
+  build at game.livesoft.ca/sidequest-toronto/ with a shelf card; PR #26 points canonical, og, sitemap and the privacy
+  link at it and makes the old vercel.app address forward there. The build already used relative paths, so no base
+  change was needed. Worktree, branches and the local preview removed.
