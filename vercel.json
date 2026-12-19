@@ -4,10 +4,23 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/privacy",
+      "has": [{ "type": "host", "value": "sidequest-toronto-eight.vercel.app" }],
+      "destination": "https://game.livesoft.ca/sidequest-toronto/privacy.html",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "sidequest-toronto-eight.vercel.app" }],
+      "destination": "https://game.livesoft.ca/sidequest-toronto/:path*",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
-      "missing": [{ "type": "host", "value": "sidequest-toronto-eight.vercel.app" }],
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {

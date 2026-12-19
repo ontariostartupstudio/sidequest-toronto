@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://sidequest-toronto-eight.vercel.app/sitemap.xml
+Sitemap: https://game.livesoft.ca/sidequest-toronto/sitemap.xml
