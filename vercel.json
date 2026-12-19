@@ -12,6 +12,12 @@
       "permanent": true
     },
     {
+      "source": "/",
+      "has": [{ "type": "host", "value": "sidequest-toronto-eight.vercel.app" }],
+      "destination": "https://game.livesoft.ca/sidequest-toronto/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "sidequest-toronto-eight.vercel.app" }],
       "destination": "https://game.livesoft.ca/sidequest-toronto/:path*",
