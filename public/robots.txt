@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://game.livesoft.ca/sidequest-toronto/sitemap.xml
+Sitemap: https://game.livesoft.ca/sidequest-toronto/play/sitemap.xml

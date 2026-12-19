@@ -49,14 +49,14 @@ jobs:
           echo "/privacy -> $code"
           test "$code" = "200"
           grep -q 'data-page="privacy"' privacy.html
-      - name: Old address forwards to the LiveSoft games page (production only)
+      - name: Old address forwards to the game's LiveSoft landing page (production only)
         if: always() && github.event.deployment.environment == 'Production'
         run: |
-          # The game lives at game.livesoft.ca/sidequest-toronto/ (copied into the livesoftca repo).
-          # Vercel only hosts previews; its production address sends every path to the LiveSoft games page.
+          # The landing page is game.livesoft.ca/sidequest-toronto/ and the game is its play/ (copied into the livesoftca
+          # repo). Vercel only hosts previews; its production address sends every path to the landing page.
           OLD=https://sidequest-toronto-eight.vercel.app
-          NEW=https://game.livesoft.ca/
-          GAME=https://game.livesoft.ca/sidequest-toronto/
+          NEW=https://game.livesoft.ca/sidequest-toronto/
+          GAME=https://game.livesoft.ca/sidequest-toronto/play/
           ok=
           for i in 1 2 3 4 5 6; do
             curl -sI "$OLD/" > launch.txt
