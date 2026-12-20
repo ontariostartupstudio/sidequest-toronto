@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { inject } from '@vercel/analytics'
 import { App } from './App'
+import { CantRun } from './CantRun'
 import './styles.css'
 
 // Vercel Web Analytics: cookieless page counts (the privacy page says what it records). Automated browsers (the smoke
@@ -10,4 +11,8 @@ inject({
   beforeSend: (e) => (navigator.webdriver ? null : { ...e, url: e.url.split('?')[0] }),
 })
 
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(
+  <CantRun>
+    <App />
+  </CantRun>,
+)
