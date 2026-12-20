@@ -311,9 +311,14 @@ export function Player() {
       const a = w.aside!
       w.elapsed += dt
       a.waited += dt
-      if (passed(a.v, player.pos.x, player.pos.z) || a.waited > ASIDE_MAX_WAIT) {
+      if (passed(a.v, player.pos.x, player.pos.z)) {
         w.aside = undefined
         replanLeg(w)
+      } else if (a.waited > ASIDE_MAX_WAIT) {
+        // it isn't going anywhere, and the walk's way runs through it
+        player.walk = null
+        player.driver = null
+        ui.set({ toast: NO_WAY })
       } else {
         const to = new THREE.Vector3(a.to.x - player.pos.x, 0, a.to.z - player.pos.z)
         if (to.length() > 0.15) desired.copy(to).normalize().multiplyScalar(Math.min(RUN, Math.max(1.4, to.length() * 2.4)))
@@ -396,7 +401,8 @@ export function Player() {
         stuck.current.t = 0
         const w = player.walk
         const here = { x: player.pos.x, z: player.pos.z }
-        const b = whenBlocked(traffic.vehicles, here.x, here.z, (to) => nav.walkableAt(to) && nav.lineClear(here, to))
+        // traffic is on the street only (underground the street's vehicles pass overhead)
+        const b = player.level === 'street' ? whenBlocked(traffic.vehicles, here.x, here.z, (to) => nav.walkableAt(to) && nav.lineClear(here, to)) : ({ kind: 'replan' } as const)
         if (b.kind === 'aside' && (w.asides ?? 0) < MAX_ASIDES) {
           w.asides = (w.asides ?? 0) + 1
           w.aside = { v: b.v, to: b.to, waited: 0 }

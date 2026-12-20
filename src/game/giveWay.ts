@@ -13,8 +13,13 @@ export const STOP_SIDE = 0.9
 const ASIDE_MARGIN = 0.6
 /** How far out of the lane a walker looks for room to step aside (metres past the envelope edge). */
 const ASIDE_REACH = 8
-/** A walker stepped aside walks on after this long even if the vehicle hasn't moved (it may be at a red light). */
-export const ASIDE_MAX_WAIT = 15
+/**
+ * A walker stepped aside waits this long at most for the vehicle to go by: longer than a light cycle (40 s) or a
+ * streetcar's dwell, so only a vehicle that isn't going anywhere (a taxi held at the kerb) outlasts it.
+ */
+export const ASIDE_MAX_WAIT = 45
+/** A spot to step aside to must stay out of moving vehicles' way for this long (seconds at their current speed). */
+const ASIDE_LOOKAHEAD = 4
 
 /** Along the vehicle's heading from its centre, and across it (signed: + is to its left in x/z). */
 function frame(v: Vehicle, x: number, z: number) {
@@ -29,9 +34,9 @@ function frame(v: Vehicle, x: number, z: number) {
  * Distance from the vehicle's centre to (x, z) along its heading when (x, z) is inside its stopping envelope (in its
  * lane, ahead of it, close enough that it stops), or null.
  */
-export function stopsFor(v: Vehicle, x: number, z: number): number | null {
+export function stopsFor(v: Vehicle, x: number, z: number, reach = STOP_AHEAD): number | null {
   const f = frame(v, x, z)
-  return f.along > 0 && f.along < STOP_AHEAD + v.len / 2 && Math.abs(f.across) < v.wid / 2 + STOP_SIDE ? f.along : null
+  return f.along > 0 && f.along < reach + v.len / 2 && Math.abs(f.across) < v.wid / 2 + STOP_SIDE ? f.along : null
 }
 
 /** A vehicle the walker can't share space with: active, not the one they're riding. */
@@ -50,7 +55,8 @@ export function vehiclesInTheWay(vehicles: Vehicle[], x: number, z: number) {
 
 /**
  * The nearest spot beside a vehicle's lane, level with the walker, that's out of every vehicle's way: outside every
- * stopping envelope and every body. `clear` says whether the walker can walk there in a straight line (the nav).
+ * body and every stopping envelope, including where moving vehicles' envelopes will be in the next few seconds (so
+ * not in the path of one coming the other way). `clear` says whether the walker can walk there in a straight line.
  */
 export function stepAside(v: Vehicle, x: number, z: number, vehicles: Vehicle[], clear: (to: Vec2) => boolean): Vec2 | null {
   const f = frame(v, x, z)
@@ -61,7 +67,9 @@ export function stepAside(v: Vehicle, x: number, z: number, vehicles: Vehicle[],
   const nz = f.hx
   const near = v.wid / 2 + STOP_SIDE + ASIDE_MARGIN
   const mine = f.across >= 0 ? 1 : -1
-  const free = (p: Vec2) => vehicles.every((o) => !solid(o) || (stopsFor(o, p.x, p.z) === null && !inBody(o, p.x, p.z))) && clear(p)
+  const free = (p: Vec2) =>
+    vehicles.every((o) => !solid(o) || (stopsFor(o, p.x, p.z, STOP_AHEAD + o.v * ASIDE_LOOKAHEAD) === null && !inBody(o, p.x, p.z))) &&
+    clear(p)
   let best: Vec2 | null = null
   for (const side of [mine, -mine]) {
     for (let d = near; d <= near + ASIDE_REACH; d += 0.5) {
@@ -77,7 +85,8 @@ export function stepAside(v: Vehicle, x: number, z: number, vehicles: Vehicle[],
 export type Blocked =
   /** the vehicle in the way stopped for the walker: step out of its lane to `to` and let it pass */
   | { kind: 'aside'; v: Vehicle; to: Vec2 }
-  /** traffic in the way that will move on its own (queued at a light): wait for it */
+  /** traffic in the way that will move on its own (queued at a light), or traffic keeping the walker from stepping
+   * aside: wait for it (the caller checks again every half second, and gives up after a while) */
   | { kind: 'wait' }
   /** nothing to wait for: plan the walk again (or give up) */
   | { kind: 'replan' }
@@ -92,10 +101,12 @@ export function whenBlocked(vehicles: Vehicle[], x: number, z: number, clear: (t
     const to = stepAside(v, x, z, vehicles, clear)
     if (to) return { kind: 'aside', v, to }
   }
+  // held, with nowhere to step right now (traffic passing on the other side): wait for room, which is looked for
+  // again at every check, never for the held vehicle itself; with no other traffic about, nothing will make room
   return held.length === near.length ? { kind: 'replan' } : { kind: 'wait' }
 }
 
-/** A walker stepped aside for `v` can walk on: it's gone, or it has driven past them. */
+/** A walker stepped aside for `v` can walk on: it's gone, or it has driven past them (or off, away from them). */
 export function passed(v: Vehicle, x: number, z: number) {
   if (!v.active) return true
   const f = frame(v, x, z)

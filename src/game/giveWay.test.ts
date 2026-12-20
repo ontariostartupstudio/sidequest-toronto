@@ -40,7 +40,8 @@ function walk(t: Traffic, from: Vec2, goal: Vec2, limit = 180) {
     if (Math.hypot(goal.x - me.x, goal.z - me.z) < 0.5) return time
     if (aside) {
       aside.waited += dt
-      if (passed(aside.v, me.x, me.z) || aside.waited > ASIDE_MAX_WAIT) aside = null
+      if (passed(aside.v, me.x, me.z)) aside = null
+      else if (aside.waited > ASIDE_MAX_WAIT) return null
     }
     const to = aside?.to ?? goal
     const d = Math.hypot(to.x - me.x, to.z - me.z)
@@ -94,7 +95,7 @@ describe('giving way between a walker and a vehicle stopped for them', () => {
     const lane = t.lanes.find((l) => l.name === 'Queen Street West' && l.kind === 'secondary' && l.len > 120)!
     const v = t.vehicles.find((q) => q.type === 'car')!
     for (const q of t.vehicles) q.active = false
-    Object.assign(v, { active: true, lane, dir: 1, s: 60, v: 0, dwell: 0, hold: true })
+    Object.assign(v, { active: true, lane, dir: 1, s: 60, v: 0, dwell: 0 })
     t.update(0, { x: 1e6, z: 1e6 }, 1e9)
     // standing right behind it: in the way, but not in front of it
     const me = { x: v.x - Math.cos(v.heading) * (v.len / 2 + 1), z: v.z - Math.sin(v.heading) * (v.len / 2 + 1) }
@@ -107,7 +108,7 @@ describe('giving way between a walker and a vehicle stopped for them', () => {
     const lane = t.lanes.find((l) => l.name === 'Queen Street West' && l.kind === 'secondary' && l.len > 120)!
     const v = t.vehicles.find((q) => q.type === 'car')!
     for (const q of t.vehicles) q.active = false
-    Object.assign(v, { active: true, lane, dir: 1, s: 60, v: 0, dwell: 0, hold: true })
+    Object.assign(v, { active: true, lane, dir: 1, s: 60, v: 0, dwell: 0 })
     t.update(0, { x: 1e6, z: 1e6 }, 1e9)
     const me = { x: v.x + Math.cos(v.heading) * (v.len / 2 + 1), z: v.z + Math.sin(v.heading) * (v.len / 2 + 1) }
     const b = whenBlocked(t.vehicles, me.x, me.z, () => true)
@@ -115,7 +116,14 @@ describe('giving way between a walker and a vehicle stopped for them', () => {
     if (b.kind !== 'aside') return
     expect(stopsFor(v, b.to.x, b.to.z)).toBeNull()
     expect(Math.hypot(b.to.x - me.x, b.to.z - me.z)).toBeLessThan(v.wid / 2 + 3)
-    // nowhere reachable to step to: not stuck waiting on it either
+    // nowhere reachable to step to: not stuck waiting on it
     expect(whenBlocked(t.vehicles, me.x, me.z, () => false).kind).toBe('replan')
+    const other = t.vehicles.find((q) => q.type === 'car' && q !== v)!
+    Object.assign(other, { active: true, lane, dir: 1, s: v.s + v.len / 2 + 4, v: 0, dwell: 0 })
+    t.update(0, { x: 1e6, z: 1e6 }, 1e9)
+    expect(stopsFor(other, me.x, me.z)).toBeNull()
+    // …but with other traffic about, room to step aside may open up: wait and look again (not a give-up)
+    expect(whenBlocked(t.vehicles, me.x, me.z, () => false).kind).toBe('wait')
+    expect(whenBlocked(t.vehicles, me.x, me.z, () => true).kind).toBe('aside')
   })
 })
