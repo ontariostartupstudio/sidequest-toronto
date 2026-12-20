@@ -608,7 +608,7 @@ Quarter (the product owner, 2026-11-23: "Yes, add them"). Each needs its own pla
 - Step 2c-2 A (traffic), previous build (bc398ba) vs new, same method: spawn view Low 11 → 11 fps, High 8 → 8; walking
   Low 13–20 → 16–18 fps; +14k triangles, +15–28 draw calls. One simulation step < 2 ms in unit tests (67 vehicles).
 - Known follow-up: per-frame vector allocations in the player/camera loop (GC hitches risk on low-end Android) —
-  the edge-pill layout is done; player/camera still to do.
+  the edge-pill layout and the camera loop are done (camera: 2026-12-20 sweep); the player loop is still to do.
 
 ## Log
 

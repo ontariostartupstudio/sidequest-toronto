@@ -38,6 +38,14 @@ const lookAhead = new THREE.Vector3()
 /** How far the view has turned to frame a target up high (the cat, the toque), 0..1. */
 const frame = { k: 0, off: false, step: -1 }
 const toward = new THREE.Vector3()
+// scratch for the frame loop: reused every frame, so the camera makes no garbage (GC hitches on low-end Android)
+const aheadV = new THREE.Vector3()
+const dirV = new THREE.Vector3()
+const headV = new THREE.Vector3()
+const feetV = new THREE.Vector3()
+const sightPts = [headV, feetV, look]
+const sightV = new THREE.Vector3()
+const hits: THREE.Intersection[] = []
 
 export function CameraRig() {
   const { camera, size } = useThree()
@@ -130,13 +138,13 @@ export function CameraRig() {
     const pitch = THREE.MathUtils.clamp(basePitch + cam.pitchOffset, 0.06, 1.45)
     const dist = zoomToDist(z)
 
-    const ahead = player.travelDir && !reduce ? player.travelDir.clone().multiplyScalar(Math.min(1.6, player.speed * 0.28) * (1 - z)) : new THREE.Vector3()
+    const ahead = player.travelDir && !reduce ? aheadV.copy(player.travelDir).multiplyScalar(Math.min(1.6, player.speed * 0.28) * (1 - z)) : aheadV.set(0, 0, 0)
     lookAhead.lerp(ahead, 1 - Math.exp(-dt * 3))
     look.set(player.pos.x, player.pos.y + THREE.MathUtils.lerp(0.75, -0.85, z), player.pos.z).add(lookAhead)
     // framing: aim partway up towards the target, so both it and you are in view
     if (frame.k > 0.001) look.lerp(toward, 0.45 * frame.k)
 
-    const dir = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(cam.yaw) * Math.cos(pitch))
+    const dir = dirV.set(Math.sin(cam.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(cam.yaw) * Math.cos(pitch))
     // never below the street, and underground never above the ceiling (except the map, which looks down through it:
     // ceilings are one-sided, so from above the corridors read as a plan). These come before the wall check, so it
     // checks where the camera will really be: underground, the full distance is often above the ceiling, clear of
@@ -168,17 +176,15 @@ export function CameraRig() {
       if (F.target[i] < 1) wasFaded.add(i)
       F.target[i] = now < F.hold[i] ? FADED : 1
     }
-    const pts = [
-      new THREE.Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z),
-      new THREE.Vector3(player.pos.x, player.pos.y - 0.6, player.pos.z),
-      look,
-    ]
-    for (const p of pts) {
-      const to = p.clone().sub(pc.position)
+    headV.set(player.pos.x, player.pos.y + 0.9, player.pos.z)
+    feetV.set(player.pos.x, player.pos.y - 0.6, player.pos.z)
+    for (const p of sightPts) {
+      const to = sightV.copy(p).sub(pc.position)
       const len = to.length()
       ray.set(pc.position, to.normalize())
       ray.far = Math.max(0, len - 0.2)
-      for (const h of ray.intersectObjects(F.meshes, false)) {
+      hits.length = 0
+      for (const h of ray.intersectObjects(F.meshes, false, hits)) {
         const b = buildingAt(h)
         if (b >= 0) {
           F.target[b] = FADED
