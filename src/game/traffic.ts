@@ -5,6 +5,7 @@
 // Vehicles too far from the player are moved to a road out in the fog near them, so the street stays busy.
 
 import stopsRaw from './data/stops.json'
+import { stopsFor } from './giveWay'
 import { hash } from './world/registry'
 import type { Pt } from './geom'
 import type { Road } from './level'
@@ -519,13 +520,9 @@ export class Traffic {
           gap = Math.min(gap, left + spec.gap)
         }
         // the player: stop short of anyone standing in the lane ahead (unless they're aboard)
-        const hx = Math.cos(v.heading)
-        const hz = Math.sin(v.heading)
-        const ax = player.x - v.x
-        const az = player.z - v.z
-        const ahead = ax * hx + az * hz
-        const side = Math.abs(-ax * hz + az * hx)
-        if (!aboard && !v.ridden && ahead > 0 && ahead < 16 + v.len / 2 && side < v.wid / 2 + 0.9) gap = Math.min(gap, ahead - v.len / 2 - 1.2)
+        // (the walker steps out of the way of a vehicle stopped for them: giveWay.ts)
+        const ahead = aboard || v.ridden ? null : stopsFor(v, player.x, player.z)
+        if (ahead !== null) gap = Math.min(gap, ahead - v.len / 2 - 1.2)
         const want = Math.max(0, Math.min(v.vmax, (gap - spec.gap) / spec.headway))
         v.v = want > v.v ? Math.min(want, v.v + spec.accel * vdt) : Math.max(want, v.v - spec.decel * vdt)
         if (gap < spec.gap * 0.5) v.v = 0

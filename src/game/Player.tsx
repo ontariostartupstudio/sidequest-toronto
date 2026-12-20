@@ -18,13 +18,14 @@ import { BIKE_SPEED, lockedBike, refresh as refreshRides, takeLink } from './rid
 import { isPathLevel, planRoute, type Leg, type Route } from './route'
 import { traffic } from './world/Traffic'
 import { FigureBody, SHADOW, type FigureLook } from './world/Figure'
+import { ASIDE_MAX_WAIT, passed, whenBlocked } from './giveWay'
 
 /** A walk blocked by traffic waits this long (seconds, in all) before it gives up. */
 const MAX_WAIT = 30
-/** A moving vehicle (not one the player rides) touching the space around the player. */
-function vehicleInTheWay(x: number, z: number) {
-  return traffic.vehicles.some((v) => v.active && !v.ridden && Math.hypot(v.x - x, v.z - z) < v.len / 2 + 2)
-}
+/** A walk steps out of the way of vehicles stopped for the player at most this many times before it gives up. */
+const MAX_ASIDES = 8
+/** Said when a walk gives up: the pill or marker is still there to try again. */
+const NO_WAY = "Can't get through here. Try another way"
 
 const ACCEL = 38 // m/s² — reaches full run in ~0.16 s, so the first frame after input already moves
 const DECEL = 30
@@ -79,6 +80,14 @@ export function startWalkTo(
 export function startRoute(route: Route, markerId: string | null, startedAt: number): boolean {
   const [leg, ...rest] = route.legs
   return startWalkTo(leg.x, leg.z, markerId, startedAt, 0, false, { ...leg, next: rest })
+}
+
+/** Plan the walk's current leg again from where the player is; the stairs and legs after it stay as they were. */
+function replanLeg(w: NonNullable<typeof player.walk>) {
+  const end = w.path[w.path.length - 1]
+  const ok = startWalkTo(end.x, end.z, w.markerId, w.startedAt, w.elapsed, true, { link: w.link, next: w.next })
+  if (ok && player.walk) player.walk.asides = w.asides
+  return ok
 }
 
 /** The end of a leg with stairs: take them (saying so), and walk on from the other end (silently: no tap ring). */
@@ -296,6 +305,19 @@ export function Player() {
       }
       desired.addScaledVector(right, sx).addScaledVector(fwd, sy).normalize().multiplyScalar(speed)
       if (player.ride?.kind === 'bike') desired.multiplyScalar(BIKE_SPEED)
+    } else if (player.walk?.aside) {
+      // stepped out of a vehicle's way: stand clear until it has gone by, then walk on
+      const w = player.walk
+      const a = w.aside!
+      w.elapsed += dt
+      a.waited += dt
+      if (passed(a.v, player.pos.x, player.pos.z) || a.waited > ASIDE_MAX_WAIT) {
+        w.aside = undefined
+        replanLeg(w)
+      } else {
+        const to = new THREE.Vector3(a.to.x - player.pos.x, 0, a.to.z - player.pos.z)
+        if (to.length() > 0.15) desired.copy(to).normalize().multiplyScalar(Math.min(RUN, Math.max(1.4, to.length() * 2.4)))
+      }
     } else if (player.walk) {
       const w = player.walk
       w.elapsed += dt
@@ -364,23 +386,29 @@ export function Player() {
       input.motionInputAt = null
     }
 
-    // stuck on the path: a vehicle in the way (queued at a light across a side street) is waited out, like a
-    // pedestrian would; anything else is re-planned once, then the walk gives up gracefully
+    // stuck on the path, checked every half second: a vehicle stopped for the player is stepped around (it waits
+    // for the player, so waiting for it would never end); other traffic in the way (queued at a light across a side
+    // street) is waited out, like a pedestrian would; anything else is re-planned once, then the walk gives up and
+    // says so
     if (player.walk && desired.length() > 1 && actualSpeed < desired.length() * 0.25) {
-      if (stuck.current.waited < MAX_WAIT && vehicleInTheWay(player.pos.x, player.pos.z)) {
-        stuck.current.waited += dt
-        stuck.current.t = 0
-      } else stuck.current.t += dt
+      stuck.current.t += dt
       if (stuck.current.t > 0.5) {
         stuck.current.t = 0
         const w = player.walk
-        const end = w.path[w.path.length - 1]
-        if (stuck.current.repaths++ < 1) {
-          // re-plan this leg; the stairs and legs after it stay as they were
-          startWalkTo(end.x, end.z, w.markerId, w.startedAt, w.elapsed, true, { link: w.link, next: w.next })
+        const here = { x: player.pos.x, z: player.pos.z }
+        const b = whenBlocked(traffic.vehicles, here.x, here.z, (to) => nav.walkableAt(to) && nav.lineClear(here, to))
+        if (b.kind === 'aside' && (w.asides ?? 0) < MAX_ASIDES) {
+          w.asides = (w.asides ?? 0) + 1
+          w.aside = { v: b.v, to: b.to, waited: 0 }
+        } else if (b.kind === 'wait' && stuck.current.waited < MAX_WAIT) {
+          stuck.current.waited += 0.5
+        } else if (stuck.current.repaths++ < 1) {
+          replanLeg(w)
         } else {
           player.walk = null
+          player.driver = null
           stuck.current.repaths = 0
+          ui.set({ toast: NO_WAY })
         }
       }
     } else {
