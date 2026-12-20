@@ -553,7 +553,8 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
    ring, the parcel, the waiting people were in the street-only group), so the PATH's pigeon, phone, lunch and
    busker missions had nothing to see; the pigeon is now drawn as a pigeon. Critters in general are small on a phone.
 10. Fixed in PR #25: with a mission on, the PATH/ride banner joins the top stack under the objective line.
-    Still open: on phones a toast during a mission lands on the objective line (it did before too).
+    Fixed in the 2026-12-20 sweep: with a mission on, a toast joins the top stack under the objective line (on
+    phones it used to land on the line and its close button).
 
 ## Post-launch ideas (not scheduled)
 
