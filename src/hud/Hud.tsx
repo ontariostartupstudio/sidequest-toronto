@@ -1151,16 +1151,20 @@ function RideBanner({ stacked = false }: { stacked?: boolean }) {
   )
 }
 
-function Toast() {
+/** A short note. With a mission on, it joins the top stack under the objective line (as the ride banner does), so on
+ * a phone it never lands on top of the line. */
+function Toast({ stacked = false }: { stacked?: boolean }) {
   const s = useStore(ui)
+  const m = useStore(mission)
   useEffect(() => {
-    if (!s.toast) return
+    // one timer, kept by the toast that is always mounted
+    if (!s.toast || stacked) return
     const t = setTimeout(() => ui.set({ toast: null }), 3500)
     return () => clearTimeout(t)
-  }, [s.toast])
-  if (!s.toast) return null
+  }, [s.toast, stacked])
+  if (!s.toast || objectiveShowing(m) !== stacked) return null
   return (
-    <div className="chip toast" role="status">
+    <div className={stacked ? 'chip toast stacked' : 'chip toast'} role="status" data-testid="toast">
       <b>{s.toast}</b>
     </div>
   )
@@ -1397,6 +1401,7 @@ export function Hud() {
         </div>
         <ObjectiveLine />
         <RideBanner stacked />
+        <Toast stacked />
       </div>
       <ThanksPill />
       <PerfOverlay />

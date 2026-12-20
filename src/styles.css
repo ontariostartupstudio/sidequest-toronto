@@ -522,6 +522,13 @@ body.lefty .actions {
   max-width: calc(100% - 32px);
   text-align: center;
 }
+/* with a mission on, the toast joins the top stack under the objective line (and the ride banner) */
+.top-stack .toast.stacked {
+  transform: none;
+  text-align: left;
+  width: max-content;
+  max-width: calc(100vw - var(--safe-l) - var(--safe-r));
+}
 .dest-list {
   display: flex;
   flex-direction: column;
