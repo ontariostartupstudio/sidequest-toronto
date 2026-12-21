@@ -528,10 +528,14 @@ Checklist: [`docs/playtest-checklist.md`](docs/playtest-checklist.md). Five firs
 3. CI fps is software-rendered (about 6 fps in GitHub Actions), so it is logged, not gated. Real fps comes from phones.
 4. Lam's Variety (the Step 3 mission store) stands on the Queen & Bathurst north-east corner in place of the real
    shop there ("Convenience Canada"); it is the one fictional storefront on the block.
-5. A streetcar and a walker can wait for each other on Queen near McCaul. The walkable sidewalk edge there is
-   inside a westbound streetcar's stopping envelope: the streetcar stops for the player ahead, and the player's walk
-   waits for the vehicle in the way, then gives up. Stepping away frees it. Seen in the batch 1 smoke walks; predates
-   batch 1 (the fix is a wider kerb margin in the nav bake, or the vehicle check ignoring a car stopped for you).
+5. Tap-to-walk paths still run down the carriageway: the street nav has no road cost, so a long walk along Queen
+   (the Raccoon heist pill from spawn, for one) goes straight down the streetcar tracks. Until 2026-12-20 that
+   deadlocked: the streetcar stopped for the player in its lane, the player's walk waited for the vehicle in its
+   way, and after ~40 s the walk gave up with no message (3 of 3 in review, right at spawn, not only near McCaul).
+   Now a vehicle stopped for the player is never waited for: the player steps out of its lane, lets it pass and walks
+   on (`giveWay.ts`, test `giveWay.test.ts`), and a walk that still can't get through says "Can't get through here.
+   Try another way". Left: walks in the road look odd and stop traffic; the real fix is a carriageway cost in the nav
+   bake (`bake.ts` / `tiledNav.ts`) so routes keep to sidewalks and cross at crosswalks.
 6. A tap from Queen to Wolseley St costs one slow path search (about 30 ms on a laptop, so roughly three times that
    on a phone). The coarse grid (4 m cells) counts the fenced back yards behind the Wolseley houses as a way
    through, the corridor search along that route finds none, and the whole-map search runs. The fix is coarse cells

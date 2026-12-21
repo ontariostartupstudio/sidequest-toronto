@@ -95,6 +95,10 @@ export type Walk = {
   /** stairs taken at the end of this walk, and the walks after them on the next level (route.ts) */
   link?: Link
   next?: Leg[]
+  /** stepped out of the way of a vehicle that stopped for the player: walking to (or waiting at) `to` (giveWay.ts) */
+  aside?: { v: import('./traffic').Vehicle; to: Vec2; waited: number }
+  /** times this walk has stepped aside */
+  asides?: number
 }
 
 /** Dev builds only: `?at=x,z[,yaw]` starts somewhere else (for looking at a spot without walking there). */
