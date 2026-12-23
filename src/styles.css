@@ -1022,3 +1022,42 @@ button.pick {
   font-size: 0.85rem;
   opacity: 0.85;
 }
+
+/* shown instead of the game when the browser can't draw it, or the game crashed (CantRun.tsx) */
+.cant-run {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+  background: linear-gradient(180deg, #24345a 0%, #16202f 70%);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.cant-run main {
+  width: 100%;
+  max-width: 420px;
+  background: var(--paper);
+  border-radius: 20px;
+  padding: 28px 24px 24px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+  text-align: center;
+}
+.cant-run h1 {
+  margin: 0 0 10px;
+  font-size: 1.4rem;
+  line-height: 1.25;
+}
+.cant-run p {
+  margin: 0 0 20px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.cant-run .small {
+  margin: 18px 0 0;
+  font-size: 0.85rem;
+}
+.cant-run .small a {
+  color: var(--teal);
+}

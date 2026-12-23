@@ -129,6 +129,25 @@ test('launch pages: a helpful 404 that is still a 404, and the privacy page', as
   await expect(link).toHaveAttribute('target', '_blank')
 })
 
+test("no WebGL: a page that says why the game can't start, not a blank screen", async ({ page }) => {
+  // the first WebGL context (the up-front check) works and every later one fails, as when the GPU gives out at
+  // start-up: the 3D view's own failure has to be caught, not just the up-front check
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, id: string, o?: unknown) => RenderingContext | null
+    let left = 1
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, o?: unknown) {
+      if (/webgl/.test(id) && left-- <= 0) return null
+      return get.call(this, id, o)
+    } as typeof HTMLCanvasElement.prototype.getContext
+  })
+  await page.goto('/')
+  const box = page.getByTestId('cant-run')
+  await expect(box).toBeVisible()
+  await expect(box).toHaveAttribute('data-reason', 'webgl')
+  await expect(page.getByRole('heading', { name: /can't draw the 3D street/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible()
+})
+
 test("the sky follows Toronto's clock through a day without compiling a shader", async ({ page }) => {
   // two simulated days at a few seconds a step: GitHub's GPU-less desktop runner draws at 1–2 fps
   test.setTimeout(420_000)
